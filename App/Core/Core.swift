@@ -137,6 +137,9 @@ enum Core {
 
     static func removeSession(root: URL, id: String) { run { mc_session_remove(root.path, id) } }
 
+    /// Removes what an interrupted save left in the meetings folder under a hidden name.
+    static func discardExport(meetingsRoot: URL, id: String) { run { mc_export_discard(meetingsRoot.path, id) } }
+
     static func orphans(root: URL) -> [SessionRecord] {
         guard let json = run({ text(mc_session_orphans(root.path)) }) else { return [] }
         return (try? JSONDecoder().decode([SessionRecord].self, from: Data(json.utf8))) ?? []

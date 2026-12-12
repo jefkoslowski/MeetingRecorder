@@ -29,14 +29,17 @@ final class RecorderController {
 
     // Ready view
     var title = ""
-    var format: Core.Format = .mono
-    var language = "auto"
+    // The ready view keeps its choices between launches, as the original does.
+    var format: Core.Format = .mono { didSet { Self.defaults.set(format.rawValue, forKey: "format") } }
+    var language = "auto" { didSet { Self.defaults.set(language, forKey: "language") } }
+    private(set) var computerAudioOn = true
+    private static let defaults = UserDefaults.standard
     private(set) var microphones: [Core.Microphone] = []
     /// The microphones that will be recorded: the user's choice where it is present, else the default one.
     private(set) var chosenMics: Set<String> = []
     /// What the user ticked; nil until they choose. Kept apart from `chosenMics` so a microphone that is
     /// unplugged and plugged in again is still ticked, and an empty list means computer audio only.
-    private var micChoice: [String]?
+    private var micChoice: [String]? { didSet { Self.defaults.set(micChoice, forKey: "mics") } }
     private(set) var phase: Phase = .idle
 
     // Live state
@@ -81,6 +84,10 @@ final class RecorderController {
         sessionsRoot = support.appendingPathComponent("Meeting Recorder/Recordings", isDirectory: true)
         try? FileManager.default.createDirectory(at: sessionsRoot, withIntermediateDirectories: true)
         micPermission = AVCaptureDevice.authorizationStatus(for: .audio)
+        if let raw = Self.defaults.string(forKey: "format"), let saved = Core.Format(rawValue: raw) { format = saved }
+        language = Self.defaults.string(forKey: "language") ?? "auto"
+        micChoice = Self.defaults.stringArray(forKey: "mics")
+        computerAudioOn = Self.defaults.object(forKey: "computerAudio") as? Bool ?? true
         refreshDevices()
         refreshOrphans()
     }
@@ -99,7 +106,16 @@ final class RecorderController {
         chosenMics = Set(Core.pickMics(present: microphones, defaultID: AudioDevices.defaultInputUID(), chosen: micChoice))
     }
 
+    /// The original keeps the last ticked input on, so a recording always has something to record.
+    func setComputerAudio(_ on: Bool) {
+        guard on || !chosenMics.isEmpty else { return }
+        computerAudioOn = on
+        Self.defaults.set(on, forKey: "computerAudio")
+        restartMonitoring()
+    }
+
     func setMic(_ id: String, on: Bool) {
+        guard on || computerAudioOn || chosenMics.count > 1 || !chosenMics.contains(id) else { return }
         var choice = micChoice ?? Array(chosenMics)
         choice.removeAll { $0 == id }
         if on { choice.append(id) }
@@ -135,7 +151,7 @@ final class RecorderController {
                 mics.append(capture); sinks.append(capture.sink)
             }
         }
-        if onboardingDone {
+        if onboardingDone && computerAudioOn {
             let tap = SystemAudioTap()
             tap.start()
             self.tap = tap; sinks.append(tap.sink)
@@ -346,7 +362,11 @@ final class RecorderController {
         phase = .saving
         Task { await save(record, clearTitle: false) }
     }
-    func discardOrphan(_ record: Core.SessionRecord) { Core.removeSession(root: sessionsRoot, id: record.id); orphans.removeAll { $0.id == record.id } }
+    func discardOrphan(_ record: Core.SessionRecord) {
+        Core.removeSession(root: sessionsRoot, id: record.id)
+        Core.discardExport(meetingsRoot: Self.meetingsRoot, id: record.id)
+        orphans.removeAll { $0.id == record.id }
+    }
     func postponeOrphan(_ record: Core.SessionRecord) { orphans.removeAll { $0.id == record.id } }
 
     func reveal(_ url: URL) { NSWorkspace.shared.activateFileViewerSelecting([url]) }

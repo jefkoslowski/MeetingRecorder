@@ -23,6 +23,17 @@
         }
       }
     },
+    "Allowed": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Permitido"
+          }
+        }
+      }
+    },
     "Audio format": {
       "extractionState": "manual",
       "localizations": {
@@ -661,13 +672,13 @@
         }
       }
     },
-    "The Mac's audio could not be captured (error %lld).": {
+    "The Mac's audio could not be captured (error %d).": {
       "extractionState": "manual",
       "localizations": {
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Não foi possível capturar o áudio do Mac (erro %lld)."
+            "value": "Não foi possível capturar o áudio do Mac (erro %d)."
           }
         }
       }

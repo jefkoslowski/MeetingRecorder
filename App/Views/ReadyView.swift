@@ -32,7 +32,9 @@ struct ReadyView: View {
                     }
                 }
                 HStack(spacing: 12) {
-                    Label("Computer audio", systemImage: "speaker.wave.2")
+                    Toggle(isOn: Binding(get: { controller.computerAudioOn }, set: { controller.setComputerAudio($0) })) {
+                        Label("Computer audio", systemImage: "speaker.wave.2")
+                    }
                     Spacer(minLength: 8)
                     if let wave = controller.waves["computer"] { WaveView(history: wave, tint: .green).frame(width: 150, height: 24) }
                 }
@@ -57,7 +59,7 @@ struct ReadyView: View {
             .tint(.red)
             .keyboardShortcut("r", modifiers: .command)
             .padding()
-            .disabled(controller.chosenMics.isEmpty && controller.waves["computer"] == nil)
+            .disabled(controller.chosenMics.isEmpty && !controller.computerAudioOn)
         }
         .onAppear { controller.readyVisible = true; controller.startMonitoring() }
         .onDisappear { controller.readyVisible = false; controller.releaseInputsIfIdle() }

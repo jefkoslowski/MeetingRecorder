@@ -148,6 +148,23 @@ fn write_stem(sources: [Option<&Path>; 2], out: &Path, length: usize, channels: 
 }
 
 pub fn prepare(record: &SessionRecord, session_dir: &Path, meetings_root: &Path, utc_offset_secs: i64) -> Result<Plan, ExportError> {
+    let plan = plan(record, session_dir, meetings_root, utc_offset_secs);
+    if plan.is_err() {
+        discard_staging(meetings_root, &record.id);
+    }
+    plan
+}
+
+fn staging_path(meetings_root: &Path, id: &str) -> PathBuf {
+    meetings_root.join(format!(".{id}.part"))
+}
+
+/// Removes what an interrupted or failed save left under its hidden name.
+pub fn discard_staging(meetings_root: &Path, id: &str) {
+    let _ = std::fs::remove_dir_all(staging_path(meetings_root, id));
+}
+
+fn plan(record: &SessionRecord, session_dir: &Path, meetings_root: &Path, utc_offset_secs: i64) -> Result<Plan, ExportError> {
     let track = |t: &crate::session::TrackInfo| session_dir.join(&t.file);
     let length = record.tracks.iter().map(|t| frame_count(&track(t))).max().unwrap_or(0);
     if length == 0 {
@@ -158,8 +175,8 @@ pub fn prepare(record: &SessionRecord, session_dir: &Path, meetings_root: &Path,
         pad_to(&track(t), length)?;
     }
     let wanted = unique_folder(meetings_root, record, utc_offset_secs);
-    let staging = meetings_root.join(format!(".{}.part", record.id));
-    let _ = std::fs::remove_dir_all(&staging);
+    let staging = staging_path(meetings_root, &record.id);
+    discard_staging(meetings_root, &record.id);
     std::fs::create_dir_all(staging.join(TRACKS_FOLDER))?;
     let work = session_dir.join(WORK_FOLDER);
     let _ = std::fs::remove_dir_all(&work);
@@ -301,9 +318,33 @@ mod tests {
         let plan = prepare(&rec, &dir, &m, 0).unwrap();
         let visible: Vec<_> = std::fs::read_dir(&m).unwrap().flatten().filter(|e| !e.file_name().to_string_lossy().starts_with('.')).collect();
         assert!(visible.is_empty(), "{visible:?}");
-        // Preparing again (the re-offered recovery) replaces the stale staging folder instead of adding a second meeting.
+        // What a Separate attempt had already written must not end up in the re-offered save.
+        std::fs::create_dir_all(plan.staging.join("mics")).unwrap();
+        std::fs::write(plan.staging.join("mics/1 Mic.flac"), b"stale").unwrap();
         let again = prepare(&rec, &dir, &m, 0).unwrap();
         assert_eq!(again.staging, plan.staging);
+        assert!(!again.staging.join("mics").exists());
+    }
+
+    #[test]
+    fn discarding_a_session_removes_its_staging_folder() {
+        let s = Scratch::new();
+        let (rec, dir) = make(&s.dir("s"), Format::Mono, 1, 1, 1);
+        let m = s.dir("m");
+        let plan = prepare(&rec, &dir, &m, 0).unwrap();
+        discard_staging(&m, &rec.id);
+        assert!(!plan.staging.exists());
+    }
+
+    #[test]
+    fn a_failed_prepare_leaves_no_staging_folder() {
+        let s = Scratch::new();
+        let (rec, dir) = make(&s.dir("s"), Format::Mono, 1, 1, 1);
+        let m = s.dir("m");
+        // A file where the work folder must go fails the plan after the staging folder was created.
+        std::fs::write(dir.join(WORK_FOLDER), b"").unwrap();
+        assert!(prepare(&rec, &dir, &m, 0).is_err());
+        assert!(!m.join(format!(".{}.part", rec.id)).exists());
     }
 
     #[test]

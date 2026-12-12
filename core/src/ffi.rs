@@ -1,7 +1,7 @@
 //! C interface used by the Swift app. Every returned string must be released with `mc_free`.
 //!
-//! A Rust panic must never unwind into Swift. Every function except `mc_free` and `mc_take_panic`
-//! runs inside `guard`, which catches it, remembers the message for `mc_take_panic` and returns a
+//! A Rust panic must never unwind into Swift. Every function except `mc_free`, `mc_take_panic`,
+//! `mc_wave_free` and `mc_track_free` runs inside `guard`, which catches it, remembers the message for `mc_take_panic` and returns a
 //! harmless fallback. Keep each signature on one line: a test checks that the names declared in
 //! `Packages/CCore/include/meeting_core.h` are exactly the functions below (names only, not types).
 
@@ -262,6 +262,12 @@ pub extern "C" fn mc_export_finish(staging: *const c_char, folder: *const c_char
         Ok(done) => cstr(done.to_string_lossy().into_owned()),
         Err(_) => std::ptr::null_mut(),
     })
+}
+
+/// Removes the hidden staging folder a save left under `meetings_root` for session `id`.
+#[no_mangle]
+pub extern "C" fn mc_export_discard(meetings_root: *const c_char, id: *const c_char) {
+    guard("mc_export_discard", || (), || export::discard_staging(&path(meetings_root), &s(id)))
 }
 
 #[cfg(test)]

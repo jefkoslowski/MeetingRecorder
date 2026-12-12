@@ -14,7 +14,7 @@ final class SystemAudioTap: @unchecked Sendable {
     private var stopObserving: (() -> Void)?
     private let queue = DispatchQueue(label: "meeting-recorder.tap", qos: .userInteractive)
     private var failureText: String?
-    /// Why the tap is not running, or nil. Read from the main actor while the tap rebuilds on another thread.
+    /// Why the tap is not running, or nil. Reads under the lock that `build` and teardown hold, so it never sees a half-finished rebuild.
     var failure: String? { lock.lock(); defer { lock.unlock() }; return failureText }
 
     @discardableResult

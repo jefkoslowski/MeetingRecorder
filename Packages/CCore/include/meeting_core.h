@@ -52,3 +52,5 @@ int64_t mc_session_duration(const char *root, const char *record_json);
 char *mc_export_prepare(const char *record_json, const char *session_dir, const char *meetings_root, int64_t utc_offset_secs);
 // Moves the finished staging folder to its final name; returns the folder, or null on failure.
 char *mc_export_finish(const char *staging, const char *folder);
+// Removes the hidden staging folder a save left in the meetings folder for a session.
+void mc_export_discard(const char *meetings_root, const char *id);
