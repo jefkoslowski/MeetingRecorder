@@ -31,6 +31,9 @@ struct ReadyView: View {
                         }
                     }
                 }
+                if !controller.chosenMics.isEmpty && controller.micPermission != .authorized {
+                    MicrophoneHint(asked: controller.micPermission != .notDetermined) { Task { await controller.requestMicrophone() } }
+                }
                 HStack(spacing: 12) {
                     Toggle(isOn: Binding(get: { controller.computerAudioOn }, set: { controller.setComputerAudio($0) })) {
                         Label("Computer audio", systemImage: "speaker.wave.2")
@@ -88,6 +91,30 @@ struct SystemAudioHint: View {
                 Button("Open System Settings") {
                     NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_AudioCapture")!)
                 }
+            }
+        }
+    }
+}
+
+/// Shown beside a ticked microphone that the app may not use: it is skipped, so a recording would have no voice of the user.
+struct MicrophoneHint: View {
+    /// True once macOS has been asked, so the only way back is System Settings.
+    var asked: Bool
+    var allow: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Label("Your microphone is not being recorded", systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
+            if asked {
+                Text("Microphone access is off, so recordings do not include your voice. Turn on Meeting Recorder under System Settings › Privacy & Security › Microphone.")
+                    .font(.callout).foregroundStyle(.secondary)
+                Button("Open System Settings") {
+                    NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone")!)
+                }
+            } else {
+                Text("Allow Meeting Recorder to use the microphone, or recordings will not include your voice.")
+                    .font(.callout).foregroundStyle(.secondary)
+                Button("Allow", action: allow)
             }
         }
     }

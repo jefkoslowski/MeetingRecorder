@@ -23,6 +23,17 @@
         }
       }
     },
+    "Allow Meeting Recorder to use the microphone, or recordings will not include your voice.": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Permita que o Meeting Recorder use o microfone; senão as gravações não terão a sua voz."
+          }
+        }
+      }
+    },
     "Allowed": {
       "extractionState": "manual",
       "localizations": {
@@ -250,6 +261,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Microfone"
+          }
+        }
+      }
+    },
+    "Microphone access is off, so recordings do not include your voice. Turn on Meeting Recorder under System Settings › Privacy & Security › Microphone.": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O acesso ao microfone está desligado, então as gravações não têm a sua voz. Ative o Meeting Recorder em Ajustes do Sistema › Privacidade e Segurança › Microfone."
           }
         }
       }
@@ -789,6 +811,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Bem-vindo ao Meeting Recorder"
+          }
+        }
+      }
+    },
+    "Your microphone is not being recorded": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seu microfone não está sendo gravado"
           }
         }
       }
