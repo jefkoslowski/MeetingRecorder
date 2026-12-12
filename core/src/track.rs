@@ -19,6 +19,11 @@ impl RawTrackWriter {
         Ok(RawTrackWriter { file: OpenOptions::new().create(true).append(true).open(path)?, path: path.to_owned() })
     }
 
+    #[cfg(test)]
+    fn from_file(file: File, path: &Path) -> Self {
+        RawTrackWriter { file, path: path.to_owned() }
+    }
+
     pub fn append(&mut self, samples: &[i16]) -> std::io::Result<()> {
         let bytes: Vec<u8> = samples.iter().flat_map(|s| s.to_le_bytes()).collect();
         self.file.write_all(&bytes)
@@ -99,10 +104,13 @@ impl RecTrack {
         let (Some(w), Some(t)) = (self.writer.as_mut(), self.timeline.as_mut()) else { return };
         let silence = t.silence_before(samples.len(), now, self.first_chunk);
         self.first_chunk = false;
-        // A failed write loses audio, not the recording; the track catches up with silence.
-        let _ = w.append_silence(silence);
-        let _ = w.append(samples);
-        t.wrote(silence + samples.len());
+        // A failed write loses audio, not the recording; the file's real length is what the
+        // timeline counts, so the track catches up with silence instead of drifting short.
+        if w.append_silence(silence).and_then(|()| w.append(samples)).is_ok() {
+            t.wrote(silence + samples.len());
+        } else {
+            t.lost(frame_count(&w.path));
+        }
     }
 
     /// A device that is gone writes silence to keep this track in step with the others.
@@ -113,8 +121,11 @@ impl RecTrack {
         let (Some(w), Some(t)) = (self.writer.as_mut(), self.timeline.as_mut()) else { return };
         let silence = t.silence_when_idle(now);
         if silence > 0 {
-            let _ = w.append_silence(silence);
-            t.wrote(silence);
+            if w.append_silence(silence).is_ok() {
+                t.wrote(silence);
+            } else {
+                t.lost(frame_count(&w.path));
+            }
         }
     }
 
@@ -169,6 +180,25 @@ mod tests {
         RawTrackWriter::open(&p).unwrap().append_silence(2).unwrap();
         assert_eq!(RawTrackReader::open(&p).read(10), vec![1, 2, 3, 0, 0]);
         assert_eq!(frame_count(&p), 5);
+    }
+
+    #[test]
+    fn a_failed_write_is_not_counted_and_the_track_is_caught_up_later() {
+        let s = Scratch::new();
+        let p = s.path().join("t.raw");
+        std::fs::write(&p, []).unwrap();
+        let mut t = RecTrack::new(0.0);
+        t.begin(&p, 0.0).unwrap();
+        t.receive(&vec![1000; CHUNK_FRAMES], 0.02);
+        // The file can no longer be written (a full disk behaves the same way): a read-only handle.
+        t.writer = Some(RawTrackWriter::from_file(File::open(&p).unwrap(), &p));
+        t.receive(&vec![1000; CHUNK_FRAMES], 0.04);
+        assert_eq!(frame_count(&p), CHUNK_FRAMES);
+        assert_eq!(t.timeline.as_ref().unwrap().frames, CHUNK_FRAMES);
+        // Writing works again: the lost second chunk is made up with silence, so the track keeps the clock.
+        t.writer = Some(RawTrackWriter::open(&p).unwrap());
+        t.receive(&vec![1000; CHUNK_FRAMES], 0.06);
+        assert_eq!(frame_count(&p), 3 * CHUNK_FRAMES);
     }
 
     #[test]

@@ -27,27 +27,25 @@ struct RecordingView: View {
                             }
                         }
                     }
-                    if controller.computerAudioSilent && controller.phase == .recording { SystemAudioHint() }
+                    if (controller.computerAudioSilent || controller.computerAudioFailure != nil) && controller.phase == .recording { SystemAudioHint(failure: controller.computerAudioFailure) }
                 }
             }
             .padding(.horizontal)
 
             Spacer(minLength: 0)
 
-            GlassEffectContainer(spacing: 12) {
-                HStack(spacing: 12) {
-                    Button { controller.togglePause() } label: {
-                        Label(controller.phase == .paused ? "Resume" : "Pause", systemImage: controller.phase == .paused ? "play.fill" : "pause.fill")
-                    }
-                    .keyboardShortcut("p", modifiers: [.command, .shift])
-                    Button(role: .destructive) { confirmDiscard = true } label: { Label("Discard", systemImage: "trash") }
-                    Button { controller.stop() } label: { Label("Stop", systemImage: "stop.fill") }
-                        .buttonStyle(.glassProminent).tint(.red)
-                        .keyboardShortcut(".", modifiers: .command)
+            HStack(spacing: 12) {
+                Button { controller.togglePause() } label: {
+                    Label(controller.phase == .paused ? "Resume" : "Pause", systemImage: controller.phase == .paused ? "play.fill" : "pause.fill")
                 }
-                .buttonStyle(.glass)
-                .controlSize(.large)
+                .keyboardShortcut("p", modifiers: [.control, .command])
+                Button(role: .destructive) { confirmDiscard = true } label: { Label("Discard", systemImage: "trash") }
+                Button { controller.stop() } label: { Label("Stop", systemImage: "stop.fill") }
+                    .buttonStyle(.borderedProminent).tint(.red)
+                    .keyboardShortcut(".", modifiers: .command)
             }
+            .buttonStyle(.bordered)
+            .controlSize(.large)
             .padding(.bottom)
         }
         .alert("Discard this recording?", isPresented: $confirmDiscard) {

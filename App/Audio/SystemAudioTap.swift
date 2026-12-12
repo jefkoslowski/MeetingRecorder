@@ -5,7 +5,7 @@ import CoreAudio
 /// except this app, read through a private aggregate device. It follows the
 /// default output device and rebuilds itself when that changes.
 final class SystemAudioTap: @unchecked Sendable {
-    let sink = TrackSink(id: "computer", kind: .computer, name: "Computer audio")
+    let sink = TrackSink(id: "computer", kind: .computer, name: String(localized: "Computer audio"))
 
     private let lock = NSLock()
     private var tapID = AudioObjectID(kAudioObjectUnknown)
@@ -13,7 +13,9 @@ final class SystemAudioTap: @unchecked Sendable {
     private var procID: AudioDeviceIOProcID?
     private var stopObserving: (() -> Void)?
     private let queue = DispatchQueue(label: "meeting-recorder.tap", qos: .userInteractive)
-    private(set) var failure: String?
+    private var failureText: String?
+    /// Why the tap is not running, or nil. Read from the main actor while the tap rebuilds on another thread.
+    var failure: String? { lock.lock(); defer { lock.unlock() }; return failureText }
 
     @discardableResult
     func start() -> Bool {
@@ -29,7 +31,7 @@ final class SystemAudioTap: @unchecked Sendable {
     @discardableResult
     private func build() -> Bool {
         lock.lock(); defer { lock.unlock() }
-        guard let outputUID = AudioDevices.defaultOutputUID() else { failure = "No output device"; return false }
+        guard let outputUID = AudioDevices.defaultOutputUID() else { failureText = String(localized: "No output device is available."); return false }
 
         // Our own sound (alerts, previews) must not loop back into the recording.
         var excluded: [AudioObjectID] = []
@@ -47,7 +49,7 @@ final class SystemAudioTap: @unchecked Sendable {
         description.muteBehavior = .unmuted
         description.isPrivate = true
         var status = AudioHardwareCreateProcessTap(description, &tapID)
-        guard status == noErr else { failure = "Process tap failed (\(status))"; return false }
+        guard status == noErr else { failureText = String(localized: "The Mac's audio could not be captured (error \(status))."); return false }
 
         let aggregate: [String: Any] = [
             kAudioAggregateDeviceNameKey: "Meeting Recorder tap",
@@ -60,14 +62,14 @@ final class SystemAudioTap: @unchecked Sendable {
             kAudioAggregateDeviceTapListKey: [[kAudioSubTapDriftCompensationKey: true, kAudioSubTapUIDKey: description.uuid.uuidString]],
         ]
         status = AudioHardwareCreateAggregateDevice(aggregate as CFDictionary, &aggregateID)
-        guard status == noErr else { failure = "Aggregate device failed (\(status))"; destroyTap(); return false }
+        guard status == noErr else { failureText = String(localized: "The Mac's audio could not be captured (error \(status))."); destroyTap(); return false }
 
         var formatAddr = AudioObjectPropertyAddress(mSelector: kAudioTapPropertyFormat, mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
         var asbd = AudioStreamBasicDescription()
         var asbdSize = UInt32(MemoryLayout<AudioStreamBasicDescription>.size)
         status = AudioObjectGetPropertyData(tapID, &formatAddr, 0, nil, &asbdSize, &asbd)
         guard status == noErr, let format = AVAudioFormat(streamDescription: &asbd), let converter = PCMConverter(from: format) else {
-            failure = "Tap format unavailable"; teardownLocked(); return false
+            failureText = String(localized: "The Mac's audio format could not be read."); teardownLocked(); return false
         }
 
         let sink = sink
@@ -76,10 +78,10 @@ final class SystemAudioTap: @unchecked Sendable {
             guard let buffer = AVAudioPCMBuffer(pcmFormat: format, bufferListNoCopy: input, deallocator: nil) else { return }
             sink.receive(converter.convert(buffer))
         }
-        guard status == noErr else { failure = "IOProc failed (\(status))"; teardownLocked(); return false }
+        guard status == noErr else { failureText = String(localized: "The Mac's audio could not be captured (error \(status))."); teardownLocked(); return false }
         status = AudioDeviceStart(aggregateID, procID)
-        guard status == noErr else { failure = "Start failed (\(status))"; teardownLocked(); return false }
-        failure = nil
+        guard status == noErr else { failureText = String(localized: "The Mac's audio could not be captured (error \(status))."); teardownLocked(); return false }
+        failureText = nil
         return true
     }
 

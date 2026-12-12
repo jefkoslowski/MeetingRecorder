@@ -71,5 +71,13 @@ mod tests {
     fn a_shorter_track_is_silence_after_its_end() {
         let mut s = GainSharer::new(2);
         assert_eq!(s.mix(&[tone(0.3, 960), tone(0.3, 100)]).len(), 960);
+        // Once the short track is over, the long one is no longer shared with it and comes through whole.
+        let mut out = Vec::new();
+        for _ in 0..10 {
+            out = s.mix(&[tone(0.3, 960), Vec::new()]);
+        }
+        let got: f64 = out.iter().map(|v| f64::from(*v).abs()).sum();
+        let want: f64 = tone(0.3, 960).iter().map(|v| f64::from(*v).abs()).sum();
+        assert!(got / want > 0.95, "ratio {}", got / want);
     }
 }

@@ -6,7 +6,7 @@ struct StartRecordingIntent: AppIntent {
     @Parameter(title: "Name") var name: String?
 
     @MainActor func perform() async throws -> some IntentResult {
-        RecorderController.shared.start(named: name)
+        try RecorderController.shared.startRecording(named: name)
         return .result()
     }
 }
@@ -14,7 +14,7 @@ struct StartRecordingIntent: AppIntent {
 struct PauseRecordingIntent: AppIntent {
     static let title: LocalizedStringResource = "Pause or Resume Recording"
     @MainActor func perform() async throws -> some IntentResult {
-        RecorderController.shared.togglePause()
+        try RecorderController.shared.pauseOrResume()
         return .result()
     }
 }
@@ -23,7 +23,7 @@ struct StopRecordingIntent: AppIntent {
     static let title: LocalizedStringResource = "Stop Recording"
     static let description = IntentDescription("Stops the recording and saves the meeting.")
     @MainActor func perform() async throws -> some IntentResult {
-        RecorderController.shared.stop()
+        try RecorderController.shared.stopRecording()
         return .result()
     }
 }

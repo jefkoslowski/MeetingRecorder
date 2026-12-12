@@ -1,8 +1,9 @@
 //! The export plan: everything between the raw tracks and the encoder. It pads the tracks to one
 //! length, mixes several microphones by gain sharing, levels each side to the same speech loudness,
-//! writes the levelled 16-bit stems, creates the meeting folder and its manifest, and returns the
-//! encoding jobs. The Swift app encodes the jobs (AAC and FLAC need Apple's encoders) and deletes
-//! the work folder.
+//! writes the levelled 16-bit stems, builds the meeting folder and its manifest under a hidden
+//! staging name, and returns the encoding jobs. The Swift app encodes the jobs (AAC and FLAC need
+//! Apple's encoders), then calls `finish`, which renames the staging folder to the meeting's name,
+//! so a save that is interrupted leaves no half-written meeting, only the session to be saved again.
 
 use crate::format::{Format, CHUNK_FRAMES, RATE};
 use crate::gain_share::GainSharer;
@@ -48,7 +49,10 @@ pub struct Job {
 
 #[derive(Debug, Serialize)]
 pub struct Plan {
+    /// The meeting folder's final name; it does not exist until `finish`.
     pub folder: PathBuf,
+    /// Where the jobs write: a hidden sibling of `folder`.
+    pub staging: PathBuf,
     pub work_dir: PathBuf,
     pub jobs: Vec<Job>,
 }
@@ -153,63 +157,86 @@ pub fn prepare(record: &SessionRecord, session_dir: &Path, meetings_root: &Path,
     for t in &record.tracks {
         pad_to(&track(t), length)?;
     }
-    let folder = unique_folder(meetings_root, record, utc_offset_secs);
-    std::fs::create_dir_all(folder.join(TRACKS_FOLDER))?;
+    let wanted = unique_folder(meetings_root, record, utc_offset_secs);
+    let staging = meetings_root.join(format!(".{}.part", record.id));
+    let _ = std::fs::remove_dir_all(&staging);
+    std::fs::create_dir_all(staging.join(TRACKS_FOLDER))?;
     let work = session_dir.join(WORK_FOLDER);
     let _ = std::fs::remove_dir_all(&work);
     std::fs::create_dir_all(&work)?;
 
-    let mics: Vec<PathBuf> = record.tracks.iter().filter(|t| t.kind == TrackKind::Mic).map(track).collect();
+    let mics: Vec<&crate::session::TrackInfo> = record.tracks.iter().filter(|t| t.kind == TrackKind::Mic).collect();
+    let mic_paths: Vec<PathBuf> = mics.iter().map(|t| track(t)).collect();
     let computer: Option<PathBuf> = record.tracks.iter().find(|t| t.kind == TrackKind::Computer).map(track);
     // Several microphones become one track by gain sharing; each is kept on its own.
-    let mic_side: Option<PathBuf> = if mics.len() > 1 {
+    let mic_side: Option<PathBuf> = if mic_paths.len() > 1 {
         let mixed = work.join("mic-mix.raw");
-        mix_mics(&mics, &mixed, length)?;
+        mix_mics(&mic_paths, &mixed, length)?;
         Some(mixed)
     } else {
-        mics.first().cloned()
+        mic_paths.first().cloned()
     };
     let (mic_side, computer) = (mic_side.as_deref(), computer.as_deref());
 
+    // Each side levelled on its own, mono: the visible Separate files and the hidden `.tracks` copies come from these.
+    let (mic_stem, computer_stem) = (work.join("mic.stem"), work.join("computer.stem"));
+    write_stem([mic_side, None], &mic_stem, length, 1, false)?;
+    write_stem([computer, None], &computer_stem, length, 1, false)?;
+
     let mut jobs = Vec::new();
-    let aac = |input: PathBuf, name: &str, channels: u32, bitrate: u32| Job { input, output: folder.join(name), channels, codec: Codec::Aac, bitrate };
+    let out = |name: &str| staging.join(name);
+    let aac = |input: &Path, output: PathBuf, channels: u32, bitrate: u32| Job { input: input.to_owned(), output, channels, codec: Codec::Aac, bitrate };
     match record.format {
         Format::Separate => {
-            let (m, c) = (work.join("mic.stem"), work.join("computer.stem"));
-            write_stem([mic_side, None], &m, length, 1, false)?;
-            write_stem([computer, None], &c, length, 1, false)?;
-            jobs.push(aac(m, "mic.m4a", 1, 64_000));
-            jobs.push(aac(c, "computer.m4a", 1, 96_000));
+            jobs.push(aac(&mic_stem, out("mic.m4a"), 1, 64_000));
+            jobs.push(aac(&computer_stem, out("computer.m4a"), 1, 96_000));
             if mics.len() > 1 {
-                for (n, p) in mics.iter().enumerate() {
-                    jobs.push(Job { input: p.clone(), output: folder.join(format!("mic-{}.flac", n + 1)), channels: 1, codec: Codec::Flac, bitrate: 0 });
+                std::fs::create_dir_all(staging.join("mics"))?;
+                for (n, (info, p)) in mics.iter().zip(&mic_paths).enumerate() {
+                    let name = format!("{} {}.flac", n + 1, naming::safe_name(&info.device_name));
+                    jobs.push(Job { input: p.clone(), output: staging.join("mics").join(name), channels: 1, codec: Codec::Flac, bitrate: 0 });
                 }
             }
         }
         Format::Stereo => {
             let a = work.join("audio.stem");
             write_stem([mic_side, computer], &a, length, 2, false)?;
-            jobs.push(aac(a, "audio.m4a", 2, 96_000));
+            jobs.push(aac(&a, out("audio.m4a"), 2, 96_000));
         }
         Format::Mono => {
             let a = work.join("audio.stem");
             write_stem([mic_side, computer], &a, length, 1, true)?;
-            jobs.push(aac(a, "audio.m4a", 1, 64_000));
+            jobs.push(aac(&a, out("audio.m4a"), 1, 64_000));
         }
     }
-    for (n, p) in mics.iter().enumerate() {
-        jobs.push(Job { input: p.clone(), output: folder.join(TRACKS_FOLDER).join(format!("mic-{}.flac", n + 1)), channels: 1, codec: Codec::Flac, bitrate: 0 });
+    if mic_side.is_some() {
+        jobs.push(aac(&mic_stem, staging.join(TRACKS_FOLDER).join("mic.m4a"), 1, 64_000));
     }
-    if let Some(c) = computer {
-        jobs.push(Job { input: c.to_owned(), output: folder.join(TRACKS_FOLDER).join("computer.flac"), channels: 1, codec: Codec::Flac, bitrate: 0 });
+    if computer.is_some() {
+        jobs.push(aac(&computer_stem, staging.join(TRACKS_FOLDER).join("computer.m4a"), 1, 64_000));
     }
 
     let mut m = Manifest::new(&record.title, record.started_at);
     m.duration_secs = (length / RATE as usize) as i64;
     m.format = record.format;
     m.language = record.language.clone();
-    manifest::write(&folder, &m)?;
-    Ok(Plan { folder, work_dir: work, jobs })
+    manifest::write(&staging, &m)?;
+    Ok(Plan { folder: wanted, staging, work_dir: work, jobs })
+}
+
+/// Renames the encoded staging folder to the meeting's name (another number is added when that
+/// name was taken meanwhile) and returns the final path.
+pub fn finish(staging: &Path, wanted: &Path) -> std::io::Result<PathBuf> {
+    let parent = wanted.parent().unwrap_or(Path::new("."));
+    let base = wanted.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    let mut target = wanted.to_owned();
+    let mut n = 2;
+    while target.exists() {
+        target = parent.join(format!("{base} {n}"));
+        n += 1;
+    }
+    std::fs::rename(staging, &target)?;
+    Ok(target)
 }
 
 #[cfg(test)]
@@ -227,27 +254,56 @@ mod tests {
     }
 
     fn outputs(plan: &Plan) -> Vec<String> {
-        let mut v: Vec<String> = plan.jobs.iter().map(|j| j.output.strip_prefix(&plan.folder).unwrap().to_string_lossy().into_owned()).collect();
+        let mut v: Vec<String> = plan.jobs.iter().map(|j| j.output.strip_prefix(&plan.staging).unwrap().to_string_lossy().into_owned()).collect();
         v.sort();
         v
     }
 
     #[test]
-    fn mono_meeting_plans_one_aac_and_hidden_flac_copies_with_a_manifest() {
+    fn mono_meeting_plans_one_aac_and_hidden_aac_copies_with_a_manifest() {
         let s = Scratch::new();
         let (rec, dir) = make(&s.dir("s"), Format::Mono, 3, 1, 1);
         let plan = prepare(&rec, &dir, &s.dir("m"), -3 * 3600).unwrap();
         assert_eq!(plan.folder.file_name().unwrap().to_str().unwrap(), "202609211113 Weekly- sync");
-        assert_eq!(outputs(&plan), vec![".tracks/computer.flac", ".tracks/mic-1.flac", "audio.m4a"]);
-        // The encoder writes into this hidden folder, so it must exist when the plan is returned.
-        assert!(plan.folder.join(TRACKS_FOLDER).is_dir());
-        let m = Manifest::from_json(&serde_json::from_slice(&std::fs::read(plan.folder.join("Weekly- sync.meeting-recorder")).unwrap()).unwrap()).unwrap();
+        assert_eq!(outputs(&plan), vec![".tracks/computer.m4a", ".tracks/mic.m4a", "audio.m4a"]);
+        // The encoder writes into the hidden staging folder, which must exist when the plan is returned.
+        assert!(plan.staging.join(TRACKS_FOLDER).is_dir() && !plan.folder.exists());
+        let m = Manifest::from_json(&serde_json::from_slice(&std::fs::read(plan.staging.join("Weekly- sync.meeting-recorder")).unwrap()).unwrap()).unwrap();
         assert_eq!((m.duration_secs, m.format, m.language.as_str()), (3, Format::Mono, "pt"));
-        // The shorter computer track was padded, so every FLAC source has the same length.
-        for j in plan.jobs.iter().filter(|j| j.codec == Codec::Flac) {
-            assert_eq!(frame_count(&j.input), 3 * RATE as usize);
+        // The shorter computer track was padded, so both hidden copies and the mix have the same length.
+        for j in &plan.jobs {
+            assert_eq!(frame_count(&j.input), 3 * RATE as usize, "{:?}", j.output);
         }
-        assert_eq!(stem(&plan.jobs[0].input).len(), 3 * RATE as usize);
+    }
+
+    #[test]
+    fn finishing_renames_the_staging_folder_and_never_overwrites() {
+        let s = Scratch::new();
+        let (rec, dir) = make(&s.dir("s"), Format::Mono, 1, 1, 1);
+        let m = s.dir("m");
+        let a = prepare(&rec, &dir, &m, 0).unwrap();
+        // A folder with the wanted name appears while the audio is still being encoded.
+        std::fs::create_dir(&a.folder).unwrap();
+        let first = finish(&a.staging, &a.folder).unwrap();
+        assert_ne!(first, a.folder);
+        let b = prepare(&rec, &dir, &m, 0).unwrap();
+        let second = finish(&b.staging, &b.folder).unwrap();
+        assert_ne!(first, second);
+        assert!(first.join(".tracks").is_dir() && second.join(".tracks").is_dir());
+        assert!(!a.staging.exists() && !b.staging.exists());
+    }
+
+    #[test]
+    fn an_interrupted_save_leaves_only_a_hidden_staging_folder() {
+        let s = Scratch::new();
+        let (rec, dir) = make(&s.dir("s"), Format::Mono, 1, 1, 1);
+        let m = s.dir("m");
+        let plan = prepare(&rec, &dir, &m, 0).unwrap();
+        let visible: Vec<_> = std::fs::read_dir(&m).unwrap().flatten().filter(|e| !e.file_name().to_string_lossy().starts_with('.')).collect();
+        assert!(visible.is_empty(), "{visible:?}");
+        // Preparing again (the re-offered recovery) replaces the stale staging folder instead of adding a second meeting.
+        let again = prepare(&rec, &dir, &m, 0).unwrap();
+        assert_eq!(again.staging, plan.staging);
     }
 
     #[test]
@@ -255,8 +311,8 @@ mod tests {
         let s = Scratch::new();
         let (rec, dir) = make(&s.dir("s"), Format::Stereo, 2, 1, 1);
         let plan = prepare(&rec, &dir, &s.dir("m"), 0).unwrap();
-        let job = &plan.jobs[0];
-        assert_eq!((job.channels, job.output.file_name().unwrap().to_str().unwrap()), (2, "audio.m4a"));
+        let job = plan.jobs.iter().find(|j| j.output.ends_with("audio.m4a")).unwrap();
+        assert_eq!(job.channels, 2);
         let v = stem(&job.input);
         assert_eq!(v.len(), 2 * 2 * RATE as usize);
         // The computer track (second source) has its last second padded: the right channel ends in silence.
@@ -265,14 +321,15 @@ mod tests {
     }
 
     #[test]
-    fn separate_with_two_mics_keeps_each_mic_as_flac() {
+    fn separate_with_two_mics_keeps_each_mic_as_flac_under_mics_named_after_the_device() {
         let s = Scratch::new();
         let (rec, dir) = make(&s.dir("s"), Format::Separate, 2, 2, 1);
         let plan = prepare(&rec, &dir, &s.dir("m"), 0).unwrap();
         assert_eq!(
             outputs(&plan),
-            vec![".tracks/computer.flac", ".tracks/mic-1.flac", ".tracks/mic-2.flac", "computer.m4a", "mic-1.flac", "mic-2.flac", "mic.m4a"]
+            vec![".tracks/computer.m4a", ".tracks/mic.m4a", "computer.m4a", "mic.m4a", "mics/1 Mic 1.flac", "mics/2 Mic 2.flac"]
         );
+        assert!(plan.staging.join("mics").is_dir());
     }
 
     #[test]
@@ -285,8 +342,8 @@ mod tests {
         std::fs::write(dir.join("mic-1.raw"), tone(1500.0).iter().flat_map(|v| v.to_le_bytes()).collect::<Vec<u8>>()).unwrap();
         std::fs::write(dir.join("computer.raw"), tone(12000.0).iter().flat_map(|v| v.to_le_bytes()).collect::<Vec<u8>>()).unwrap();
         let plan = prepare(&rec, &dir, &s.dir("m"), 0).unwrap();
-        let mic = rms(&stem(&plan.jobs[0].input));
-        let comp = rms(&stem(&plan.jobs[1].input));
+        let level = |name: &str| rms(&stem(&plan.jobs.iter().find(|j| j.output.ends_with(name)).unwrap().input));
+        let (mic, comp) = (level("mic.m4a"), level("computer.m4a"));
         assert!((mic / comp - 1.0).abs() < 0.1, "mic {mic} computer {comp}");
     }
 
@@ -304,15 +361,5 @@ mod tests {
         };
         let dir = crate::session::create(&s.dir("s"), &rec).unwrap();
         assert!(matches!(prepare(&rec, &dir, &s.dir("m"), 0), Err(ExportError::NothingRecorded)));
-    }
-
-    #[test]
-    fn two_meetings_in_the_same_minute_do_not_collide() {
-        let s = Scratch::new();
-        let (rec, dir) = make(&s.dir("s"), Format::Mono, 1, 1, 1);
-        let m = s.dir("m");
-        let a = prepare(&rec, &dir, &m, 0).unwrap();
-        let b = prepare(&rec, &dir, &m, 0).unwrap();
-        assert_ne!(a.folder, b.folder);
     }
 }

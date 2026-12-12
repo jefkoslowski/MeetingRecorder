@@ -21,7 +21,7 @@ struct MainView: View {
         } message: { Text(controller.errorMessage ?? "") }
         .alert(
             "Unfinished recording found",
-            isPresented: Binding(get: { controller.orphans.first != nil && !showOnboarding }, set: { _ in }),
+            isPresented: Binding(get: { controller.orphans.first != nil && !showOnboarding && controller.phase == .idle }, set: { _ in }),
             presenting: controller.orphans.first
         ) { record in
             Button("Save") { controller.saveOrphan(record) }

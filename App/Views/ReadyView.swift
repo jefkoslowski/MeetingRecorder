@@ -24,10 +24,7 @@ struct ReadyView: View {
                     HStack(spacing: 12) {
                         Toggle(mic.name, isOn: Binding(
                             get: { controller.chosenMics.contains(mic.id) },
-                            set: { on in
-                                if on { controller.chosenMics.insert(mic.id) } else { controller.chosenMics.remove(mic.id) }
-                                controller.restartMonitoring()
-                            }))
+                            set: { controller.setMic(mic.id, on: $0) }))
                         Spacer(minLength: 8)
                         if let wave = controller.waves["mic-\(mic.id)"] {
                             WaveView(history: wave).frame(width: 150, height: 24)
@@ -39,7 +36,7 @@ struct ReadyView: View {
                     Spacer(minLength: 8)
                     if let wave = controller.waves["computer"] { WaveView(history: wave, tint: .green).frame(width: 150, height: 24) }
                 }
-                if controller.computerAudioSilent { SystemAudioHint() }
+                if controller.computerAudioSilent || controller.computerAudioFailure != nil { SystemAudioHint(failure: controller.computerAudioFailure) }
             }
             if let saved = controller.lastSaved {
                 Section {
@@ -62,8 +59,8 @@ struct ReadyView: View {
             .padding()
             .disabled(controller.chosenMics.isEmpty && controller.waves["computer"] == nil)
         }
-        .onAppear { controller.startMonitoring() }
-        .onDisappear { controller.stopMonitoring() }
+        .onAppear { controller.readyVisible = true; controller.startMonitoring() }
+        .onDisappear { controller.readyVisible = false; controller.releaseInputsIfIdle() }
     }
 
     static func languageName(_ code: String) -> String {
@@ -74,13 +71,21 @@ struct ReadyView: View {
 /// Shown when the computer audio has been digitally silent: either nothing is
 /// playing or the system-audio permission is missing, and macOS cannot tell us which.
 struct SystemAudioHint: View {
+    /// Why capturing failed, when the tap itself reports it; silence alone says nothing about the cause.
+    var failure: String?
+
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Label("No computer audio heard yet", systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
-            Text("If something is playing, allow Meeting Recorder to record system audio: open System Settings › Privacy & Security › Screen & System Audio Recording, and turn on Meeting Recorder under System Audio Recording Only.")
-                .font(.callout).foregroundStyle(.secondary)
-            Button("Open System Settings") {
-                NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_AudioCapture")!)
+            if let failure {
+                Label("Computer audio is not being recorded", systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
+                Text(failure).font(.callout).foregroundStyle(.secondary)
+            } else {
+                Label("No computer audio heard yet", systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
+                Text("If something is playing, allow Meeting Recorder to record system audio: open System Settings › Privacy & Security › Screen & System Audio Recording, and turn on Meeting Recorder under System Audio Recording Only.")
+                    .font(.callout).foregroundStyle(.secondary)
+                Button("Open System Settings") {
+                    NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_AudioCapture")!)
+                }
             }
         }
     }

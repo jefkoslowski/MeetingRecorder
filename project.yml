@@ -37,7 +37,20 @@ targets:
         script: |
           export PATH="$HOME/.cargo/bin:/opt/homebrew/opt/rustup/bin:/opt/homebrew/bin:$PATH"
           cd "$SRCROOT/core"
-          MACOSX_DEPLOYMENT_TARGET=26.0 RUSTFLAGS="-D warnings" cargo build --release
+          # One library per architecture Xcode builds (a universal build asks for both), joined with lipo.
+          libs=""
+          for arch in $ARCHS; do
+            case "$arch" in
+              arm64) triple=aarch64-apple-darwin ;;
+              x86_64) triple=x86_64-apple-darwin ;;
+              *) echo "error: unsupported architecture $arch" >&2; exit 1 ;;
+            esac
+            rustup target add "$triple" >/dev/null 2>&1 || true
+            MACOSX_DEPLOYMENT_TARGET=26.0 RUSTFLAGS="-D warnings" cargo build --release --target "$triple" || exit 1
+            libs="$libs target/$triple/release/libmeeting_core.a"
+          done
+          mkdir -p target/universal
+          lipo -create $libs -output target/universal/libmeeting_core.a
     info:
       path: App/Resources/Info.plist
       properties:
@@ -50,6 +63,7 @@ targets:
         CFBundleDevelopmentRegion: en
         CFBundleLocalizations: [en, pt-BR]
         NSMicrophoneUsageDescription: Meeting Recorder records your microphone so your side of the meeting is saved on this Mac.
+        NSDocumentsFolderUsageDescription: Meeting Recorder saves each meeting as a folder in your Documents folder.
         NSAudioCaptureUsageDescription: Meeting Recorder records the audio your Mac plays, such as the other people in a call, as its own track on this Mac.
         NSHumanReadableCopyright: "Based on omarchy-meeting-recorder by Jankees van Woezik (MIT)."
         UTExportedTypeDeclarations:
@@ -74,4 +88,4 @@ targets:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         GENERATE_INFOPLIST_FILE: NO
         ENABLE_USER_SCRIPT_SANDBOXING: NO
-        OTHER_LDFLAGS: "-L$(SRCROOT)/core/target/release -lmeeting_core"
+        OTHER_LDFLAGS: "-L$(SRCROOT)/core/target/universal -lmeeting_core"

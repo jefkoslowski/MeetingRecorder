@@ -1,9 +1,9 @@
 # Meeting Recorder for macOS
 
 A native macOS port of [omarchy-meeting-recorder](https://github.com/jankeesvw/omarchy-meeting-recorder)
-1.9.0 by Jankees van Woezik (MIT). The folder, `.meeting-recorder` manifest and
-`transcript.md` formats are kept, so meetings made by either app open in the other.
-Audio is saved as `.m4a` (AAC) instead of Ogg Opus.
+1.9.0 by Jankees van Woezik (MIT). The folder naming and the `.meeting-recorder` manifest are the
+original's, byte for byte. Audio is saved as `.m4a` (AAC) instead of Ogg Opus, so the original,
+which looks only for `audio.ogg` and `.tracks/*.ogg`, does not play these meetings.
 
 This is part 1 of the port: the recorder. Transcription, the meeting library, chapters and
 webcam notes come in later parts.
@@ -15,7 +15,9 @@ webcam notes come in later parts.
   process tap that excludes this app. The tap follows the default output device.
 - Writes every track to disk as it arrives. After a crash the next launch offers Save, Later or Discard.
 - On Stop, levels each track to the same speech loudness and saves
-  `~/Documents/Meetings/YYYYMMDDHHMM name/` with the manifest, the audio and hidden `.tracks` mono copies (FLAC).
+  `~/Documents/Meetings/YYYYMMDDHHMM name/` with the manifest, the audio and hidden `.tracks/mic.m4a` and `.tracks/computer.m4a` mono copies (AAC).
+  With the Separate format and several microphones, each microphone is also kept as FLAC under `mics/`,
+  named after its device.
 - Menu bar item, floating compact panel and App Intents (Start, Pause or Resume, Stop, Toggle Compact Panel).
 - English and Brazilian Portuguese.
 

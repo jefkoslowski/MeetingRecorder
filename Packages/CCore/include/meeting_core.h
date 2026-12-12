@@ -48,5 +48,7 @@ void mc_session_remove(const char *root, const char *id);
 char *mc_session_orphans(const char *root);
 // Seconds recorded so far in a session (JSON `SessionRecord`).
 int64_t mc_session_duration(const char *root, const char *record_json);
-// Plans the export of a session: {"folder","work_dir","jobs":[...]} or {"error": "nothing_recorded" | "<message>"}.
+// Plans the export of a session: {"folder","staging","work_dir","jobs":[...]} or {"error": "nothing_recorded" | "<message>"}.
 char *mc_export_prepare(const char *record_json, const char *session_dir, const char *meetings_root, int64_t utc_offset_secs);
+// Moves the finished staging folder to its final name; returns the folder, or null on failure.
+char *mc_export_finish(const char *staging, const char *folder);

@@ -30,9 +30,10 @@ enum Core {
 
     struct ExportPlan: Decodable, Sendable {
         var folder: String
+        var staging: String
         var workDir: String
         var jobs: [Job]
-        enum CodingKeys: String, CodingKey { case folder, workDir = "work_dir", jobs }
+        enum CodingKeys: String, CodingKey { case folder, staging, workDir = "work_dir", jobs }
         struct Job: Decodable, Sendable {
             var input: String, output: String, channels: Int, codec: EncodeJob.Codec, bitrate: Int
         }
@@ -148,7 +149,7 @@ enum Core {
 
     // MARK: Export
 
-    /// Plans the export in the core, encodes each job with Apple's encoders, and returns the meeting folder.
+    /// Plans the export in the core, encodes each job with Apple's encoders, and returns the meeting folder, built under a hidden name and renamed only when complete.
     /// The session folder is left in place; the caller removes it after this returns.
     static func export(record: SessionRecord, sessionDirectory: URL, meetingsRoot: URL) throws -> URL {
         let json = try JSONEncoder().encode(record)
@@ -166,10 +167,15 @@ enum Core {
                 try AudioEncoder.encode(EncodeJob(input: job.input, output: job.output, channels: job.channels, codec: job.codec, bitrate: job.bitrate))
             }
         } catch {
-            try? FileManager.default.removeItem(atPath: plan.folder)
+            try? FileManager.default.removeItem(atPath: plan.staging)
+            try? FileManager.default.removeItem(atPath: plan.workDir)
             throw ExportFailure.failed(error.localizedDescription)
         }
         try? FileManager.default.removeItem(atPath: plan.workDir)
-        return URL(fileURLWithPath: plan.folder)
+        guard let done = run({ text(mc_export_finish(plan.staging, plan.folder)) }) else {
+            try? FileManager.default.removeItem(atPath: plan.staging)
+            throw ExportFailure.failed(String(localized: "The meeting folder could not be completed."))
+        }
+        return URL(fileURLWithPath: done)
     }
 }

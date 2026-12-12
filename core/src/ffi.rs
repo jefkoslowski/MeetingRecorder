@@ -1,9 +1,9 @@
 //! C interface used by the Swift app. Every returned string must be released with `mc_free`.
 //!
-//! A Rust panic must never unwind into Swift. Every function runs inside `guard`, which catches
-//! it, remembers the message for `mc_take_panic` and returns a harmless fallback. Keep each
-//! signature on one line: a test checks that `app/Packages/CCore/include/meeting_core.h` declares
-//! exactly the functions below.
+//! A Rust panic must never unwind into Swift. Every function except `mc_free` and `mc_take_panic`
+//! runs inside `guard`, which catches it, remembers the message for `mc_take_panic` and returns a
+//! harmless fallback. Keep each signature on one line: a test checks that the names declared in
+//! `Packages/CCore/include/meeting_core.h` are exactly the functions below (names only, not types).
 
 use crate::export::{self, ExportError};
 use crate::meter::{self, WaveHistory};
@@ -240,7 +240,7 @@ pub extern "C" fn mc_session_duration(root: *const c_char, record_json: *const c
     })
 }
 
-/// Plans the export of a session (JSON `SessionRecord`): `{"folder", "work_dir", "jobs": [...]}`
+/// Plans the export of a session (JSON `SessionRecord`): `{"folder", "staging", "work_dir", "jobs": [...]}`
 /// or `{"error": "nothing_recorded" | "<message>"}`.
 #[no_mangle]
 pub extern "C" fn mc_export_prepare(record_json: *const c_char, session_dir: *const c_char, meetings_root: *const c_char, utc_offset_secs: i64) -> *mut c_char {
@@ -252,6 +252,15 @@ pub extern "C" fn mc_export_prepare(record_json: *const c_char, session_dir: *co
             Err(ExportError::Io(e)) => serde_json::json!({ "error": e.to_string() }).to_string(),
         };
         cstr(out)
+    })
+}
+
+/// Moves the finished staging folder to its final name; returns the folder, or null on failure.
+#[no_mangle]
+pub extern "C" fn mc_export_finish(staging: *const c_char, folder: *const c_char) -> *mut c_char {
+    guard("mc_export_finish", std::ptr::null_mut, || match export::finish(&path(staging), &path(folder)) {
+        Ok(done) => cstr(done.to_string_lossy().into_owned()),
+        Err(_) => std::ptr::null_mut(),
     })
 }
 

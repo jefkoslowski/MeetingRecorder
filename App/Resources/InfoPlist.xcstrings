@@ -1,0 +1,56 @@
+{
+  "sourceLanguage": "en",
+  "strings": {
+    "CFBundleDisplayName": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Meeting Recorder"
+          }
+        }
+      }
+    },
+    "CFBundleName": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Meeting Recorder"
+          }
+        }
+      }
+    },
+    "NSMicrophoneUsageDescription": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O Meeting Recorder grava seu microfone para que o seu lado da reunião seja salvo neste Mac."
+          }
+        }
+      }
+    },
+    "NSAudioCaptureUsageDescription": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O Meeting Recorder grava o áudio que o Mac reproduz, como as outras pessoas em uma chamada, como uma faixa própria neste Mac."
+          }
+        }
+      }
+    },
+    "NSDocumentsFolderUsageDescription": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O Meeting Recorder salva cada reunião como uma pasta em Documentos."
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}

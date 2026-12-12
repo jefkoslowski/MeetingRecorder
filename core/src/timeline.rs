@@ -58,6 +58,13 @@ impl Timeline {
         self.due(at).saturating_sub(self.frames)
     }
 
+    /// A write failed: the file holds `frames` frames, and the track is behind until silence
+    /// catches it up.
+    pub fn lost(&mut self, frames: usize) {
+        self.frames = frames;
+        self.quiet = true;
+    }
+
     pub fn wrote(&mut self, count: usize) {
         self.frames += count;
         self.quiet = false;

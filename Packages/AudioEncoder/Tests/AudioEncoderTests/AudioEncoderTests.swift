@@ -3,7 +3,7 @@ import Foundation
 import Testing
 @testable import AudioEncoder
 
-// Intent source: the task's "audio as .m4a (AAC)" and FLAC mono copies; the Rust core plans the jobs, this encodes them.
+// Intent: audio is saved as .m4a (AAC) and per-microphone files as FLAC; the Rust core plans the jobs, this encodes them.
 
 @Suite("AudioEncoder")
 struct AudioEncoderTests {

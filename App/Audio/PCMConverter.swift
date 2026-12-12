@@ -9,6 +9,8 @@ final class PCMConverter: @unchecked Sendable {
         guard let out = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 48_000, channels: 1, interleaved: false),
               let conv = AVAudioConverter(from: format, to: out)
         else { return nil }
+        // Without this, converting several channels to one keeps only the first.
+        conv.downmix = true
         output = out; converter = conv
     }
 

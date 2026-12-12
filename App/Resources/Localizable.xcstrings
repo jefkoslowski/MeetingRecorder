@@ -1,6 +1,17 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "A recording is already in progress.": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Já há uma gravação em andamento."
+          }
+        }
+      }
+    },
     "Allow": {
       "extractionState": "manual",
       "localizations": {
@@ -8,17 +19,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Permitir"
-          }
-        }
-      }
-    },
-    "Allowed": {
-      "extractionState": "manual",
-      "localizations": {
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Permitido"
           }
         }
       }
@@ -74,6 +74,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Áudio do computador"
+          }
+        }
+      }
+    },
+    "Computer audio is not being recorded": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O áudio do computador não está sendo gravado"
           }
         }
       }
@@ -287,6 +298,17 @@
         }
       }
     },
+    "No output device is available.": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nenhum dispositivo de saída está disponível."
+          }
+        }
+      }
+    },
     "Not recording": {
       "extractionState": "manual",
       "localizations": {
@@ -426,6 +448,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Grava o seu lado da reunião."
+          }
+        }
+      }
+    },
+    "Requested": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solicitado"
           }
         }
       }
@@ -628,6 +661,28 @@
         }
       }
     },
+    "The Mac's audio could not be captured (error %lld).": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível capturar o áudio do Mac (erro %lld)."
+          }
+        }
+      }
+    },
+    "The Mac's audio format could not be read.": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível ler o formato do áudio do Mac."
+          }
+        }
+      }
+    },
     "The audio recorded so far will be deleted. This cannot be undone.": {
       "extractionState": "manual",
       "localizations": {
@@ -639,6 +694,17 @@
         }
       }
     },
+    "The last meeting is still being saved.": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A última reunião ainda está sendo salva."
+          }
+        }
+      }
+    },
     "The meeting could not be saved: %@. The recording is kept and can be saved on the next launch.": {
       "extractionState": "manual",
       "localizations": {
@@ -646,6 +712,39 @@
           "stringUnit": {
             "state": "translated",
             "value": "Não foi possível salvar a reunião: %@. A gravação foi mantida e pode ser salva na próxima abertura."
+          }
+        }
+      }
+    },
+    "The meeting folder could not be completed.": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível concluir a pasta da reunião."
+          }
+        }
+      }
+    },
+    "The recording could not be started: %@.": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível iniciar a gravação: %@."
+          }
+        }
+      }
+    },
+    "There is no recording in progress.": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não há nenhuma gravação em andamento."
           }
         }
       }
@@ -679,6 +778,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Bem-vindo ao Meeting Recorder"
+          }
+        }
+      }
+    },
+    "its file could not be created": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "não foi possível criar o arquivo"
+          }
+        }
+      }
+    },
+    "its folder could not be created": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "não foi possível criar a pasta"
           }
         }
       }

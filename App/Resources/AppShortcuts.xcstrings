@@ -1,0 +1,46 @@
+{
+  "sourceLanguage": "en",
+  "strings": {
+    "Start recording in ${applicationName}": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Iniciar gravação no ${applicationName}"
+          }
+        }
+      }
+    },
+    "Pause recording in ${applicationName}": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pausar gravação no ${applicationName}"
+          }
+        }
+      }
+    },
+    "Stop recording in ${applicationName}": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parar gravação no ${applicationName}"
+          }
+        }
+      }
+    },
+    "Toggle compact panel in ${applicationName}": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alternar painel compacto no ${applicationName}"
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}

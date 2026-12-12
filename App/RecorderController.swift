@@ -6,6 +6,22 @@ import Observation
 
 enum Phase: Equatable { case idle, recording, paused, saving }
 
+/// Why a command could not run; shown in the app and thrown to Shortcuts.
+enum RecorderError: LocalizedError {
+    case noInput, alreadyRecording, notRecording, busy
+    case cannotStart(String)
+
+    var errorDescription: String? {
+        switch self {
+        case .noInput: String(localized: "No input is available to record. Allow microphone access or connect a microphone.")
+        case .alreadyRecording: String(localized: "A recording is already in progress.")
+        case .notRecording: String(localized: "There is no recording in progress.")
+        case .busy: String(localized: "The last meeting is still being saved.")
+        case .cannotStart(let why): String(localized: "The recording could not be started: \(why).")
+        }
+    }
+}
+
 /// Owns the inputs, the recording session and everything the views show.
 @MainActor @Observable
 final class RecorderController {
@@ -16,7 +32,11 @@ final class RecorderController {
     var format: Core.Format = .mono
     var language = "auto"
     private(set) var microphones: [Core.Microphone] = []
-    var chosenMics: Set<String> = []
+    /// The microphones that will be recorded: the user's choice where it is present, else the default one.
+    private(set) var chosenMics: Set<String> = []
+    /// What the user ticked; nil until they choose. Kept apart from `chosenMics` so a microphone that is
+    /// unplugged and plugged in again is still ticked, and an empty list means computer audio only.
+    private var micChoice: [String]?
     private(set) var phase: Phase = .idle
 
     // Live state
@@ -48,6 +68,12 @@ final class RecorderController {
     private var uiTimer: Timer?
     private var fillTimer: DispatchSourceTimer?
     private var monitoring = false
+    /// True while the ready view is on screen: it wants live waves even when nothing records.
+    var readyVisible = false
+    /// Called once a save ends, for a quit that waited for it.
+    var onSaveFinished: (() -> Void)?
+    /// Set by the menu bar item, which lives as long as the app; opens the main window.
+    var openMainWindow: (() -> Void)?
     private var stopObserving: (() -> Void)?
 
     init() {
@@ -70,8 +96,22 @@ final class RecorderController {
 
     func refreshDevices() {
         microphones = AudioDevices.microphones()
-        let chosen = Core.pickMics(present: microphones, defaultID: AudioDevices.defaultInputUID(), chosen: chosenMics.isEmpty ? nil : Array(chosenMics))
-        chosenMics = Set(chosen)
+        chosenMics = Set(Core.pickMics(present: microphones, defaultID: AudioDevices.defaultInputUID(), chosen: micChoice))
+    }
+
+    func setMic(_ id: String, on: Bool) {
+        var choice = micChoice ?? Array(chosenMics)
+        choice.removeAll { $0 == id }
+        if on { choice.append(id) }
+        micChoice = choice
+        refreshDevices()
+        restartMonitoring()
+    }
+
+    /// Lets go of the microphones and the tap when nothing needs them, so the orange dot goes away.
+    func releaseInputsIfIdle() {
+        guard !readyVisible, !isRecording else { return }
+        stopMonitoring()
     }
 
     func requestMicrophone() async {
@@ -99,7 +139,6 @@ final class RecorderController {
             let tap = SystemAudioTap()
             tap.start()
             self.tap = tap; sinks.append(tap.sink)
-            computerAudioFailure = tap.failure
         }
         self.sinks = sinks
         inputNames = sinks.map { ($0.id, $0.name) }
@@ -182,17 +221,29 @@ final class RecorderController {
             let paused = pausedAt.map { now - $0 } ?? 0
             elapsed = Int(now - startUptime - pausedTotal - paused)
         }
-        if let tap { computerAudioSilent = tap.sink.track.silent(for: 8) }
+        if let tap {
+            computerAudioSilent = tap.sink.track.silent(for: 8)
+            computerAudioFailure = tap.failure
+        }
     }
 
     // MARK: Recording
 
-    func start(named name: String? = nil) {
-        guard phase == .idle else { return }
-        if let name, !name.isEmpty { title = name }
+    /// The interface's commands show a failure in the app; Shortcuts calls the throwing versions.
+    private func report(_ action: () throws -> Void) {
+        do { try action() } catch { errorMessage = error.localizedDescription }
+    }
+
+    func start(named name: String? = nil) { report { try startRecording(named: name) } }
+    func togglePause() { report { try pauseOrResume() } }
+    func stop() { report { try stopRecording() } }
+
+    func startRecording(named name: String? = nil) throws {
+        guard phase == .idle else { throw isRecording ? RecorderError.alreadyRecording : RecorderError.busy }
         if !monitoring { startMonitoring() }
         let chosen = sinks
-        guard !chosen.isEmpty else { errorMessage = String(localized: "No input is available to record. Allow microphone access or connect a microphone."); return }
+        guard !chosen.isEmpty else { releaseInputsIfIdle(); throw RecorderError.noInput }
+        if let name, !name.isEmpty { title = name }
         let finalTitle = title.trimmingCharacters(in: .whitespaces).isEmpty
             ? String(localized: "Meeting \(Date.now.formatted(date: .omitted, time: .shortened))")
             : title
@@ -201,14 +252,14 @@ final class RecorderController {
             tracks: chosen.map { Core.TrackInfo(kind: $0.kind, file: "\($0.kind == .computer ? "computer" : "mic-\(micNumber($0))").raw", deviceName: $0.name) },
             pid: ProcessInfo.processInfo.processIdentifier)
         guard let dir = Core.createSession(root: sessionsRoot, record: record) else {
-            errorMessage = String(localized: "The recording could not be started: its folder could not be created.")
-            return
+            releaseInputsIfIdle()
+            throw RecorderError.cannotStart(String(localized: "its folder could not be created"))
         }
         for (sink, info) in zip(chosen, record.tracks) where !sink.track.begin(file: dir.appendingPathComponent(info.file)) {
             chosen.forEach { $0.track.end() }
             Core.removeSession(root: sessionsRoot, id: record.id)
-            errorMessage = String(localized: "The recording could not be started: its file could not be created.")
-            return
+            releaseInputsIfIdle()
+            throw RecorderError.cannotStart(String(localized: "its file could not be created"))
         }
         session = record
         startUptime = Core.now; pausedTotal = 0; pausedAt = nil; elapsed = 0
@@ -220,7 +271,7 @@ final class RecorderController {
         (sinks.filter { $0.kind == .mic }.firstIndex { $0 === sink } ?? 0) + 1
     }
 
-    func togglePause() {
+    func pauseOrResume() throws {
         switch phase {
         case .recording:
             pausedAt = Core.now; phase = .paused
@@ -229,19 +280,20 @@ final class RecorderController {
             if let pausedAt { pausedTotal += Core.now - pausedAt }
             pausedAt = nil; phase = .recording
             sinks.forEach { $0.track.setPaused(false) }
-        default: break
+        default: throw RecorderError.notRecording
         }
     }
 
-    func stop() {
-        guard isRecording, let record = session else { return }
+    func stopRecording() throws {
+        guard isRecording, let record = session else { throw RecorderError.notRecording }
         phase = .saving
         sinks.forEach { $0.track.end() }
         session = nil
-        Task { await save(record) }
+        releaseInputsIfIdle()
+        Task { await save(record, clearTitle: true) }
     }
 
-    private func save(_ record: Core.SessionRecord) async {
+    private func save(_ record: Core.SessionRecord, clearTitle: Bool) async {
         let dir = sessionsRoot.appendingPathComponent(record.id, isDirectory: true)
         let root = Self.meetingsRoot
         do {
@@ -251,7 +303,7 @@ final class RecorderController {
             }.value
             Core.removeSession(root: sessionsRoot, id: record.id)
             lastSaved = folder
-            title = ""
+            if clearTitle { title = "" }
         } catch Core.ExportFailure.nothingRecorded {
             Core.removeSession(root: sessionsRoot, id: record.id)
             errorMessage = String(localized: "Nothing was recorded.")
@@ -260,6 +312,7 @@ final class RecorderController {
             errorMessage = String(localized: "The meeting could not be saved: \(error.localizedDescription). The recording is kept and can be saved on the next launch.")
         }
         if phase == .saving { phase = .idle }
+        onSaveFinished?(); onSaveFinished = nil
     }
 
     func discard() {
@@ -268,6 +321,13 @@ final class RecorderController {
         session = nil
         Core.removeSession(root: sessionsRoot, id: record.id)
         phase = .idle; elapsed = 0
+        releaseInputsIfIdle()
+    }
+
+    /// Opens the main window from anywhere (the compact panel, the menu bar).
+    func showMainWindow() {
+        NSApp.activate()
+        openMainWindow?()
     }
 
     // MARK: Crash recovery
@@ -278,9 +338,13 @@ final class RecorderController {
 
     func duration(of record: Core.SessionRecord) -> Int { Core.duration(root: sessionsRoot, of: record) }
 
+    /// Saves a recovered session. It waits while a recording or another save is running, because they
+    /// share the phase and the title.
     func saveOrphan(_ record: Core.SessionRecord) {
+        guard phase == .idle else { return }
         orphans.removeAll { $0.id == record.id }
-        Task { await save(record) }
+        phase = .saving
+        Task { await save(record, clearTitle: false) }
     }
     func discardOrphan(_ record: Core.SessionRecord) { Core.removeSession(root: sessionsRoot, id: record.id); orphans.removeAll { $0.id == record.id } }
     func postponeOrphan(_ record: Core.SessionRecord) { orphans.removeAll { $0.id == record.id } }

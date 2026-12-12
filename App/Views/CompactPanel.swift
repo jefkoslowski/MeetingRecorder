@@ -10,7 +10,7 @@ final class CompactPanelController {
     func setVisible(_ visible: Bool, controller: RecorderController) {
         if visible {
             if panel == nil {
-                let p = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 300, height: 76),
+                let p = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 340, height: 76),
                                 styleMask: [.titled, .closable, .fullSizeContentView, .nonactivatingPanel, .utilityWindow],
                                 backing: .buffered, defer: false)
                 p.title = String(localized: "Meeting Recorder")
@@ -61,10 +61,12 @@ struct CompactView: View {
                     Spacer()
                     Button { controller.start() } label: { Label("Start", systemImage: "record.circle") }.tint(.red)
                 }
+                Button { controller.showMainWindow() } label: { Image(systemName: "arrow.up.left.and.arrow.down.right") }
+                    .accessibilityLabel(Text("Show Window"))
             }
             .buttonStyle(.glass)
             .padding(.horizontal, 14).padding(.vertical, 10)
         }
-        .frame(width: 300, height: 76)
+        .frame(width: 340, height: 76)
     }
 }
