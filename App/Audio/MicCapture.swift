@@ -24,12 +24,18 @@ final class MicCapture: @unchecked Sendable {
         var id = device
         guard AudioUnitSetProperty(unit, kAudioOutputUnitProperty_CurrentDevice, kAudioUnitScope_Global, 0, &id, UInt32(MemoryLayout<AudioObjectID>.size)) == noErr
         else { return false }
-        let format = engine.inputNode.outputFormat(forBus: 0)
-        guard format.sampleRate > 0, let converter = PCMConverter(from: format) else { return false }
+        guard engine.inputNode.outputFormat(forBus: 0).sampleRate > 0 else { return false }
         let sink = sink
         engine.inputNode.removeTap(onBus: 0)
-        engine.inputNode.installTap(onBus: 0, bufferSize: 1024, format: format) { buffer, _ in
-            sink.receive(converter.convert(buffer))
+        // A Bluetooth headset changes its format when its microphone opens (about 16 kHz instead of 48 kHz). A tap
+        // installed with a format read just before can then mismatch the hardware, which raises an Objective-C
+        // exception that Swift cannot catch and aborts the app. Passing no format takes whatever the node has,
+        // and the converter follows the format of the buffers.
+        nonisolated(unsafe) var converter: PCMConverter?
+        nonisolated(unsafe) var converted: AVAudioFormat?
+        engine.inputNode.installTap(onBus: 0, bufferSize: 1024, format: nil) { buffer, _ in
+            if converted != buffer.format { converter = PCMConverter(from: buffer.format); converted = buffer.format }
+            if let converter { sink.receive(converter.convert(buffer)) }
         }
         engine.prepare()
         do { try engine.start() } catch { engine.inputNode.removeTap(onBus: 0); return false }
