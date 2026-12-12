@@ -62,7 +62,8 @@ enum AudioDevices {
             registered.append((addr, block))
         }
         return {
-            for var (addr, block) in registered {
+            for (address, block) in registered {
+                var addr = address
                 AudioObjectRemovePropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &addr, .main, block)
             }
         }

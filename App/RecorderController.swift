@@ -143,17 +143,23 @@ final class RecorderController {
         uiTimer = Timer.scheduledTimer(withTimeInterval: 1.0 / 25, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.uiTick() }
         }
+        let timer = Self.makeFillTimer(sinks: sinks, mics: mics)
+        fillTimer = timer
+    }
+
+    /// Built outside the main actor: the handler runs on a background queue, and a
+    /// closure made inside a main-actor method would be main-actor isolated and trap there.
+    private nonisolated static func makeFillTimer(sinks: [TrackSink], mics: [MicCapture]) -> DispatchSourceTimer {
         let timer = DispatchSource.makeTimerSource(queue: .global(qos: .userInitiated))
         timer.schedule(deadline: .now() + 0.1, repeating: 0.1)
-        let sinks = self.sinks, mics = self.mics
-        var count = 0
+        nonisolated(unsafe) var count = 0
         timer.setEventHandler {
             sinks.forEach { $0.tick() }
             count += 1
             if count % 10 == 0 { mics.forEach { $0.restartIfNeeded() } }
         }
         timer.resume()
-        fillTimer = timer
+        return timer
     }
 
     private func stopTimers() {
