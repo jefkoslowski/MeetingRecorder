@@ -33,9 +33,13 @@ enum AudioDevices {
     /// microphone, and listing it makes every rebuild of the tap look like a new device and start another.
     static let tapUIDPrefix = "com.meetingrecorder.tap."
 
+    /// Core Audio makes a private aggregate named after this process (CADefaultDeviceAggregate-<pid>-<n>)
+    /// while a Bluetooth headset's microphone is in use; it mirrors the headset and is not a second input.
+    static let systemAggregatePrefix = "CADefaultDeviceAggregate"
+
     static func microphones() -> [Core.Microphone] {
         allDevices().filter(hasInput).compactMap { id in
-            guard let uid = string(id, kAudioDevicePropertyDeviceUID), !uid.hasPrefix(tapUIDPrefix) else { return nil }
+            guard let uid = string(id, kAudioDevicePropertyDeviceUID), !uid.hasPrefix(tapUIDPrefix), !uid.hasPrefix(systemAggregatePrefix) else { return nil }
             return Core.Microphone(id: uid, name: string(id, kAudioObjectPropertyName) ?? uid)
         }
     }
