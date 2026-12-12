@@ -122,14 +122,14 @@ struct MicrophoneHint: View {
 }
 
 /// Shown when a ticked microphone delivers only digital silence, so a recording would hold no voice from it.
-/// A Bluetooth headset sends its microphone only while it is also the output, which is the usual cause.
+/// Seen with a Bluetooth headset whose microphone stayed silent while another device was the output, so the hint offers that as something to try, not as the cause.
 struct MicrophoneSilentHint: View {
     var name: String
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Label("No sound from \(name)", systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
-            Text("This microphone is sending silence. A Bluetooth headset sends its microphone only while it is also the sound output: choose it under System Settings › Sound › Output, or pick another microphone.")
+            Text("This microphone is sending silence. If it is a Bluetooth headset, it may need to be the sound output too: choose it under System Settings › Sound › Output, or pick another microphone.")
                 .font(.callout).foregroundStyle(.secondary)
         }
     }
