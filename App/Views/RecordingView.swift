@@ -27,6 +27,7 @@ struct RecordingView: View {
                             }
                         }
                     }
+                    if controller.phase == .recording { ForEach(controller.silentMics, id: \.self) { MicrophoneSilentHint(name: $0) } }
                     if (controller.computerAudioSilent || controller.computerAudioFailure != nil) && controller.phase == .recording { SystemAudioHint(failure: controller.computerAudioFailure) }
                 }
             }

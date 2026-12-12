@@ -34,6 +34,7 @@ struct ReadyView: View {
                 if !controller.chosenMics.isEmpty && controller.micPermission != .authorized {
                     MicrophoneHint(asked: controller.micPermission != .notDetermined) { Task { await controller.requestMicrophone() } }
                 }
+                ForEach(controller.silentMics, id: \.self) { MicrophoneSilentHint(name: $0) }
                 HStack(spacing: 12) {
                     Toggle(isOn: Binding(get: { controller.computerAudioOn }, set: { controller.setComputerAudio($0) })) {
                         Label("Computer audio", systemImage: "speaker.wave.2")
@@ -116,6 +117,20 @@ struct MicrophoneHint: View {
                     .font(.callout).foregroundStyle(.secondary)
                 Button("Allow", action: allow)
             }
+        }
+    }
+}
+
+/// Shown when a ticked microphone delivers only digital silence, so a recording would hold no voice from it.
+/// A Bluetooth headset sends its microphone only while it is also the output, which is the usual cause.
+struct MicrophoneSilentHint: View {
+    var name: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Label("No sound from \(name)", systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
+            Text("This microphone is sending silence. A Bluetooth headset sends its microphone only while it is also the sound output: choose it under System Settings › Sound › Output, or pick another microphone.")
+                .font(.callout).foregroundStyle(.secondary)
         }
     }
 }

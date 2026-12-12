@@ -49,6 +49,8 @@ final class RecorderController {
     private(set) var inputNames: [(id: String, name: String)] = []
     private(set) var computerAudioSilent = false
     private(set) var computerAudioFailure: String?
+    /// Chosen microphones that have delivered only digital silence for 8 s: a headset in the wrong profile, or a muted or broken input.
+    private(set) var silentMics: [String] = []
     private(set) var micPermission: AVAuthorizationStatus = .notDetermined
     var errorMessage: String?
     private(set) var lastSaved: URL?
@@ -180,7 +182,7 @@ final class RecorderController {
         mics.forEach { $0.stop() }; mics = []
         tap?.stop(); tap = nil
         // Without a tap there is nothing to be silent or to have failed; the last values would keep a hint on screen.
-        computerAudioSilent = false; computerAudioFailure = nil
+        computerAudioSilent = false; computerAudioFailure = nil; silentMics = []
         sinks = []; inputNames = []; waves = [:]; waveRings = [:]
         stopTimers()
         stopObserving?(); stopObserving = nil
@@ -209,20 +211,20 @@ final class RecorderController {
         uiTimer = Timer.scheduledTimer(withTimeInterval: 1.0 / 25, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.uiTick() }
         }
-        let timer = Self.makeFillTimer(sinks: sinks, mics: mics)
+        let timer = Self.makeFillTimer(sinks: sinks, mics: mics, tap: tap)
         fillTimer = timer
     }
 
     /// Built outside the main actor: the handler runs on a background queue, and a
     /// closure made inside a main-actor method would be main-actor isolated and trap there.
-    private nonisolated static func makeFillTimer(sinks: [TrackSink], mics: [MicCapture]) -> DispatchSourceTimer {
+    private nonisolated static func makeFillTimer(sinks: [TrackSink], mics: [MicCapture], tap: SystemAudioTap?) -> DispatchSourceTimer {
         let timer = DispatchSource.makeTimerSource(queue: .global(qos: .userInitiated))
         timer.schedule(deadline: .now() + 0.1, repeating: 0.1)
         nonisolated(unsafe) var count = 0
         timer.setEventHandler {
             sinks.forEach { $0.track.tick() }
             count += 1
-            if count % 10 == 0 { mics.forEach { $0.restartIfNeeded() } }
+            if count % 10 == 0 { mics.forEach { $0.restartIfNeeded() }; tap?.restartIfRateChanged() }
         }
         timer.resume()
         return timer
@@ -247,6 +249,8 @@ final class RecorderController {
             let paused = pausedAt.map { now - $0 } ?? 0
             elapsed = Int(now - startUptime - pausedTotal - paused)
         }
+        let silent = mics.filter { $0.sink.track.silent(for: 8) }.map(\.sink.name)
+        if silent != silentMics { silentMics = silent }
         if let tap {
             computerAudioSilent = tap.sink.track.silent(for: 8)
             computerAudioFailure = tap.failure

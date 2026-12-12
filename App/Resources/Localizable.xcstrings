@@ -342,6 +342,17 @@
         }
       }
     },
+    "No sound from %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nenhum som de %@"
+          }
+        }
+      }
+    },
     "Not recording": {
       "extractionState": "manual",
       "localizations": {
@@ -778,6 +789,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Não há nenhuma gravação em andamento."
+          }
+        }
+      }
+    },
+    "This microphone is sending silence. A Bluetooth headset sends its microphone only while it is also the sound output: choose it under System Settings › Sound › Output, or pick another microphone.": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este microfone está enviando silêncio. Um fone Bluetooth só envia o microfone enquanto também é a saída de som: escolha-o em Ajustes do Sistema › Som › Saída ou use outro microfone."
           }
         }
       }
