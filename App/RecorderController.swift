@@ -171,6 +171,8 @@ final class RecorderController {
         monitoring = false
         mics.forEach { $0.stop() }; mics = []
         tap?.stop(); tap = nil
+        // Without a tap there is nothing to be silent or to have failed; the last values would keep a hint on screen.
+        computerAudioSilent = false; computerAudioFailure = nil
         sinks = []; inputNames = []; waves = [:]; waveRings = [:]
         stopTimers()
         stopObserving?(); stopObserving = nil
