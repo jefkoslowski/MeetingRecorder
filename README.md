@@ -1,0 +1,40 @@
+# Meeting Recorder for macOS
+
+A native macOS port of [omarchy-meeting-recorder](https://github.com/jankeesvw/omarchy-meeting-recorder)
+1.9.0 by Jankees van Woezik (MIT). The folder, `.meeting-recorder` manifest and
+`transcript.md` formats are kept, so meetings made by either app open in the other.
+Audio is saved as `.m4a` (AAC) instead of Ogg Opus.
+
+This is part 1 of the port: the recorder. Transcription, the meeting library, chapters and
+webcam notes come in later parts.
+
+## What it does
+
+- Records one or several microphones (several are mixed by gain sharing, as the original's
+  `audio.rs` does) and, as its own track, the audio the Mac plays, through a Core Audio
+  process tap that excludes this app. The tap follows the default output device.
+- Writes every track to disk as it arrives. After a crash the next launch offers Save, Later or Discard.
+- On Stop, levels each track to the same speech loudness and saves
+  `~/Documents/Meetings/YYYYMMDDHHMM name/` with the manifest, the audio and hidden `.tracks` mono copies (FLAC).
+- Menu bar item, floating compact panel and App Intents (Start, Pause or Resume, Stop, Toggle Compact Panel).
+- English and Brazilian Portuguese.
+
+Requires macOS 26 or later. Microphone and system-audio permissions are asked for in the first-run
+onboarding. macOS has no public way to check the system-audio permission; if the computer-audio track
+stays digitally silent the app explains how to allow it in System Settings.
+
+## Build
+
+```sh
+brew install xcodegen
+xcodegen generate
+xcodebuild -project MeetingRecorder.xcodeproj -scheme MeetingRecorder build
+swift test --package-path Packages/MeetingKit
+```
+
+The build is signed ad hoc, so macOS forgets granted permissions after each rebuild.
+
+## Credits and license
+
+MIT. See [LICENSE](LICENSE), which also carries the original project's license.
+The reverse-engineering skill under `.claude/skills` is [morluto/rea](https://github.com/morluto/rea) (MIT).
