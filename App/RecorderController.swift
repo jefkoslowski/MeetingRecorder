@@ -137,6 +137,14 @@ final class RecorderController {
         restartMonitoring()
     }
 
+    /// Re-reads the microphone access and, when it changed while idle, restarts the inputs so a newly allowed one is captured.
+    func refreshMicrophonePermission() {
+        let status = AVCaptureDevice.authorizationStatus(for: .audio)
+        guard status != micPermission else { return }
+        micPermission = status
+        if monitoring { restartMonitoring() }
+    }
+
     /// Starts the inputs so the waves move before recording; nothing is written.
     func startMonitoring() {
         guard !monitoring, !isRecording else { return }
