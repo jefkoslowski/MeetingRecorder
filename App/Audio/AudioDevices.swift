@@ -29,9 +29,13 @@ enum AudioDevices {
         return ids
     }
 
+    /// The tap's own aggregate device has an input stream and is listed to this process; it is not a
+    /// microphone, and listing it makes every rebuild of the tap look like a new device and start another.
+    static let tapUIDPrefix = "com.meetingrecorder.tap."
+
     static func microphones() -> [Core.Microphone] {
         allDevices().filter(hasInput).compactMap { id in
-            guard let uid = string(id, kAudioDevicePropertyDeviceUID) else { return nil }
+            guard let uid = string(id, kAudioDevicePropertyDeviceUID), !uid.hasPrefix(tapUIDPrefix) else { return nil }
             return Core.Microphone(id: uid, name: string(id, kAudioObjectPropertyName) ?? uid)
         }
     }

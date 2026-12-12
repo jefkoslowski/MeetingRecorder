@@ -25,7 +25,8 @@ struct MainView: View {
             presenting: controller.orphans.first
         ) { record in
             Button("Save") { controller.saveOrphan(record) }
-            Button("Later") { controller.postponeOrphan(record) }
+            // Without a cancel-role button macOS adds its own OK to the alert.
+            Button("Later", role: .cancel) { controller.postponeOrphan(record) }
             Button("Discard", role: .destructive) { controller.discardOrphan(record) }
         } message: { record in
             Text("“\(record.title)” was interrupted after \(Core.formatElapsed(controller.duration(of: record))). Save what was recorded?")

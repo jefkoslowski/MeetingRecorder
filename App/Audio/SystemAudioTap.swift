@@ -53,7 +53,7 @@ final class SystemAudioTap: @unchecked Sendable {
 
         let aggregate: [String: Any] = [
             kAudioAggregateDeviceNameKey: "Meeting Recorder tap",
-            kAudioAggregateDeviceUIDKey: UUID().uuidString,
+            kAudioAggregateDeviceUIDKey: AudioDevices.tapUIDPrefix + UUID().uuidString,
             kAudioAggregateDeviceMainSubDeviceKey: outputUID,
             kAudioAggregateDeviceIsPrivateKey: true,
             kAudioAggregateDeviceIsStackedKey: false,
