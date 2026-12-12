@@ -6,8 +6,10 @@ options:
   developmentLanguage: en
   createIntermediateGroups: true
 packages:
-  MeetingKit:
-    path: Packages/MeetingKit
+  CCore:
+    path: Packages/CCore
+  AudioEncoder:
+    path: Packages/AudioEncoder
 settings:
   base:
     SWIFT_VERSION: "6.0"
@@ -26,7 +28,16 @@ targets:
     sources:
       - path: App
     dependencies:
-      - package: MeetingKit
+      - package: CCore
+      - package: AudioEncoder
+    # The Rust core is a static library built by cargo; the C interface comes from the CCore package.
+    preBuildScripts:
+      - name: Build Rust core
+        basedOnDependencyAnalysis: false
+        script: |
+          export PATH="$HOME/.cargo/bin:/opt/homebrew/opt/rustup/bin:/opt/homebrew/bin:$PATH"
+          cd "$SRCROOT/core"
+          MACOSX_DEPLOYMENT_TARGET=26.0 RUSTFLAGS="-D warnings" cargo build --release
     info:
       path: App/Resources/Info.plist
       properties:
@@ -62,3 +73,5 @@ targets:
         PRODUCT_NAME: Meeting Recorder
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         GENERATE_INFOPLIST_FILE: NO
+        ENABLE_USER_SCRIPT_SANDBOXING: NO
+        OTHER_LDFLAGS: "-L$(SRCROOT)/core/target/release -lmeeting_core"

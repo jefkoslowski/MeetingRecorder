@@ -1,0 +1,20 @@
+[package]
+name = "meeting-core"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+
+[lib]
+crate-type = ["staticlib", "rlib"]
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+# No `preserve_order`: like the original recorder, the manifest's keys come out sorted.
+serde_json = "1"
+libc = "0.2"
+
+[profile.release]
+opt-level = 3
+lto = true
+# The FFI boundary catches panics with catch_unwind, which only works when they unwind.
+panic = "unwind"

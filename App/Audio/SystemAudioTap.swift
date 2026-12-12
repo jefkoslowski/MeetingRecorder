@@ -1,6 +1,5 @@
 import AVFoundation
 import CoreAudio
-import MeetingKit
 
 /// The Mac's audio, as one track: a Core Audio process tap on every process
 /// except this app, read through a private aggregate device. It follows the

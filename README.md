@@ -25,11 +25,12 @@ stays digitally silent the app explains how to allow it in System Settings.
 
 ## Build
 
+The logic is a Rust core (`core/`, a static library) linked into a native Swift app, as in
+[Qwerky](https://github.com/jefkoslowski/Qwerky). Requires Rust (rustup), XcodeGen and Xcode 26 or later.
+
 ```sh
 brew install xcodegen
-xcodegen generate
-xcodebuild -project MeetingRecorder.xcodeproj -scheme MeetingRecorder build
-swift test --package-path Packages/MeetingKit
+scripts/test.sh        # cargo tests, encoder tests, full app build
 ```
 
 The build is signed ad hoc, so macOS forgets granted permissions after each rebuild.

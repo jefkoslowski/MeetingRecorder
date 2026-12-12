@@ -1,24 +1,29 @@
 # Meeting Recorder (macOS)
 
-Native port of omarchy-meeting-recorder 1.9.0 (MIT). Swift 6, SwiftUI with AppKit where needed,
+Native port of omarchy-meeting-recorder 1.9.0 (MIT). Rust core, Swift 6 and SwiftUI with AppKit where needed,
 Liquid Glass, deployment target macOS 26. XcodeGen generates the project; `MeetingRecorder.xcodeproj` is not committed.
 
-## Layout
+## Architecture (same as Qwerky): a Rust core in a native Swift/SwiftUI shell
 
-- `Packages/MeetingKit`: all logic that needs no UI (manifest, naming, meters, gain sharing, speech leveling, timeline, sessions, export). Tests use swift-testing.
-- `App/`: SwiftUI app, audio capture (`App/Audio`), views, App Intents.
+All app logic lives in the Rust core; Swift holds only what needs Apple frameworks. Later parts (transcription, library, chapters, notes) put their logic in the Rust core too, and add Swift only for capture, playback, system services and UI.
+
+- `core/` (crate `meeting-core`, static library `libmeeting_core.a`, no network code): file layouts, the `.meeting-recorder` manifest (written by serde_json, keys sorted, byte-identical to the original's), naming, meters and wave history, gain-share mixer, speech leveling, timeline and silence fill, raw track writer/reader, the capture-side `RecTrack`, the crash-recovery session store, the export plan, microphone choice, language list. Tests are `cargo test` next to the code.
+- `core/src/ffi.rs`: the C interface (`mc_*`). Every function runs inside `guard`, so a Rust panic never unwinds into Swift. Keep each signature on one line and mirror it in `Packages/CCore/include/meeting_core.h`; a test fails when the two disagree. Strings are JSON in and out and are freed with `mc_free`.
+- `Packages/CCore`: the C header as a Swift module. `App/Core/Core.swift` is the only Swift file that calls it.
+- `Packages/AudioEncoder`: AAC and FLAC encoding through AVFoundation, because Rust has no good AAC encoder. The core plans an export (levelled Int16 stems and a list of jobs); Swift encodes the jobs.
+- `App/`: SwiftUI app and AppKit where needed: AVAudioEngine capture, the Core Audio process tap, MenuBarExtra, the compact panel, App Intents, views. No logic that does not need Apple frameworks: if it parses, mixes, ranks, names, schedules or decides, it belongs in `core/`.
 - `App/Resources/Localizable.xcstrings`: English and pt-BR. Every user-visible string goes in both.
 - `.claude/skills/reverse-engineer-anything`: the REA skill (morluto/rea, MIT). Use it for shipped binaries, not for this source.
+
+Adding to the core: write the function and its test in `core/src`, expose it in `ffi.rs` and the header, wrap it in `Core.swift`.
 
 ## Gate (run before every commit)
 
 ```sh
-swift test --package-path Packages/MeetingKit
-xcodegen generate
-xcodebuild -project MeetingRecorder.xcodeproj -scheme MeetingRecorder -configuration Debug -derivedDataPath build/dd build
+scripts/test.sh
 ```
 
-Both must pass with no new warnings.
+It runs `cargo test --release` (warnings are errors), `swift test` for the encoder, `xcodegen generate` and a full `xcodebuild`, which builds the Rust library through a pre-build script. All must pass with no new warnings. `MeetingRecorder.xcodeproj` and `core/target` are not committed.
 
 ## Apple HIG rules
 
@@ -31,7 +36,7 @@ Both must pass with no new warnings.
 
 ## Rules for the recorder
 
-- Audio is mono Int16 at 48 kHz on disk (`PCM`); tracks are appended as they arrive and kept in step by `Timeline`.
+- Audio is mono Int16 at 48 kHz on disk; tracks are appended as they arrive and kept in step by `Timeline` (core).
 - System audio is a Core Audio process tap (`CATapDescription` excluding our own process), not ScreenCaptureKit.
 - The app is not sandboxed (hardened runtime, `audio-input` entitlement). Ad hoc signing loses permissions on every rebuild; do not touch the keychain or real signing identities without the captain's consent.
 - The manifest is version 1 of the original's `meeting.rs`; do not change its fields.

@@ -1,5 +1,4 @@
 import AVFoundation
-import MeetingKit
 
 /// Converts whatever a device delivers to mono Int16 at 48 kHz.
 final class PCMConverter: @unchecked Sendable {
@@ -7,7 +6,7 @@ final class PCMConverter: @unchecked Sendable {
     private let output: AVAudioFormat
 
     init?(from format: AVAudioFormat) {
-        guard let out = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: Double(PCM.rate), channels: 1, interleaved: false),
+        guard let out = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 48_000, channels: 1, interleaved: false),
               let conv = AVAudioConverter(from: format, to: out)
         else { return nil }
         output = out; converter = conv

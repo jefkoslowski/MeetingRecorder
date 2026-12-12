@@ -1,16 +1,15 @@
-import MeetingKit
 import SwiftUI
 
 /// A live level wave: mirrored bars, newest at the right. Decorative to
 /// VoiceOver; the input's name and state carry the meaning.
 struct WaveView: View {
-    let history: WaveHistory
+    let history: [Double]
     var tint: Color = .accentColor
     var frozen = false
 
     var body: some View {
         Canvas { context, size in
-            let values = history.values
+            let values = history
             let step = size.width / CGFloat(values.count)
             let width = max(1, step * 0.6)
             for (i, v) in values.enumerated() {

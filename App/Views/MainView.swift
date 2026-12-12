@@ -1,4 +1,3 @@
-import MeetingKit
 import SwiftUI
 
 struct MainView: View {
@@ -29,7 +28,7 @@ struct MainView: View {
             Button("Later") { controller.postponeOrphan(record) }
             Button("Discard", role: .destructive) { controller.discardOrphan(record) }
         } message: { record in
-            Text("“\(record.title)” was interrupted after \(Naming.formatElapsed(controller.duration(of: record))). Save what was recorded?")
+            Text("“\(record.title)” was interrupted after \(Core.formatElapsed(controller.duration(of: record))). Save what was recorded?")
         }
     }
 }

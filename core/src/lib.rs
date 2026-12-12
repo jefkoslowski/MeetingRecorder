@@ -1,0 +1,19 @@
+//! The recorder's logic with no Apple frameworks: file layouts, the manifest, meters, mixing,
+//! leveling, timelines, the on-disk session store and the export plan. The Swift app only
+//! captures audio, encodes AAC/FLAC and draws the UI; it reaches this crate through `ffi`.
+
+pub mod export;
+pub mod ffi;
+pub mod format;
+pub mod gain_share;
+pub mod manifest;
+pub mod meter;
+pub mod microphones;
+pub mod naming;
+pub mod session;
+pub mod speech_level;
+pub mod timeline;
+pub mod track;
+
+#[cfg(test)]
+pub(crate) mod testutil;

@@ -1,4 +1,3 @@
-import MeetingKit
 import SwiftUI
 
 struct ReadyView: View {
@@ -9,12 +8,12 @@ struct ReadyView: View {
             Section {
                 TextField("Name", text: $controller.title, prompt: Text("Meeting"))
                 Picker("Audio format", selection: $controller.format) {
-                    Text("Mono").tag(Format.mono)
-                    Text("Stereo (mic left, computer right)").tag(Format.stereo)
-                    Text("Separate files").tag(Format.separate)
+                    Text("Mono").tag(Core.Format.mono)
+                    Text("Stereo (mic left, computer right)").tag(Core.Format.stereo)
+                    Text("Separate files").tag(Core.Format.separate)
                 }
                 Picker("Language", selection: $controller.language) {
-                    ForEach(Languages.all, id: \.self) { code in Text(Self.languageName(code)).tag(code) }
+                    ForEach(Core.languages, id: \.self) { code in Text(Self.languageName(code)).tag(code) }
                 }
             }
             Section("Inputs") {

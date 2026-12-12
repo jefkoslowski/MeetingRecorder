@@ -1,6 +1,5 @@
 import CoreAudio
 import Foundation
-import MeetingKit
 
 enum AudioDevices {
     private static func address(_ selector: AudioObjectPropertySelector, scope: AudioObjectPropertyScope = kAudioObjectPropertyScopeGlobal) -> AudioObjectPropertyAddress {
@@ -30,10 +29,10 @@ enum AudioDevices {
         return ids
     }
 
-    static func microphones() -> [Microphone] {
+    static func microphones() -> [Core.Microphone] {
         allDevices().filter(hasInput).compactMap { id in
             guard let uid = string(id, kAudioDevicePropertyDeviceUID) else { return nil }
-            return Microphone(id: uid, name: string(id, kAudioObjectPropertyName) ?? uid)
+            return Core.Microphone(id: uid, name: string(id, kAudioObjectPropertyName) ?? uid)
         }
     }
 

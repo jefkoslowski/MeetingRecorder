@@ -1,0 +1,294 @@
+//! C interface used by the Swift app. Every returned string must be released with `mc_free`.
+//!
+//! A Rust panic must never unwind into Swift. Every function runs inside `guard`, which catches
+//! it, remembers the message for `mc_take_panic` and returns a harmless fallback. Keep each
+//! signature on one line: a test checks that `app/Packages/CCore/include/meeting_core.h` declares
+//! exactly the functions below.
+
+use crate::export::{self, ExportError};
+use crate::meter::{self, WaveHistory};
+use crate::microphones;
+use crate::naming;
+use crate::session::{self, SessionRecord};
+use crate::track::RecTrack;
+use std::ffi::{c_char, CStr, CString};
+use std::panic::{catch_unwind, AssertUnwindSafe};
+use std::path::{Path, PathBuf};
+use std::sync::{Mutex, MutexGuard};
+
+pub struct Wave(Mutex<WaveHistory>);
+pub struct Track(Mutex<RecTrack>);
+
+static LAST_PANIC: Mutex<Option<String>> = Mutex::new(None);
+
+fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+pub(crate) fn guard<T>(name: &str, fallback: impl FnOnce() -> T, f: impl FnOnce() -> T) -> T {
+    match catch_unwind(AssertUnwindSafe(f)) {
+        Ok(v) => v,
+        Err(payload) => {
+            let why = payload.downcast_ref::<&str>().map(|m| m.to_string()).or_else(|| payload.downcast_ref::<String>().cloned()).unwrap_or_else(|| "unknown panic".into());
+            *lock(&LAST_PANIC) = Some(format!("{name}: {why}"));
+            fallback()
+        }
+    }
+}
+
+fn cstr(text: String) -> *mut c_char {
+    CString::new(text.replace('\0', "")).unwrap_or_default().into_raw()
+}
+
+fn s(p: *const c_char) -> String {
+    if p.is_null() {
+        return String::new();
+    }
+    unsafe { CStr::from_ptr(p) }.to_string_lossy().into_owned()
+}
+
+fn path(p: *const c_char) -> PathBuf {
+    PathBuf::from(s(p))
+}
+
+/// The newest panic caught at this boundary, then cleared; an empty string when there was none.
+#[no_mangle]
+pub extern "C" fn mc_take_panic() -> *mut c_char {
+    cstr(lock(&LAST_PANIC).take().unwrap_or_default())
+}
+
+#[no_mangle]
+pub extern "C" fn mc_free(p: *mut c_char) {
+    if !p.is_null() {
+        drop(unsafe { CString::from_raw(p) });
+    }
+}
+
+/// A file-name-safe version of `text`.
+#[no_mangle]
+pub extern "C" fn mc_safe_name(text: *const c_char) -> *mut c_char {
+    guard("mc_safe_name", || cstr("Meeting".into()), || cstr(naming::safe_name(&s(text))))
+}
+
+/// `YYYYMMDDHHMM name` for a Unix time in the local time with the given UTC offset.
+#[no_mangle]
+pub extern "C" fn mc_folder_name(started_at: i64, utc_offset_secs: i64, title: *const c_char) -> *mut c_char {
+    guard("mc_folder_name", || cstr(String::new()), || cstr(naming::folder_name(started_at, utc_offset_secs, &s(title))))
+}
+
+#[no_mangle]
+pub extern "C" fn mc_format_elapsed(secs: i64) -> *mut c_char {
+    guard("mc_format_elapsed", || cstr(String::new()), || cstr(naming::format_elapsed(secs)))
+}
+
+/// A linear peak on the -60 dB..0 dB scale, 0..1.
+#[no_mangle]
+pub extern "C" fn mc_meter_level(peak: f32) -> f64 {
+    guard("mc_meter_level", || 0.0, || meter::level(peak))
+}
+
+#[no_mangle]
+pub extern "C" fn mc_wave_new(capacity: usize) -> *mut Wave {
+    guard("mc_wave_new", std::ptr::null_mut, || Box::into_raw(Box::new(Wave(Mutex::new(WaveHistory::new(capacity))))))
+}
+
+#[no_mangle]
+pub extern "C" fn mc_wave_push(w: *mut Wave, value: f64) {
+    guard("mc_wave_push", || (), || {
+        if let Some(w) = unsafe { w.as_ref() } {
+            lock(&w.0).push(value);
+        }
+    })
+}
+
+/// Copies up to `capacity` readings, oldest first, into `out`; returns how many.
+#[no_mangle]
+pub extern "C" fn mc_wave_copy(w: *mut Wave, out: *mut f64, capacity: usize) -> usize {
+    guard("mc_wave_copy", || 0, || {
+        let Some(w) = (unsafe { w.as_ref() }) else { return 0 };
+        let h = lock(&w.0);
+        let n = h.values().len().min(capacity);
+        unsafe { std::ptr::copy_nonoverlapping(h.values().as_ptr(), out, n) };
+        n
+    })
+}
+
+#[no_mangle]
+pub extern "C" fn mc_wave_free(w: *mut Wave) {
+    if !w.is_null() {
+        drop(unsafe { Box::from_raw(w) });
+    }
+}
+
+/// A capture-side track; `now` is seconds on a monotonic clock, the same one for every call.
+#[no_mangle]
+pub extern "C" fn mc_track_new(now: f64) -> *mut Track {
+    guard("mc_track_new", std::ptr::null_mut, || Box::into_raw(Box::new(Track(Mutex::new(RecTrack::new(now))))))
+}
+
+/// Starts writing the raw samples to `file`; false when it cannot be opened.
+#[no_mangle]
+pub extern "C" fn mc_track_begin(t: *mut Track, file: *const c_char, now: f64) -> bool {
+    guard("mc_track_begin", || false, || unsafe { t.as_ref() }.is_some_and(|t| lock(&t.0).begin(&path(file), now).is_ok()))
+}
+
+/// Called from the audio thread with mono 48 kHz Int16 samples.
+#[no_mangle]
+pub extern "C" fn mc_track_receive(t: *mut Track, samples: *const i16, count: usize, now: f64) {
+    guard("mc_track_receive", || (), || {
+        if let (Some(t), false) = (unsafe { t.as_ref() }, samples.is_null()) {
+            lock(&t.0).receive(unsafe { std::slice::from_raw_parts(samples, count) }, now);
+        }
+    })
+}
+
+/// Called about ten times a second: a device that is gone is filled with silence.
+#[no_mangle]
+pub extern "C" fn mc_track_tick(t: *mut Track, now: f64) {
+    guard("mc_track_tick", || (), || {
+        if let Some(t) = unsafe { t.as_ref() } {
+            lock(&t.0).tick(now);
+        }
+    })
+}
+
+#[no_mangle]
+pub extern "C" fn mc_track_set_paused(t: *mut Track, paused: bool, now: f64) {
+    guard("mc_track_set_paused", || (), || {
+        if let Some(t) = unsafe { t.as_ref() } {
+            lock(&t.0).set_paused(paused, now);
+        }
+    })
+}
+
+#[no_mangle]
+pub extern "C" fn mc_track_end(t: *mut Track) {
+    guard("mc_track_end", || (), || {
+        if let Some(t) = unsafe { t.as_ref() } {
+            lock(&t.0).end();
+        }
+    })
+}
+
+/// The loudest peak since the last call, 0..1.
+#[no_mangle]
+pub extern "C" fn mc_track_take_peak(t: *mut Track) -> f32 {
+    guard("mc_track_take_peak", || 0.0, || unsafe { t.as_ref() }.map_or(0.0, |t| lock(&t.0).take_peak()))
+}
+
+/// True when the track has produced only digital silence for `seconds` since it was created.
+#[no_mangle]
+pub extern "C" fn mc_track_silent_for(t: *mut Track, seconds: f64, now: f64) -> bool {
+    guard("mc_track_silent_for", || false, || unsafe { t.as_ref() }.is_some_and(|t| lock(&t.0).silent_for(seconds, now)))
+}
+
+#[no_mangle]
+pub extern "C" fn mc_track_free(t: *mut Track) {
+    if !t.is_null() {
+        drop(unsafe { Box::from_raw(t) });
+    }
+}
+
+/// JSON array of the transcript language codes.
+#[no_mangle]
+pub extern "C" fn mc_languages() -> *mut c_char {
+    guard("mc_languages", || cstr("[]".into()), || cstr(serde_json::to_string(&microphones::LANGUAGES).unwrap_or_default()))
+}
+
+/// The ids to record: `request_json` is `{"present": [...], "default": id|null, "chosen": [...]|null}`; returns a JSON array.
+#[no_mangle]
+pub extern "C" fn mc_pick_mics(request_json: *const c_char) -> *mut c_char {
+    guard("mc_pick_mics", || cstr("[]".into()), || {
+        #[derive(serde::Deserialize)]
+        struct Request {
+            present: Vec<String>,
+            default: Option<String>,
+            chosen: Option<Vec<String>>,
+        }
+        let Ok(r) = serde_json::from_str::<Request>(&s(request_json)) else { return cstr("[]".into()) };
+        cstr(serde_json::to_string(&microphones::pick(&r.present, r.default.as_deref(), r.chosen.as_deref())).unwrap_or_default())
+    })
+}
+
+/// Creates the session folder with its record (JSON `SessionRecord`); returns the folder, or null.
+#[no_mangle]
+pub extern "C" fn mc_session_create(root: *const c_char, record_json: *const c_char) -> *mut c_char {
+    guard("mc_session_create", std::ptr::null_mut, || {
+        let Ok(rec) = serde_json::from_str::<SessionRecord>(&s(record_json)) else { return std::ptr::null_mut() };
+        session::create(&path(root), &rec).map_or(std::ptr::null_mut(), |d| cstr(d.to_string_lossy().into_owned()))
+    })
+}
+
+#[no_mangle]
+pub extern "C" fn mc_session_remove(root: *const c_char, id: *const c_char) {
+    guard("mc_session_remove", || (), || session::remove(&path(root), &s(id)))
+}
+
+/// JSON array of the sessions whose process is gone, oldest first.
+#[no_mangle]
+pub extern "C" fn mc_session_orphans(root: *const c_char) -> *mut c_char {
+    guard("mc_session_orphans", || cstr("[]".into()), || {
+        cstr(serde_json::to_string(&session::orphans(&path(root), session::process_alive)).unwrap_or_else(|_| "[]".into()))
+    })
+}
+
+/// Seconds recorded so far in a session (JSON `SessionRecord`).
+#[no_mangle]
+pub extern "C" fn mc_session_duration(root: *const c_char, record_json: *const c_char) -> i64 {
+    guard("mc_session_duration", || 0, || {
+        serde_json::from_str::<SessionRecord>(&s(record_json)).map_or(0, |r| session::duration_secs(&path(root), &r) as i64)
+    })
+}
+
+/// Plans the export of a session (JSON `SessionRecord`): `{"folder", "work_dir", "jobs": [...]}`
+/// or `{"error": "nothing_recorded" | "<message>"}`.
+#[no_mangle]
+pub extern "C" fn mc_export_prepare(record_json: *const c_char, session_dir: *const c_char, meetings_root: *const c_char, utc_offset_secs: i64) -> *mut c_char {
+    guard("mc_export_prepare", || cstr(r#"{"error":"internal"}"#.into()), || {
+        let Ok(rec) = serde_json::from_str::<SessionRecord>(&s(record_json)) else { return cstr(r#"{"error":"bad record"}"#.into()) };
+        let out = match export::prepare(&rec, Path::new(&s(session_dir)), &path(meetings_root), utc_offset_secs) {
+            Ok(plan) => serde_json::to_string(&plan).unwrap_or_default(),
+            Err(ExportError::NothingRecorded) => r#"{"error":"nothing_recorded"}"#.into(),
+            Err(ExportError::Io(e)) => serde_json::json!({ "error": e.to_string() }).to_string(),
+        };
+        cstr(out)
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The header is hand-written; this fails when it and this file disagree.
+    #[test]
+    fn the_c_header_declares_exactly_the_functions_defined_here() {
+        let source = include_str!("ffi.rs");
+        let header = include_str!("../../Packages/CCore/include/meeting_core.h");
+        let names = |text: &str, marker: &str| -> Vec<String> {
+            let mut v: Vec<String> = text
+                .lines()
+                .filter(|l| l.contains(marker) && !l.trim_start().starts_with("//"))
+                .filter_map(|l| l.split("mc_").nth(1).map(|r| format!("mc_{}", r.split('(').next().unwrap())))
+                .collect();
+            v.sort();
+            v
+        };
+        assert_eq!(names(source, "pub extern \"C\" fn mc_"), names(header, "mc_"));
+    }
+
+    #[test]
+    fn a_panic_is_caught_and_reported_once() {
+        let v: i32 = guard("test", || -1, || panic!("boom"));
+        assert_eq!(v, -1);
+        let msg = lock(&LAST_PANIC).take();
+        assert!(msg.unwrap().contains("boom"));
+    }
+
+    #[test]
+    fn strings_cross_the_boundary_and_are_freed() {
+        let c = CString::new("A/B").unwrap();
+        let out = mc_safe_name(c.as_ptr());
+        assert_eq!(unsafe { CStr::from_ptr(out) }.to_str().unwrap(), "A-B");
+        mc_free(out);
+    }
+}

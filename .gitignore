@@ -4,3 +4,4 @@ DerivedData/
 *.xcodeproj
 xcuserdata/
 .infinitary-artifacts/
+build/

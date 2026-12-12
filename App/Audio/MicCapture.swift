@@ -1,6 +1,5 @@
 import AVFoundation
 import CoreAudio
-import MeetingKit
 
 /// One microphone through its own AVAudioEngine, bound to a specific device.
 final class MicCapture: @unchecked Sendable {
@@ -11,7 +10,7 @@ final class MicCapture: @unchecked Sendable {
     private let lock = NSLock()
     private var running = false
 
-    init(microphone: Microphone) {
+    init(microphone: Core.Microphone) {
         uid = microphone.id
         sink = TrackSink(id: "mic-\(microphone.id)", kind: .mic, name: microphone.name)
     }

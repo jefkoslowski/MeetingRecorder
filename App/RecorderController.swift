@@ -2,7 +2,6 @@ import AVFoundation
 import CoreAudio
 import AppKit
 import Foundation
-import MeetingKit
 import Observation
 
 enum Phase: Equatable { case idle, recording, paused, saving }
@@ -14,22 +13,23 @@ final class RecorderController {
 
     // Ready view
     var title = ""
-    var format: Format = .mono
+    var format: Core.Format = .mono
     var language = "auto"
-    private(set) var microphones: [Microphone] = []
+    private(set) var microphones: [Core.Microphone] = []
     var chosenMics: Set<String> = []
     private(set) var phase: Phase = .idle
 
     // Live state
     private(set) var elapsed = 0
-    private(set) var waves: [String: WaveHistory] = [:]
+    private(set) var waves: [String: [Double]] = [:]
+    private var waveRings: [String: Core.Wave] = [:]
     private(set) var inputNames: [(id: String, name: String)] = []
     private(set) var computerAudioSilent = false
     private(set) var computerAudioFailure: String?
     private(set) var micPermission: AVAuthorizationStatus = .notDetermined
     var errorMessage: String?
     private(set) var lastSaved: URL?
-    private(set) var orphans: [SessionRecord] = []
+    private(set) var orphans: [Core.SessionRecord] = []
 
     var onboardingDone: Bool {
         get { UserDefaults.standard.bool(forKey: "onboardingDone") }
@@ -40,8 +40,8 @@ final class RecorderController {
     private var mics: [MicCapture] = []
     private var tap: SystemAudioTap?
     private var sinks: [TrackSink] = []
-    private var session: SessionRecord?
-    private var store: SessionStore
+    private var session: Core.SessionRecord?
+    private let sessionsRoot: URL
     private var startUptime = 0.0
     private var pausedTotal = 0.0
     private var pausedAt: Double?
@@ -52,8 +52,8 @@ final class RecorderController {
 
     init() {
         let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        store = SessionStore(root: support.appendingPathComponent("Meeting Recorder/Recordings", isDirectory: true))
-        try? FileManager.default.createDirectory(at: store.root, withIntermediateDirectories: true)
+        sessionsRoot = support.appendingPathComponent("Meeting Recorder/Recordings", isDirectory: true)
+        try? FileManager.default.createDirectory(at: sessionsRoot, withIntermediateDirectories: true)
         micPermission = AVCaptureDevice.authorizationStatus(for: .audio)
         refreshDevices()
         refreshOrphans()
@@ -64,13 +64,13 @@ final class RecorderController {
     }
 
     var isRecording: Bool { phase == .recording || phase == .paused }
-    var clock: String { Naming.formatElapsed(elapsed) }
+    var clock: String { Core.formatElapsed(elapsed) }
 
     // MARK: Devices and monitoring
 
     func refreshDevices() {
         microphones = AudioDevices.microphones()
-        let chosen = MicrophoneChoice.pick(present: microphones, defaultID: AudioDevices.defaultInputUID(), chosen: chosenMics.isEmpty ? nil : Array(chosenMics))
+        let chosen = Core.pickMics(present: microphones, defaultID: AudioDevices.defaultInputUID(), chosen: chosenMics.isEmpty ? nil : Array(chosenMics))
         chosenMics = Set(chosen)
     }
 
@@ -103,7 +103,8 @@ final class RecorderController {
         }
         self.sinks = sinks
         inputNames = sinks.map { ($0.id, $0.name) }
-        waves = Dictionary(uniqueKeysWithValues: sinks.map { ($0.id, WaveHistory()) })
+        waveRings = Dictionary(uniqueKeysWithValues: sinks.map { ($0.id, Core.Wave()) })
+        waves = Dictionary(uniqueKeysWithValues: sinks.map { ($0.id, [Double](repeating: 0, count: Core.Wave.capacity)) })
         startTimers()
         stopObserving = AudioDevices.observe([kAudioHardwarePropertyDevices, kAudioHardwarePropertyDefaultInputDevice]) { [weak self] in
             Task { @MainActor in self?.devicesChanged() }
@@ -115,7 +116,7 @@ final class RecorderController {
         monitoring = false
         mics.forEach { $0.stop() }; mics = []
         tap?.stop(); tap = nil
-        sinks = []; inputNames = []; waves = [:]
+        sinks = []; inputNames = []; waves = [:]; waveRings = [:]
         stopTimers()
         stopObserving?(); stopObserving = nil
     }
@@ -154,7 +155,7 @@ final class RecorderController {
         timer.schedule(deadline: .now() + 0.1, repeating: 0.1)
         nonisolated(unsafe) var count = 0
         timer.setEventHandler {
-            sinks.forEach { $0.tick() }
+            sinks.forEach { $0.track.tick() }
             count += 1
             if count % 10 == 0 { mics.forEach { $0.restartIfNeeded() } }
         }
@@ -169,17 +170,19 @@ final class RecorderController {
 
     private func uiTick() {
         for sink in sinks {
-            let peak = sink.takePeak()
+            let peak = sink.track.takePeak()
             // Waves freeze while paused.
-            if phase != .paused { waves[sink.id, default: WaveHistory()].push(Meter.level(peak: peak)) }
+            if phase != .paused, let ring = waveRings[sink.id] {
+                ring.push(Core.meterLevel(peak: peak))
+                waves[sink.id] = ring.values
+            }
         }
         if isRecording {
-            let now = TrackSink.now
+            let now = Core.now
             let paused = pausedAt.map { now - $0 } ?? 0
             elapsed = Int(now - startUptime - pausedTotal - paused)
         }
-        if let tap, !computerAudioSilent, tap.sink.silentFor(atLeast: 8) { computerAudioSilent = true }
-        if let tap, computerAudioSilent, !tap.sink.silentFor(atLeast: 8) { computerAudioSilent = false }
+        if let tap { computerAudioSilent = tap.sink.track.silent(for: 8) }
     }
 
     // MARK: Recording
@@ -193,22 +196,22 @@ final class RecorderController {
         let finalTitle = title.trimmingCharacters(in: .whitespaces).isEmpty
             ? String(localized: "Meeting \(Date.now.formatted(date: .omitted, time: .shortened))")
             : title
-        let record = SessionRecord(
-            title: finalTitle, startedAt: .now, format: format, language: language,
-            tracks: chosen.map { TrackInfo(kind: $0.kind, file: "\($0.kind == .computer ? "computer" : "mic-\(micNumber($0))").raw", deviceName: $0.name) },
+        let record = Core.SessionRecord(
+            id: UUID().uuidString, title: finalTitle, startedAt: Int(Date.now.timeIntervalSince1970), format: format, language: language,
+            tracks: chosen.map { Core.TrackInfo(kind: $0.kind, file: "\($0.kind == .computer ? "computer" : "mic-\(micNumber($0))").raw", deviceName: $0.name) },
             pid: ProcessInfo.processInfo.processIdentifier)
-        do {
-            let dir = try store.create(record)
-            for (sink, info) in zip(chosen, record.tracks) {
-                sink.beginRecording(writer: try RawTrackWriter(url: dir.appendingPathComponent(info.file)))
-            }
-        } catch {
-            chosen.forEach { $0.endRecording() }
-            errorMessage = error.localizedDescription
+        guard let dir = Core.createSession(root: sessionsRoot, record: record) else {
+            errorMessage = String(localized: "The recording could not be started: its folder could not be created.")
+            return
+        }
+        for (sink, info) in zip(chosen, record.tracks) where !sink.track.begin(file: dir.appendingPathComponent(info.file)) {
+            chosen.forEach { $0.track.end() }
+            Core.removeSession(root: sessionsRoot, id: record.id)
+            errorMessage = String(localized: "The recording could not be started: its file could not be created.")
             return
         }
         session = record
-        startUptime = TrackSink.now; pausedTotal = 0; pausedAt = nil; elapsed = 0
+        startUptime = Core.now; pausedTotal = 0; pausedAt = nil; elapsed = 0
         phase = .recording
         lastSaved = nil
     }
@@ -220,12 +223,12 @@ final class RecorderController {
     func togglePause() {
         switch phase {
         case .recording:
-            pausedAt = TrackSink.now; phase = .paused
-            sinks.forEach { $0.setPaused(true) }
+            pausedAt = Core.now; phase = .paused
+            sinks.forEach { $0.track.setPaused(true) }
         case .paused:
-            if let pausedAt { pausedTotal += TrackSink.now - pausedAt }
+            if let pausedAt { pausedTotal += Core.now - pausedAt }
             pausedAt = nil; phase = .recording
-            sinks.forEach { $0.setPaused(false) }
+            sinks.forEach { $0.track.setPaused(false) }
         default: break
         }
     }
@@ -233,24 +236,24 @@ final class RecorderController {
     func stop() {
         guard isRecording, let record = session else { return }
         phase = .saving
-        sinks.forEach { $0.endRecording() }
+        sinks.forEach { $0.track.end() }
         session = nil
         Task { await save(record) }
     }
 
-    private func save(_ record: SessionRecord) async {
-        let dir = store.directory(of: record)
+    private func save(_ record: Core.SessionRecord) async {
+        let dir = sessionsRoot.appendingPathComponent(record.id, isDirectory: true)
         let root = Self.meetingsRoot
         do {
             let folder = try await Task.detached(priority: .userInitiated) {
                 try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-                return try Exporter(meetingsRoot: root).export(record, sessionDirectory: dir)
+                return try Core.export(record: record, sessionDirectory: dir, meetingsRoot: root)
             }.value
-            store.remove(record)
+            Core.removeSession(root: sessionsRoot, id: record.id)
             lastSaved = folder
             title = ""
-        } catch ExportError.nothingRecorded {
-            store.remove(record)
+        } catch Core.ExportFailure.nothingRecorded {
+            Core.removeSession(root: sessionsRoot, id: record.id)
             errorMessage = String(localized: "Nothing was recorded.")
         } catch {
             // The raw tracks stay, so the next launch offers to save them again.
@@ -261,26 +264,26 @@ final class RecorderController {
 
     func discard() {
         guard isRecording, let record = session else { return }
-        sinks.forEach { $0.endRecording() }
+        sinks.forEach { $0.track.end() }
         session = nil
-        store.remove(record)
+        Core.removeSession(root: sessionsRoot, id: record.id)
         phase = .idle; elapsed = 0
     }
 
     // MARK: Crash recovery
 
     private func refreshOrphans() {
-        orphans = store.orphans { pid in pid == ProcessInfo.processInfo.processIdentifier ? false : kill(pid, 0) == 0 }
+        orphans = Core.orphans(root: sessionsRoot)
     }
 
-    func duration(of record: SessionRecord) -> Int { store.duration(of: record) }
+    func duration(of record: Core.SessionRecord) -> Int { Core.duration(root: sessionsRoot, of: record) }
 
-    func saveOrphan(_ record: SessionRecord) {
+    func saveOrphan(_ record: Core.SessionRecord) {
         orphans.removeAll { $0.id == record.id }
         Task { await save(record) }
     }
-    func discardOrphan(_ record: SessionRecord) { store.remove(record); orphans.removeAll { $0.id == record.id } }
-    func postponeOrphan(_ record: SessionRecord) { orphans.removeAll { $0.id == record.id } }
+    func discardOrphan(_ record: Core.SessionRecord) { Core.removeSession(root: sessionsRoot, id: record.id); orphans.removeAll { $0.id == record.id } }
+    func postponeOrphan(_ record: Core.SessionRecord) { orphans.removeAll { $0.id == record.id } }
 
     func reveal(_ url: URL) { NSWorkspace.shared.activateFileViewerSelecting([url]) }
 }
