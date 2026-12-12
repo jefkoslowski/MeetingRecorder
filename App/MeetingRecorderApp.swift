@@ -3,7 +3,7 @@ import SwiftUI
 
 /// Holds a quit until a meeting that is being saved is on disk.
 final class AppDelegate: NSObject, NSApplicationDelegate {
-    /// Coming back from System Settings is the only moment macOS tells the app its microphone access changed.
+    /// macOS sends no notice when microphone access changes, and the user changes it in System Settings while this app is in the background, so the app re-reads it each time it comes back to the front.
     @MainActor func applicationDidBecomeActive(_ notification: Notification) {
         RecorderController.shared.refreshMicrophonePermission()
     }
