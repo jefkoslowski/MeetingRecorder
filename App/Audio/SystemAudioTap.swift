@@ -17,20 +17,49 @@ final class SystemAudioTap: @unchecked Sendable {
     /// Why the tap is not running, or nil. Reads under the lock that `build` and teardown hold, so it never sees a half-finished rebuild.
     var failure: String? { lock.lock(); defer { lock.unlock() }; return failureText }
 
+    private var running = false
+    private var builtRate = 0.0
+
     @discardableResult
     func start() -> Bool {
         stopObserving = AudioDevices.observe([kAudioHardwarePropertyDefaultOutputDevice]) { [weak self] in self?.rebuild() }
-        return build()
+        lock.lock(); defer { lock.unlock() }
+        running = true
+        return buildLocked()
     }
 
+    /// Teardown and build under one hold of the lock, so a rebuild from the observer and one from
+    /// `restartIfRateChanged` cannot interleave into two taps.
     private func rebuild() {
-        teardown()
-        build()
+        lock.lock(); defer { lock.unlock() }
+        guard running else { return }
+        teardownLocked()
+        buildLocked()
+    }
+
+    /// Rate the aggregate device actually runs at, or nil if unreadable.
+    private func nominalRate() -> Double? {
+        var addr = AudioObjectPropertyAddress(mSelector: kAudioDevicePropertyNominalSampleRate, mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
+        var rate = Float64(0)
+        var size = UInt32(MemoryLayout<Float64>.size)
+        guard aggregateID != kAudioObjectUnknown, AudioObjectGetPropertyData(aggregateID, &addr, 0, nil, &size, &rate) == noErr, rate > 0 else { return nil }
+        return rate
+    }
+
+    /// A Bluetooth headset drops to a lower rate when its microphone opens and returns when it
+    /// closes. The aggregate follows that rate but the tap's own format and the default output
+    /// stay the same, so nothing notifies; frames at 16 kHz read as 48 kHz play three times too
+    /// fast. Polled from the fill timer, since there is no change notice to listen for.
+    func restartIfRateChanged() {
+        lock.lock()
+        let rate = nominalRate(), built = builtRate
+        lock.unlock()
+        guard let rate, rate != built else { return }
+        rebuild()
     }
 
     @discardableResult
-    private func build() -> Bool {
-        lock.lock(); defer { lock.unlock() }
+    private func buildLocked() -> Bool {
         guard let outputUID = AudioDevices.defaultOutputUID() else { failureText = String(localized: "No output device is available."); return false }
 
         // Our own sound (alerts, previews) must not loop back into the recording.
@@ -68,6 +97,9 @@ final class SystemAudioTap: @unchecked Sendable {
         var asbd = AudioStreamBasicDescription()
         var asbdSize = UInt32(MemoryLayout<AudioStreamBasicDescription>.size)
         status = AudioObjectGetPropertyData(tapID, &formatAddr, 0, nil, &asbdSize, &asbd)
+        // The IO callback delivers frames at the aggregate's rate; the tap's own format property can disagree.
+        if let rate = nominalRate() { asbd.mSampleRate = rate }
+        builtRate = asbd.mSampleRate
         guard status == noErr, let format = AVAudioFormat(streamDescription: &asbd), let converter = PCMConverter(from: format) else {
             failureText = String(localized: "The Mac's audio format could not be read."); teardownLocked(); return false
         }
@@ -99,10 +131,8 @@ final class SystemAudioTap: @unchecked Sendable {
         destroyTap()
     }
 
-    private func teardown() { lock.lock(); teardownLocked(); lock.unlock() }
-
     func stop() {
         stopObserving?(); stopObserving = nil
-        teardown()
+        lock.lock(); running = false; teardownLocked(); lock.unlock()
     }
 }
