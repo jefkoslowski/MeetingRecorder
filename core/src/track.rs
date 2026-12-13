@@ -137,6 +137,13 @@ impl RecTrack {
         Ok(())
     }
 
+    /// The capture behind this track was rebuilt: the next chunk catches the track up with the clock,
+    /// as a device's first chunk does. A rebuild shorter than the stall time would otherwise leave the
+    /// time it took missing from the file for the rest of the recording.
+    pub fn rearm(&mut self) {
+        self.first_chunk = true;
+    }
+
     pub fn set_paused(&mut self, paused: bool, now: f64) {
         self.paused = paused;
         if let Some(t) = self.timeline.as_mut() {
@@ -199,6 +206,20 @@ mod tests {
         t.writer = Some(RawTrackWriter::open(&p).unwrap());
         t.receive(&vec![1000; CHUNK_FRAMES], 0.06);
         assert_eq!(frame_count(&p), 3 * CHUNK_FRAMES);
+    }
+
+    #[test]
+    fn a_rebuilt_capture_makes_up_a_gap_shorter_than_the_stall() {
+        let s = Scratch::new();
+        let p = s.path().join("t.raw");
+        let mut t = RecTrack::new(0.0);
+        t.begin(&p, 0.0).unwrap();
+        t.receive(&vec![1000; CHUNK_FRAMES], 0.02);
+        // The tap is rebuilt: nothing arrives for 0.18 s, under the stall time.
+        t.rearm();
+        t.receive(&vec![1000; CHUNK_FRAMES], 0.2);
+        t.end();
+        assert_eq!(frame_count(&p), (0.2 * f64::from(RATE)) as usize);
     }
 
     #[test]

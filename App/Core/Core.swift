@@ -122,6 +122,7 @@ enum Core {
         }
         func tick() { mc_track_tick(handle, Core.now) }
         func begin(file: URL) -> Bool { mc_track_begin(handle, file.path, Core.now) }
+        func rearm() { mc_track_rearm(handle) }
         func setPaused(_ paused: Bool) { mc_track_set_paused(handle, paused, Core.now) }
         func end() { mc_track_end(handle) }
         func takePeak() -> Float { mc_track_take_peak(handle) }

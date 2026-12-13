@@ -49,7 +49,8 @@ final class SystemAudioTap: @unchecked Sendable {
     /// A Bluetooth headset drops to a lower rate when its microphone opens and returns when it
     /// closes. The aggregate follows that rate but the tap's own format and the default output
     /// stay the same, so nothing notifies; frames at 16 kHz read as 48 kHz play three times too
-    /// fast. Polled from the fill timer, since there is no change notice to listen for.
+    /// fast. Polled from the 100 ms fill timer, since there is no change notice to listen for. The rebuilt
+    /// tap rearms its sink, so the time the rebuild took is made up with silence at its first chunk.
     func restartIfRateChanged() {
         lock.lock()
         let rate = nominalRate(), built = builtRate
@@ -111,6 +112,7 @@ final class SystemAudioTap: @unchecked Sendable {
             sink.receive(converter.convert(buffer))
         }
         guard status == noErr else { failureText = String(localized: "The Mac's audio could not be captured (error \(status))."); teardownLocked(); return false }
+        sink.rearm()
         status = AudioDeviceStart(aggregateID, procID)
         guard status == noErr else { failureText = String(localized: "The Mac's audio could not be captured (error \(status))."); teardownLocked(); return false }
         failureText = nil

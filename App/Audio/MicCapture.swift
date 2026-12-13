@@ -37,6 +37,7 @@ final class MicCapture: @unchecked Sendable {
             if converted != buffer.format { converter = PCMConverter(from: buffer.format); converted = buffer.format }
             if let converter { sink.receive(converter.convert(buffer)) }
         }
+        sink.rearm()
         engine.prepare()
         do { try engine.start() } catch { engine.inputNode.removeTap(onBus: 0); return false }
         running = true

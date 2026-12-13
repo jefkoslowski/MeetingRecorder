@@ -152,6 +152,16 @@ pub extern "C" fn mc_track_tick(t: *mut Track, now: f64) {
     })
 }
 
+/// The capture feeding the track was rebuilt: its next chunk catches the track up with the clock.
+#[no_mangle]
+pub extern "C" fn mc_track_rearm(t: *mut Track) {
+    guard("mc_track_rearm", || (), || {
+        if let Some(t) = unsafe { t.as_ref() } {
+            lock(&t.0).rearm();
+        }
+    })
+}
+
 #[no_mangle]
 pub extern "C" fn mc_track_set_paused(t: *mut Track, paused: bool, now: f64) {
     guard("mc_track_set_paused", || (), || {

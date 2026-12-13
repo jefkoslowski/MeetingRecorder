@@ -224,7 +224,8 @@ final class RecorderController {
         timer.setEventHandler {
             sinks.forEach { $0.track.tick() }
             count += 1
-            if count % 10 == 0 { mics.forEach { $0.restartIfNeeded() }; tap?.restartIfRateChanged() }
+            tap?.restartIfRateChanged()
+            if count % 10 == 0 { mics.forEach { $0.restartIfNeeded() } }
         }
         timer.resume()
         return timer

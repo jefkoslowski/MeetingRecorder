@@ -30,6 +30,8 @@ bool mc_track_begin(Track *t, const char *file, double now);
 void mc_track_receive(Track *t, const int16_t *samples, size_t count, double now);
 // Called about ten times a second: a device that is gone is filled with silence.
 void mc_track_tick(Track *t, double now);
+// The capture feeding the track was rebuilt: its next chunk catches the track up with the clock.
+void mc_track_rearm(Track *t);
 void mc_track_set_paused(Track *t, bool paused, double now);
 void mc_track_end(Track *t);
 // The loudest peak since the last call, 0..1.
