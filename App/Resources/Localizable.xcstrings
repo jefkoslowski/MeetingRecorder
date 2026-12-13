@@ -1794,17 +1794,6 @@
         }
       }
     },
-    "Parakeet TDT 0.6B v3": {
-      "extractionState": "manual",
-      "localizations": {
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Parakeet TDT 0.6B v3"
-          }
-        }
-      }
-    },
     "Pause": {
       "extractionState": "manual",
       "localizations": {
@@ -3385,17 +3374,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Whisper"
-          }
-        }
-      }
-    },
-    "Whisper %@": {
-      "extractionState": "manual",
-      "localizations": {
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Whisper %@"
           }
         }
       }

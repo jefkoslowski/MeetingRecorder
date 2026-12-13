@@ -7,7 +7,7 @@ struct SettingsView: View {
     var body: some View {
         TabView(selection: $pane) {
             Tab("Transcription", systemImage: "text.bubble", value: "transcription") {
-                TranscriptionSettingsView().frame(width: 560, height: 730)
+                TranscriptionSettingsView().frame(width: 560, height: 680)
             }
             Tab("Actions", systemImage: "bolt.horizontal.circle", value: "actions") {
                 ActionsSettings().frame(width: 560, height: 560)
@@ -46,7 +46,6 @@ private struct ChaptersSettings: View {
             }
         }
         .formStyle(.grouped)
-        .scrollDisabled(true)
         .onAppear { service.refresh() }
     }
 }
@@ -218,13 +217,15 @@ struct TranscriptionSettingsView: View {
             } footer: { Text(explanation(settings.engine)) }
 
             Section("Models") {
-                Picker("Whisper model", selection: $settings.whisperModel) {
-                    ForEach(Core.whisperModels) { model in
-                        Text("\(model.name) (\(ModelSize.text(megabytes: model.sizeMB)))").tag(model.name)
+                ModelRow(title: "Whisper", detail: nil, engine: .whisper) {
+                    Picker("Whisper model", selection: $settings.whisperModel) {
+                        ForEach(Core.whisperModels) { model in
+                            Text("\(model.name) (\(ModelSize.text(megabytes: model.sizeMB)))").tag(model.name)
+                        }
                     }
+                    .labelsHidden().fixedSize()
                 }
-                ModelRow(title: "Whisper", detail: settings.whisperModelInfo.map { "\($0.name) · \(ModelSize.text(megabytes: $0.sizeMB))" } ?? settings.whisperModel, engine: .whisper)
-                ModelRow(title: "Parakeet v3", detail: "Parakeet TDT 0.6B · \(ModelSize.text(megabytes: models.sizeMB(of: .parakeet) ?? 0))", engine: .parakeet)
+                ModelRow(title: "Parakeet v3", detail: "Parakeet TDT 0.6B · \(ModelSize.text(megabytes: models.sizeMB(of: .parakeet) ?? 0))", engine: .parakeet) { EmptyView() }
                 LabeledContent("Apple speech recognition") { Text("Language assets come from macOS").foregroundStyle(.secondary) }
             }
 
@@ -269,31 +270,39 @@ struct TranscriptionSettingsView: View {
     }
 }
 
-private struct ModelRow: View {
+private struct ModelRow<Accessory: View>: View {
     var title: LocalizedStringKey
-    var detail: String
+    var detail: String?
     var engine: Core.EngineKind
+    @ViewBuilder var accessory: Accessory
     private let models = ModelManager.shared
 
     var body: some View {
         LabeledContent {
-            switch models.status(of: engine, language: "auto") {
-            case .ready: Label("Downloaded", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
-            case .missing: Button("Download") { models.download(engine, language: "auto") }
-            case .downloading(let fraction):
-                HStack {
-                    if let fraction { ProgressView(value: fraction).frame(width: 120) } else { ProgressView().controlSize(.small) }
-                    Button("Cancel", role: .cancel) { models.cancel(engine) }
-                }
-            case .failed(let why):
-                VStack(alignment: .trailing) {
-                    Text(why).font(.caption).foregroundStyle(.orange)
-                    Button("Try again") { models.download(engine, language: "auto") }
-                }
+            HStack(spacing: 12) {
+                accessory
+                status
             }
         } label: {
             Text(title)
-            Text(detail)
+            if let detail { Text(detail) }
+        }
+    }
+
+    @ViewBuilder private var status: some View {
+        switch models.status(of: engine, language: "auto") {
+        case .ready: Label("Downloaded", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+        case .missing: Button("Download") { models.download(engine, language: "auto") }
+        case .downloading(let fraction):
+            HStack {
+                if let fraction { ProgressView(value: fraction).frame(width: 120) } else { ProgressView().controlSize(.small) }
+                Button("Cancel", role: .cancel) { models.cancel(engine) }
+            }
+        case .failed(let why):
+            VStack(alignment: .trailing) {
+                Text(why).font(.caption).foregroundStyle(.orange)
+                Button("Try again") { models.download(engine, language: "auto") }
+            }
         }
     }
 }
