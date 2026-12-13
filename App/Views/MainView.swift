@@ -74,9 +74,12 @@ struct RecorderPresentations: ViewModifier {
     @Bindable private var discard = DiscardRequest.shared
     /// The file the import sheet is about; the rest wait in `transcription.pendingImports`.
     @State private var importing: URL?
+    /// The choice made in the import sheet; the import starts once the sheet has gone, so it does not race the progress sheet.
+    @State private var confirmed: (url: URL, language: String, speakers: Int)?
     @State private var dropTargeted = false
 
-    private var isFront: Bool { active == .key }
+    /// A sheet on this window takes key focus and leaves the window active, so a front window is one that is not inactive.
+    private var isFront: Bool { active != .inactive }
 
     /// A failure with no meeting folder to show it on: the import could not even start.
     private var importFailure: String? {
@@ -97,10 +100,14 @@ struct RecorderPresentations: ViewModifier {
             } isTargeted: { dropTargeted = $0 }
             .onChange(of: transcription.pendingImports) { nextImport() }
             .onChange(of: controller.isRecording) { _, recording in if !recording { discard.asking = false } }
-            .sheet(item: $importing) { url in
+            .sheet(item: $importing, onDismiss: {
+                guard let choice = confirmed else { return }
+                confirmed = nil
+                transcription.importFile(choice.url, language: choice.language, speakers: choice.speakers)
+            }) { url in
                 ImportSheet(url: url) { language, speakers in
+                    confirmed = (url, language, speakers)
                     importing = nil
-                    transcription.importFile(url, language: language, speakers: speakers)
                 } onCancel: { importing = nil; nextImport() }
             }
             // An import has no meeting page until its folder exists, so its progress, and its failure, show here.
@@ -155,7 +162,7 @@ private struct ImportProgress: View {
 
     var body: some View {
         VStack(spacing: 16) {
-            Text("Importing audio").font(.headline)
+            Text(service.meetingName).font(.headline).lineLimit(1).truncationMode(.middle)
             VStack(spacing: 8) {
                 Text(service.stage).foregroundStyle(.secondary)
                 if let progress = service.progress {

@@ -82,7 +82,7 @@ struct LibraryWindow: View {
         .onChange(of: controller.lastSaved) { followSave() }
         // An imported file gets its own meeting page, where the transcription shows.
         .onChange(of: transcription.folder) { _, folder in
-            if let folder, transcription.isRunning, activeState == .key { destination = .meeting(folder.path) }
+            if let folder, transcription.isRunning, activeState != .inactive { destination = .meeting(folder.path) }
         }
         .onChange(of: router.pending) { _, url in takePending(url) }
         // Notes opened from the File menu appear beside the recorder, so the window in front shows it.
