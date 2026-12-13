@@ -27,12 +27,9 @@ struct MeetingDetailView: View {
         }
         // On the page itself, not on the transcript: the transcript is not on screen while transcribing. The transcript is
         // read from the folder, and the progress view is not left on the recorder page as well.
-        .onChange(of: service.state, initial: true) { _, state in
-            if state == .finished, service.isSameFolder(model.url) {
-                service.dismiss()
-                model.reload()
-            }
-        }
+        .onChange(of: service.state, initial: true) { finishTranscription() }
+        // The page stays mounted when another meeting is opened, so a meeting that finished meanwhile is checked on arrival.
+        .onChange(of: model.url) { finishTranscription() }
         .navigationTitle(model.title)
         .navigationSubtitle(subtitle)
     }
@@ -55,6 +52,12 @@ struct MeetingDetailView: View {
                 }
             }
         }
+    }
+
+    private func finishTranscription() {
+        guard service.state == .finished, service.isSameFolder(model.url) else { return }
+        service.dismiss()
+        model.reload()
     }
 
     @ViewBuilder
