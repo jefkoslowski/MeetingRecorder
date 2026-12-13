@@ -6,6 +6,10 @@
 //! `Packages/CCore/include/meeting_core.h` are exactly the functions below (names only, not types).
 
 use crate::export::{self, ExportError};
+use crate::library;
+use crate::manifest;
+use crate::transcript;
+use crate::waveform;
 use crate::meter::{self, WaveHistory};
 use crate::microphones;
 use crate::naming;
@@ -278,6 +282,178 @@ pub extern "C" fn mc_export_finish(staging: *const c_char, folder: *const c_char
 #[no_mangle]
 pub extern "C" fn mc_export_discard(meetings_root: *const c_char, id: *const c_char) {
     guard("mc_export_discard", || (), || export::discard_staging(&path(meetings_root), &s(id)))
+}
+
+fn result_json(r: Result<String, String>) -> *mut c_char {
+    cstr(match r {
+        Ok(v) => serde_json::json!({ "ok": v }).to_string(),
+        Err(e) => serde_json::json!({ "error": e }).to_string(),
+    })
+}
+
+const ERROR_JSON: &str = r#"{"error":"internal"}"#;
+
+/// JSON array of the meetings under `root`, newest first: path, folder, title, started_at, duration_secs, day, imported, has_transcript.
+#[no_mangle]
+pub extern "C" fn mc_library_scan(root: *const c_char, utc_offset_secs: i64) -> *mut c_char {
+    guard("mc_library_scan", || cstr("[]".into()), || cstr(serde_json::Value::Array(library::scan(&path(root), utc_offset_secs)).to_string()))
+}
+
+/// A meeting folder or its manifest: `{"dir", "manifest", "labels", "layout", "mics"}`, or null when it cannot be read.
+#[no_mangle]
+pub extern "C" fn mc_meeting_open(path_in: *const c_char, utc_offset_secs: i64) -> *mut c_char {
+    guard("mc_meeting_open", std::ptr::null_mut, || {
+        let Some((dir, m)) = manifest::open(&path(path_in), utc_offset_secs) else { return std::ptr::null_mut() };
+        cstr(
+            serde_json::json!({
+                "dir": dir.to_string_lossy(),
+                "manifest": m.to_json(),
+                "labels": library::default_labels(&m),
+                "layout": library::layout(&dir, m.format).to_json(),
+                "mics": library::mic_files(&dir),
+            })
+            .to_string(),
+        )
+    })
+}
+
+/// Renames a meeting; `{"ok": new folder}` or `{"error": message}`.
+#[no_mangle]
+pub extern "C" fn mc_meeting_rename(dir: *const c_char, title: *const c_char, utc_offset_secs: i64) -> *mut c_char {
+    guard("mc_meeting_rename", || cstr(ERROR_JSON.into()), || {
+        result_json(library::rename(&path(dir), &s(title), utc_offset_secs).map(|p| p.to_string_lossy().into_owned()))
+    })
+}
+
+/// Names speaker `index`; `{"ok": ""}` or `{"error": message}`.
+#[no_mangle]
+pub extern "C" fn mc_meeting_set_speaker(dir: *const c_char, index: usize, name: *const c_char, utc_offset_secs: i64) -> *mut c_char {
+    guard("mc_meeting_set_speaker", || cstr(ERROR_JSON.into()), || {
+        result_json(library::set_speaker(&path(dir), index, &s(name), utc_offset_secs).map(|()| String::new()))
+    })
+}
+
+/// Sets the transcript language of a meeting; `{"ok": ""}` or `{"error": message}`.
+#[no_mangle]
+pub extern "C" fn mc_meeting_set_language(dir: *const c_char, language: *const c_char, utc_offset_secs: i64) -> *mut c_char {
+    guard("mc_meeting_set_language", || cstr(ERROR_JSON.into()), || {
+        result_json(library::set_language(&path(dir), &s(language), utc_offset_secs).map(|()| String::new()))
+    })
+}
+
+/// `{"title", "segments": [{"start_ms", "speaker", "text"}]}` of a transcript's Markdown.
+#[no_mangle]
+pub extern "C" fn mc_transcript_parse(markdown: *const c_char) -> *mut c_char {
+    guard("mc_transcript_parse", || cstr("{}".into()), || {
+        let doc = transcript::Doc::parse(&s(markdown));
+        cstr(serde_json::json!({ "title": doc.title(), "segments": doc.segments }).to_string())
+    })
+}
+
+/// Applies one edit to a transcript's Markdown and returns the new Markdown, or null when it does not apply.
+/// `edit_json` is `{"op": "text", "index", "text"}`, `{"op": "next", "index", "people": [...]}`, `{"op": "delete", "index"}` or `{"op": "title", "title"}`.
+#[no_mangle]
+pub extern "C" fn mc_transcript_edit(markdown: *const c_char, edit_json: *const c_char) -> *mut c_char {
+    guard("mc_transcript_edit", std::ptr::null_mut, || {
+        let Ok(e) = serde_json::from_str::<serde_json::Value>(&s(edit_json)) else { return std::ptr::null_mut() };
+        let md = s(markdown);
+        let index = e["index"].as_u64().unwrap_or(u64::MAX) as usize;
+        let out = match e["op"].as_str() {
+            Some("text") => transcript::set_text(&md, index, e["text"].as_str().unwrap_or_default()),
+            Some("next") => {
+                let people: Vec<String> = e["people"].as_array().map(|l| l.iter().filter_map(|v| v.as_str().map(str::to_owned)).collect()).unwrap_or_default();
+                transcript::give_to_next(&md, index, &people)
+            }
+            Some("delete") => transcript::delete(&md, index),
+            Some("title") => Some(transcript::set_title(&md, e["title"].as_str().unwrap_or_default())),
+            _ => None,
+        };
+        out.map_or(std::ptr::null_mut(), cstr)
+    })
+}
+
+/// JSON array of the indexes of the turns that contain `query`.
+#[no_mangle]
+pub extern "C" fn mc_transcript_find(markdown: *const c_char, query: *const c_char) -> *mut c_char {
+    guard("mc_transcript_find", || cstr("[]".into()), || {
+        let doc = transcript::Doc::parse(&s(markdown));
+        cstr(serde_json::to_string(&transcript::find(&doc.segments, &s(query))).unwrap_or_default())
+    })
+}
+
+/// The match after or before `current` (-1 for none) among `count` match indexes; -1 when there are none.
+#[no_mangle]
+pub extern "C" fn mc_find_step(matches: *const i64, count: usize, current: i64, forward: bool, from_line: i64) -> i64 {
+    guard("mc_find_step", || -1, || {
+        let list: Vec<usize> = if matches.is_null() { Vec::new() } else { unsafe { std::slice::from_raw_parts(matches, count) }.iter().map(|m| *m as usize).collect() };
+        let current = usize::try_from(current).ok();
+        transcript::step_match(&list, current, forward, from_line.max(0) as usize).map_or(-1, |m| m as i64)
+    })
+}
+
+/// The index of the turn playing at `position_ms` among `count` ascending start times; -1 before the first.
+#[no_mangle]
+pub extern "C" fn mc_segment_at(starts_ms: *const i64, count: usize, position_ms: i64) -> i64 {
+    guard("mc_segment_at", || -1, || {
+        if starts_ms.is_null() {
+            return -1;
+        }
+        transcript::segment_at(unsafe { std::slice::from_raw_parts(starts_ms, count) }, position_ms).map_or(-1, |i| i as i64)
+    })
+}
+
+/// One `[time] speaker: text` line per turn.
+#[no_mangle]
+pub extern "C" fn mc_transcript_plain(markdown: *const c_char) -> *mut c_char {
+    guard("mc_transcript_plain", || cstr(String::new()), || cstr(transcript::Doc::parse(&s(markdown)).plain()))
+}
+
+/// Writes the loudest absolute sample of each run of `per_peak` frames into `out`; returns how many were written.
+#[no_mangle]
+pub extern "C" fn mc_block_peaks(samples: *const f32, count: usize, per_peak: usize, out: *mut f32, capacity: usize) -> usize {
+    guard("mc_block_peaks", || 0, || {
+        if samples.is_null() || out.is_null() {
+            return 0;
+        }
+        let peaks = waveform::block_peaks(unsafe { std::slice::from_raw_parts(samples, count) }, per_peak);
+        let n = peaks.len().min(capacity);
+        unsafe { std::ptr::copy_nonoverlapping(peaks.as_ptr(), out, n) };
+        n
+    })
+}
+
+/// Fills `out` with `columns` values covering the fraction `from..to` of `count` peaks.
+#[no_mangle]
+pub extern "C" fn mc_peak_columns(peaks: *const f32, count: usize, from: f64, to: f64, out: *mut f32, columns: usize) {
+    guard("mc_peak_columns", || (), || {
+        if out.is_null() {
+            return;
+        }
+        let list: &[f32] = if peaks.is_null() { &[] } else { unsafe { std::slice::from_raw_parts(peaks, count) } };
+        let values = waveform::columns(list, from, to, columns);
+        unsafe { std::ptr::copy_nonoverlapping(values.as_ptr(), out, values.len()) };
+    })
+}
+
+/// Plans a trimmed copy of a meeting: `{"staging", "folder", "files", "start_us", "duration_us"}` or `{"error": message}`.
+/// The transcript, chapters, notes and manifest are already written into `staging`.
+#[no_mangle]
+pub extern "C" fn mc_trim_prepare(dir: *const c_char, start_us: i64, until_us: i64, title: *const c_char, utc_offset_secs: i64) -> *mut c_char {
+    guard("mc_trim_prepare", || cstr(ERROR_JSON.into()), || {
+        match library::trim_prepare(&path(dir), start_us, until_us, &s(title), utc_offset_secs) {
+            Ok(p) => cstr(
+                serde_json::json!({
+                    "staging": p.staging.to_string_lossy(),
+                    "folder": p.folder.to_string_lossy(),
+                    "files": p.files,
+                    "start_us": p.start_us,
+                    "duration_us": p.duration_us,
+                })
+                .to_string(),
+            ),
+            Err(e) => cstr(serde_json::json!({ "error": e }).to_string()),
+        }
+    })
 }
 
 #[cfg(test)]

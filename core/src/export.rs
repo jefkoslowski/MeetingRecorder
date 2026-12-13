@@ -237,6 +237,9 @@ fn plan(record: &SessionRecord, session_dir: &Path, meetings_root: &Path, utc_of
     m.duration_secs = (length / RATE as usize) as i64;
     m.format = record.format;
     m.language = record.language.clone();
+    if let Some(you) = record.you_name.as_deref().map(str::trim).filter(|n| !n.is_empty()) {
+        m.speakers[0] = you.to_owned();
+    }
     manifest::write(&staging, &m)?;
     Ok(Plan { folder: wanted, staging, work_dir: work, jobs })
 }
@@ -389,6 +392,16 @@ mod tests {
     }
 
     #[test]
+    fn the_remembered_name_becomes_the_first_speaker_of_a_new_meeting() {
+        let s = Scratch::new();
+        let (mut rec, dir) = make(&s.dir("s"), Format::Separate, 2, 1, 7);
+        rec.you_name = Some(" Jef ".into());
+        let plan = prepare(&rec, &dir, &s.dir("m"), 0).unwrap();
+        let (_, m) = crate::manifest::open(&plan.staging, 0).unwrap();
+        assert_eq!(m.speakers, ["Jef", "Remote"]);
+    }
+
+    #[test]
     fn a_recording_with_no_audio_is_refused() {
         let s = Scratch::new();
         let rec = SessionRecord {
@@ -399,6 +412,7 @@ mod tests {
             language: "auto".into(),
             tracks: vec![crate::session::TrackInfo { kind: TrackKind::Mic, file: "mic-1.raw".into(), device_name: "m".into() }],
             pid: 1,
+            you_name: None,
         };
         let dir = crate::session::create(&s.dir("s"), &rec).unwrap();
         assert!(matches!(prepare(&rec, &dir, &s.dir("m"), 0), Err(ExportError::NothingRecorded)));

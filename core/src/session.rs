@@ -34,6 +34,9 @@ pub struct SessionRecord {
     pub tracks: Vec<TrackInfo>,
     /// The process that owns the session; a session whose process is gone is orphaned.
     pub pid: i32,
+    /// What the user wants their own side called, remembered between meetings; the default when absent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub you_name: Option<String>,
 }
 
 pub fn directory(root: &Path, id: &str) -> PathBuf {
@@ -96,6 +99,7 @@ pub(crate) mod tests {
             language: "pt".into(),
             tracks,
             pid,
+            you_name: None,
         };
         let dir = create(root, &rec).unwrap();
         for (i, t) in rec.tracks.iter().enumerate() {

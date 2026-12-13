@@ -56,3 +56,31 @@ char *mc_export_prepare(const char *record_json, const char *session_dir, const 
 char *mc_export_finish(const char *staging, const char *folder);
 // Removes the hidden staging folder a save left in the meetings folder for a session.
 void mc_export_discard(const char *meetings_root, const char *id);
+// JSON array of the meetings under `root`, newest first.
+char *mc_library_scan(const char *root, int64_t utc_offset_secs);
+// A meeting folder or its manifest: {"dir","manifest","labels","layout","mics"}, or null.
+char *mc_meeting_open(const char *path_in, int64_t utc_offset_secs);
+// Renames a meeting; {"ok": new folder} or {"error": message}.
+char *mc_meeting_rename(const char *dir, const char *title, int64_t utc_offset_secs);
+// Names speaker `index`; {"ok": ""} or {"error": message}.
+char *mc_meeting_set_speaker(const char *dir, size_t index, const char *name, int64_t utc_offset_secs);
+// Sets the transcript language of a meeting; {"ok": ""} or {"error": message}.
+char *mc_meeting_set_language(const char *dir, const char *language, int64_t utc_offset_secs);
+// {"title","segments":[{"start_ms","speaker","text"}]} of a transcript's Markdown.
+char *mc_transcript_parse(const char *markdown);
+// Applies one edit ({"op": "text"|"next"|"delete"|"title", ...}) and returns the new Markdown, or null.
+char *mc_transcript_edit(const char *markdown, const char *edit_json);
+// JSON array of the indexes of the turns that contain `query`.
+char *mc_transcript_find(const char *markdown, const char *query);
+// The match after or before `current` (-1 for none) among `count` match indexes; -1 when there are none.
+int64_t mc_find_step(const int64_t *matches, size_t count, int64_t current, bool forward, int64_t from_line);
+// The index of the turn playing at `position_ms` among `count` ascending start times; -1 before the first.
+int64_t mc_segment_at(const int64_t *starts_ms, size_t count, int64_t position_ms);
+// One `[time] speaker: text` line per turn.
+char *mc_transcript_plain(const char *markdown);
+// The loudest absolute sample of each run of `per_peak` frames, written to `out`; returns how many.
+size_t mc_block_peaks(const float *samples, size_t count, size_t per_peak, float *out, size_t capacity);
+// Fills `out` with `columns` values covering the fraction from..to of `count` peaks.
+void mc_peak_columns(const float *peaks, size_t count, double from, double to, float *out, size_t columns);
+// Plans a trimmed copy: {"staging","folder","files","start_us","duration_us"} or {"error": message}.
+char *mc_trim_prepare(const char *dir, int64_t start_us, int64_t until_us, const char *title, int64_t utc_offset_secs);
