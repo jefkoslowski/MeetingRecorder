@@ -55,3 +55,37 @@ public enum AudioEncoder {
         return written
     }
 }
+
+extension AudioEncoder {
+    /// Copies `duration` seconds of `input` starting at `start` into `output`: FLAC stays FLAC and cuts on the sample;
+    /// anything else becomes AAC with the source's channels and sample rate. Returns the frames written.
+    @discardableResult
+    public static func cut(input: URL, output: URL, start: Double, duration: Double) throws -> Int {
+        let source = try AVAudioFile(forReading: input)
+        let format = source.processingFormat
+        let channels = Int(format.channelCount)
+        var settings: [String: Any] = [AVSampleRateKey: format.sampleRate, AVNumberOfChannelsKey: channels]
+        if output.pathExtension.lowercased() == "flac" {
+            settings[AVFormatIDKey] = kAudioFormatFLAC
+        } else {
+            settings[AVFormatIDKey] = kAudioFormatMPEG4AAC
+            settings[AVEncoderBitRateKey] = channels == 1 ? 64_000 : 96_000
+        }
+        let first = min(max(AVAudioFramePosition(start * format.sampleRate), 0), source.length)
+        let wanted = min(AVAudioFramePosition(duration * format.sampleRate), source.length - first)
+        guard wanted > 0 else { throw CocoaError(.fileReadCorruptFile) }
+        source.framePosition = first
+        let file = try AVAudioFile(forWriting: output, settings: settings, commonFormat: .pcmFormatFloat32, interleaved: false)
+        let chunk = AVAudioFrameCount(format.sampleRate)
+        guard let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: chunk) else { throw CocoaError(.fileWriteUnknown) }
+        var written: AVAudioFramePosition = 0
+        while written < wanted {
+            let frames = AVAudioFrameCount(min(AVAudioFramePosition(chunk), wanted - written))
+            try source.read(into: buffer, frameCount: frames)
+            if buffer.frameLength == 0 { break }
+            try file.write(from: buffer)
+            written += AVAudioFramePosition(buffer.frameLength)
+        }
+        return Int(written)
+    }
+}
