@@ -30,6 +30,7 @@ struct MeetingDetailView: View {
         .onChange(of: service.state, initial: true) { finishTranscription() }
         // The page stays mounted when another meeting is opened, so a meeting that finished meanwhile is checked on arrival.
         .onChange(of: model.url) { finishTranscription() }
+        .frame(minWidth: Self.transcriptMinWidth)
         .navigationTitle(model.title)
         .navigationSubtitle(subtitle)
     }
@@ -72,7 +73,8 @@ struct MeetingDetailView: View {
         }
     }
 
-    /// The window's minimum width (1080) less the widest sidebar (280) and inspector (320) leaves this much for the transcript.
+    /// The detail column's minimum width, which the window's own minimum follows: with the sidebar and inspector open the
+    /// window cannot be made narrower than they and this column together; with them hidden it can.
     static let transcriptMinWidth: CGFloat = 480
     static let notesMinWidth: CGFloat = 220
 

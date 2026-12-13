@@ -40,6 +40,7 @@ struct LibraryWindow: View {
     private let hub = TranscriptionHub.shared
 
     @State private var destination: Destination? = .recorder
+    @State private var columns = NavigationSplitViewVisibility.automatic
     @State private var model: MeetingModel?
     @State private var selection: ClosedRange<Double>?
     @State private var saveName = ""
@@ -53,13 +54,13 @@ struct LibraryWindow: View {
     @Environment(\.controlActiveState) private var activeState
 
     var body: some View {
-        NavigationSplitView {
+        NavigationSplitView(columnVisibility: $columns) {
             Sidebar(controller: controller, library: library, destination: $destination)
-                .navigationSplitViewColumnWidth(min: 220, ideal: 260, max: 280)
+                .navigationSplitViewColumnWidth(min: 220, ideal: 260, max: 360)
         } detail: {
             detail
         }
-        .frame(minWidth: 1080, minHeight: 560)
+        .frame(minWidth: minimumWidth, minHeight: 520)
         .background(WindowHook(controller: controller))
         .focusedSceneValue(\.meetingActions, actions)
         .onChange(of: destination) { _, new in open(new) }
@@ -106,6 +107,18 @@ struct LibraryWindow: View {
         } message: { Text(model?.errorMessage ?? "") }
     }
 
+    /// The window can be as narrow as the panes that are open allow: the sidebar and inspector at their usual widths (the
+    /// split view lays them out at those before it narrows them) and the transcript's own minimum, never under 720.
+    private var minimumWidth: CGFloat {
+        var width: CGFloat = columns == .detailOnly ? 0 : 260
+        if case .meeting = destination {
+            width += MeetingDetailView.transcriptMinWidth + (inspectorShown ? 300 : 0)
+        } else {
+            width += 380
+        }
+        return max(width, 720)
+    }
+
     @ViewBuilder
     private var detail: some View {
         switch destination {
@@ -122,7 +135,7 @@ struct LibraryWindow: View {
                     .toolbar { toolbar(for: model) }
                     .inspector(isPresented: $inspectorShown) {
                         InspectorView(model: model) { destination = .meeting($0.path) }
-                            .inspectorColumnWidth(min: 260, ideal: 300, max: 320)
+                            .inspectorColumnWidth(min: 260, ideal: 300, max: 400)
                     }
                     .onAppear { installReturnMonitor() }
                     .onDisappear { removeReturnMonitor() }
