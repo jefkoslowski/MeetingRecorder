@@ -33,9 +33,9 @@ final class MicCapture: @unchecked Sendable {
         // and the converter follows the format of the buffers.
         nonisolated(unsafe) var converter: PCMConverter?
         nonisolated(unsafe) var converted: AVAudioFormat?
-        engine.inputNode.installTap(onBus: 0, bufferSize: 1024, format: nil) { buffer, _ in
+        engine.inputNode.installTap(onBus: 0, bufferSize: 1024, format: nil) { buffer, when in
             if converted != buffer.format { converter = PCMConverter(from: buffer.format); converted = buffer.format }
-            if let converter { sink.receive(converter.convert(buffer)) }
+            if let converter { sink.receive(converter.convert(buffer), hostTime: when.isHostTimeValid ? when.hostTime : 0) }
         }
         sink.rearm()
         engine.prepare()

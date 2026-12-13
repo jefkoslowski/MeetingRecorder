@@ -106,10 +106,11 @@ final class SystemAudioTap: @unchecked Sendable {
         }
 
         let sink = sink
-        status = AudioDeviceCreateIOProcIDWithBlock(&procID, aggregateID, queue) { _, input, _, _, _ in
+        status = AudioDeviceCreateIOProcIDWithBlock(&procID, aggregateID, queue) { _, input, inputTime, _, _ in
             // The buffer list belongs to Core Audio for this call only; convert before returning.
             guard let buffer = AVAudioPCMBuffer(pcmFormat: format, bufferListNoCopy: input, deallocator: nil) else { return }
-            sink.receive(converter.convert(buffer))
+            let stamp = inputTime.pointee
+            sink.receive(converter.convert(buffer), hostTime: stamp.mFlags.contains(.hostTimeValid) ? stamp.mHostTime : 0)
         }
         guard status == noErr else { failureText = String(localized: "The Mac's audio could not be captured (error \(status))."); teardownLocked(); return false }
         sink.rearm()

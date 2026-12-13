@@ -26,8 +26,8 @@ void mc_wave_free(Wave *w);
 Track *mc_track_new(double now);
 // Starts writing the raw samples to `file`; false when it cannot be opened.
 bool mc_track_begin(Track *t, const char *file, double now);
-// Called from the audio thread with mono 48 kHz Int16 samples.
-void mc_track_receive(Track *t, const int16_t *samples, size_t count, double now);
+// Called from the audio thread with mono 48 kHz Int16 samples. `captured_at` is when the last sample was captured, on the same clock as `now`.
+void mc_track_receive(Track *t, const int16_t *samples, size_t count, double now, double captured_at);
 // Called about ten times a second: a device that is gone is filled with silence.
 void mc_track_tick(Track *t, double now);
 // The capture feeding the track was rebuilt: its next chunk catches the track up with the clock.

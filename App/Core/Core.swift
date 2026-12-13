@@ -117,8 +117,9 @@ enum Core {
         init() { handle = mc_track_new(Core.now) }
         deinit { mc_track_free(handle) }
 
-        func receive(_ samples: [Int16]) {
-            samples.withUnsafeBufferPointer { mc_track_receive(handle, $0.baseAddress, $0.count, Core.now) }
+        /// `capturedAt`: when the last sample was captured, on the `Core.now` clock.
+        func receive(_ samples: [Int16], capturedAt: Double) {
+            samples.withUnsafeBufferPointer { mc_track_receive(handle, $0.baseAddress, $0.count, Core.now, capturedAt) }
         }
         func tick() { mc_track_tick(handle, Core.now) }
         func begin(file: URL) -> Bool { mc_track_begin(handle, file.path, Core.now) }

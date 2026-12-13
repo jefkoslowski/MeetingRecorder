@@ -89,7 +89,8 @@ impl RecTrack {
         RecTrack { created: now, writer: None, timeline: None, paused: false, first_chunk: true, peak: 0.0, heard_sound: false }
     }
 
-    pub fn receive(&mut self, samples: &[i16], now: f64) {
+    /// `captured_at` is when the chunk's last sample was captured, on the same clock as `now`.
+    pub fn receive(&mut self, samples: &[i16], now: f64, captured_at: f64) {
         if samples.is_empty() {
             return;
         }
@@ -102,7 +103,7 @@ impl RecTrack {
             return;
         }
         let (Some(w), Some(t)) = (self.writer.as_mut(), self.timeline.as_mut()) else { return };
-        let silence = t.silence_before(samples.len(), now, self.first_chunk);
+        let silence = t.silence_before(samples.len(), now, self.first_chunk, captured_at);
         self.first_chunk = false;
         // A failed write loses audio, not the recording; the file's real length is what the
         // timeline counts, so the track catches up with silence instead of drifting short.
@@ -196,15 +197,15 @@ mod tests {
         std::fs::write(&p, []).unwrap();
         let mut t = RecTrack::new(0.0);
         t.begin(&p, 0.0).unwrap();
-        t.receive(&vec![1000; CHUNK_FRAMES], 0.02);
+        t.receive(&vec![1000; CHUNK_FRAMES], 0.02, 0.02);
         // The file can no longer be written (a full disk behaves the same way): a read-only handle.
         t.writer = Some(RawTrackWriter::from_file(File::open(&p).unwrap(), &p));
-        t.receive(&vec![1000; CHUNK_FRAMES], 0.04);
+        t.receive(&vec![1000; CHUNK_FRAMES], 0.04, 0.04);
         assert_eq!(frame_count(&p), CHUNK_FRAMES);
         assert_eq!(t.timeline.as_ref().unwrap().frames, CHUNK_FRAMES);
         // Writing works again: the lost second chunk is made up with silence, so the track keeps the clock.
         t.writer = Some(RawTrackWriter::open(&p).unwrap());
-        t.receive(&vec![1000; CHUNK_FRAMES], 0.06);
+        t.receive(&vec![1000; CHUNK_FRAMES], 0.06, 0.06);
         assert_eq!(frame_count(&p), 3 * CHUNK_FRAMES);
     }
 
@@ -214,10 +215,10 @@ mod tests {
         let p = s.path().join("t.raw");
         let mut t = RecTrack::new(0.0);
         t.begin(&p, 0.0).unwrap();
-        t.receive(&vec![1000; CHUNK_FRAMES], 0.02);
+        t.receive(&vec![1000; CHUNK_FRAMES], 0.02, 0.02);
         // The tap is rebuilt: nothing arrives for 0.18 s, under the stall time.
         t.rearm();
-        t.receive(&vec![1000; CHUNK_FRAMES], 0.2);
+        t.receive(&vec![1000; CHUNK_FRAMES], 0.2, 0.2);
         t.end();
         assert_eq!(frame_count(&p), (0.2 * f64::from(RATE)) as usize);
     }
@@ -228,13 +229,13 @@ mod tests {
         let p = s.path().join("t.raw");
         let mut t = RecTrack::new(0.0);
         t.begin(&p, 0.0).unwrap();
-        t.receive(&vec![1000; CHUNK_FRAMES], 0.02);
+        t.receive(&vec![1000; CHUNK_FRAMES], 0.02, 0.02);
         t.set_paused(true, 0.02);
-        t.receive(&vec![1000; CHUNK_FRAMES], 5.0);
+        t.receive(&vec![1000; CHUNK_FRAMES], 5.0, 5.0);
         t.tick(6.0);
         assert!(t.take_peak() > 0.0);
         t.set_paused(false, 7.0);
-        t.receive(&vec![1000; CHUNK_FRAMES], 7.02);
+        t.receive(&vec![1000; CHUNK_FRAMES], 7.02, 7.02);
         t.end();
         assert_eq!(frame_count(&p), 2 * CHUNK_FRAMES);
     }
@@ -245,7 +246,7 @@ mod tests {
         let p = s.path().join("t.raw");
         let mut t = RecTrack::new(0.0);
         t.begin(&p, 0.0).unwrap();
-        t.receive(&vec![1000; CHUNK_FRAMES], 0.02);
+        t.receive(&vec![1000; CHUNK_FRAMES], 0.02, 0.02);
         t.tick(3.0);
         t.end();
         assert_eq!(frame_count(&p), 3 * RATE as usize);
@@ -254,10 +255,22 @@ mod tests {
     #[test]
     fn digital_silence_is_reported_only_after_the_wait() {
         let mut t = RecTrack::new(0.0);
-        t.receive(&vec![0; 100], 1.0);
+        t.receive(&vec![0; 100], 1.0, 1.0);
         assert!(!t.silent_for(8.0, 5.0));
         assert!(t.silent_for(8.0, 9.0));
-        t.receive(&[5], 9.5);
+        t.receive(&[5], 9.5, 9.5);
         assert!(!t.silent_for(8.0, 20.0));
+    }
+
+    #[test]
+    fn a_chunk_that_arrives_late_keeps_its_capture_time() {
+        let s = Scratch::new();
+        let p = s.path().join("t.raw");
+        let mut t = RecTrack::new(0.0);
+        t.begin(&p, 0.0).unwrap();
+        // The first chunk was captured at 1.0 s and reached us at 1.25 s.
+        t.receive(&vec![1000; CHUNK_FRAMES], 1.25, 1.0);
+        t.end();
+        assert_eq!(frame_count(&p), RATE as usize);
     }
 }

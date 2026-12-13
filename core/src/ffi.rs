@@ -134,10 +134,10 @@ pub extern "C" fn mc_track_begin(t: *mut Track, file: *const c_char, now: f64) -
 
 /// Called from the audio thread with mono 48 kHz Int16 samples.
 #[no_mangle]
-pub extern "C" fn mc_track_receive(t: *mut Track, samples: *const i16, count: usize, now: f64) {
+pub extern "C" fn mc_track_receive(t: *mut Track, samples: *const i16, count: usize, now: f64, captured_at: f64) {
     guard("mc_track_receive", || (), || {
         if let (Some(t), false) = (unsafe { t.as_ref() }, samples.is_null()) {
-            lock(&t.0).receive(unsafe { std::slice::from_raw_parts(samples, count) }, now);
+            lock(&t.0).receive(unsafe { std::slice::from_raw_parts(samples, count) }, now, captured_at);
         }
     })
 }
