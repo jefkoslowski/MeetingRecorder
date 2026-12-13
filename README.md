@@ -59,13 +59,13 @@ Requires macOS 26 or later on Apple silicon.
 
 ### From the disk image
 
-The disk image is signed with a self-made certificate, not an Apple Developer ID, and is not notarized, so macOS
-blocks it the first time. This is expected.
+The app is signed ad hoc, or with a self-made certificate when the disk image was made with one. It has no Apple
+Developer ID and is not notarized, so macOS blocks it the first time. This is expected.
 
 1. Open `Meeting-Recorder-<version>.dmg` and drag Meeting Recorder onto Applications.
 2. Open Meeting Recorder from Applications. macOS says it cannot verify the app; choose Done.
 3. Open System Settings > Privacy & Security, scroll to Security, and choose Open Anyway next to Meeting Recorder.
-   Confirm with your password or Touch ID, then choose Open. You do this once per downloaded copy.
+   Confirm with your password or Touch ID, then choose Open Anyway on the next prompt. You do this once per downloaded copy.
 
 If you prefer the Terminal, remove the download flag instead and open the app normally:
 
@@ -80,7 +80,7 @@ unless the build was signed with the same certificate as before.
 
 ```sh
 scripts/make-dmg.sh                          # build/Meeting-Recorder-<version>.dmg, signed ad hoc
-SIGN_IDENTITY="My Certificate" scripts/make-dmg.sh   # signed with a code-signing certificate from your keychain
+SIGN_IDENTITY="My Certificate" scripts/make-dmg.sh   # app and DMG signed with a code-signing certificate from your keychain
 ```
 
 The script builds Release with the hardened runtime and no debugger entitlement, checks the signature and packs the
