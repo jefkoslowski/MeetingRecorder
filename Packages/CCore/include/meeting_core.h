@@ -103,6 +103,8 @@ char *mc_actions_shortcuts(void);
 char *mc_actions_fingerprint(const char *dir);
 // Starts an import: {"staging","folder"} or {"error": message}; put audio.m4a in staging, then mc_export_finish.
 char *mc_import_prepare(const char *root, const char *file_name, int64_t now, int64_t duration_secs, int64_t utc_offset_secs);
+// The keys of the old defaults domain to copy into the new one.
+char *mc_identity_settings_to_copy(const char *old_json, const char *new_json, bool already_done);
 // The paragraphs of the notes and the one with the cursor: {"paragraphs": [[start, end]], "lit": index | null}, in UTF-16 units.
 char *mc_notes_lit(const char *text, size_t cursor);
 // The UTF-16 offset where the next or previous paragraph starts; -1 when there is none.

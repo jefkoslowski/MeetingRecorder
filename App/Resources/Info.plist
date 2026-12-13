@@ -15,7 +15,7 @@
 			<string>Viewer</string>
 			<key>LSItemContentTypes</key>
 			<array>
-				<string>com.meetingrecorder.meeting</string>
+				<string>io.github.jefkoslowski.meetingrecorder.meeting</string>
 			</array>
 		</dict>
 	</array>
@@ -49,7 +49,7 @@
 	<key>NSDocumentsFolderUsageDescription</key>
 	<string>Meeting Recorder saves each meeting as a folder in your Documents folder.</string>
 	<key>NSHumanReadableCopyright</key>
-	<string>Based on omarchy-meeting-recorder by Jankees van Woezik (MIT).</string>
+	<string>© 2026 Jeferson Koslowski. Based on omarchy-meeting-recorder by Jankees van Woezik.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Meeting Recorder records your microphone so your side of the meeting is saved on this Mac.</string>
 	<key>UTExportedTypeDeclarations</key>
@@ -62,7 +62,7 @@
 			<key>UTTypeDescription</key>
 			<string>Meeting Recorder meeting</string>
 			<key>UTTypeIdentifier</key>
-			<string>com.meetingrecorder.meeting</string>
+			<string>io.github.jefkoslowski.meetingrecorder.meeting</string>
 			<key>UTTypeTagSpecification</key>
 			<dict>
 				<key>public.filename-extension</key>

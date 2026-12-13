@@ -684,6 +684,13 @@ extension Core {
         run { mc_webcam_add_part(sessionDirectory.path, file, start, end) }
     }
 
+    /// The old defaults domain's keys to copy into the new one, decided by the core.
+    static func settingsToCopy(oldKeys: [String], newKeys: [String], alreadyDone: Bool) -> [String] {
+        func json(_ keys: [String]) -> String { (try? JSONEncoder().encode(keys)).flatMap { String(data: $0, encoding: .utf8) } ?? "[]" }
+        let out = run { text(mc_identity_settings_to_copy(json(oldKeys), json(newKeys), alreadyDone)) } ?? "[]"
+        return (try? JSONDecoder().decode([String].self, from: Data(out.utf8))) ?? []
+    }
+
     /// The paragraphs of the notes, in UTF-16 units, and the one with the cursor.
     struct NotesState: Decodable, Sendable {
         var paragraphs: [[Int]]

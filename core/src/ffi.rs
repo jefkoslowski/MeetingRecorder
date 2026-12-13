@@ -548,6 +548,16 @@ pub extern "C" fn mc_import_prepare(root: *const c_char, file_name: *const c_cha
     })
 }
 
+/// The keys of the old defaults domain to copy into the new one, from `old_json` and `new_json` (arrays of key names): `["key", ...]`.
+#[no_mangle]
+pub extern "C" fn mc_identity_settings_to_copy(old_json: *const c_char, new_json: *const c_char, already_done: bool) -> *mut c_char {
+    guard("mc_identity_settings_to_copy", || cstr("[]".into()), || {
+        let old: Vec<String> = serde_json::from_str(&s(old_json)).unwrap_or_default();
+        let new: Vec<String> = serde_json::from_str(&s(new_json)).unwrap_or_default();
+        cstr(serde_json::to_string(&crate::identity::settings_to_copy(&old, &new, already_done)).unwrap_or_default())
+    })
+}
+
 /// The paragraphs of the notes and the one with the cursor: `{"paragraphs": [[start, end]], "lit": index | null}`, offsets in UTF-16 units.
 #[no_mangle]
 pub extern "C" fn mc_notes_lit(text: *const c_char, cursor: usize) -> *mut c_char {

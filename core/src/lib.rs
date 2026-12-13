@@ -11,6 +11,7 @@ pub mod ffi;
 pub mod format;
 pub mod languages;
 pub mod gain_share;
+pub mod identity;
 pub mod library;
 pub mod manifest;
 pub mod meter;

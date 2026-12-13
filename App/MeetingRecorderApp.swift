@@ -10,6 +10,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         WhisperEngine.releaseAll()
     }
 
+    /// Runs before the app builds its models, so they read the carried-over settings.
+    override init() {
+        super.init()
+        SettingsMigration.run()
+    }
+
     @MainActor func applicationDidFinishLaunching(_ notification: Notification) {
         TranscriptionHub.shared.engine = LocalTranscriptionEngine()
     }

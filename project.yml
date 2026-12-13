@@ -1,6 +1,6 @@
 name: MeetingRecorder
 options:
-  bundleIdPrefix: com.meetingrecorder
+  bundleIdPrefix: io.github.jefkoslowski
   deploymentTarget:
     macOS: "26.0"
   developmentLanguage: en
@@ -84,9 +84,9 @@ targets:
         NSDocumentsFolderUsageDescription: Meeting Recorder saves each meeting as a folder in your Documents folder.
         NSCameraUsageDescription: Meeting Recorder records your webcam, picture only, so a meeting can be watched as well as heard on this Mac.
         NSAudioCaptureUsageDescription: Meeting Recorder records the audio your Mac plays, such as the other people in a call, as its own track on this Mac.
-        NSHumanReadableCopyright: "Based on omarchy-meeting-recorder by Jankees van Woezik (MIT)."
+        NSHumanReadableCopyright: "© 2026 Jeferson Koslowski. Based on omarchy-meeting-recorder by Jankees van Woezik."
         UTExportedTypeDeclarations:
-          - UTTypeIdentifier: com.meetingrecorder.meeting
+          - UTTypeIdentifier: io.github.jefkoslowski.meetingrecorder.meeting
             UTTypeDescription: Meeting Recorder meeting
             UTTypeConformsTo: [public.json]
             UTTypeTagSpecification:
@@ -95,7 +95,7 @@ targets:
         CFBundleDocumentTypes:
           - CFBundleTypeName: Meeting Recorder meeting
             CFBundleTypeRole: Viewer
-            LSItemContentTypes: [com.meetingrecorder.meeting]
+            LSItemContentTypes: [io.github.jefkoslowski.meetingrecorder.meeting]
     entitlements:
       path: App/Resources/MeetingRecorder.entitlements
       properties:
@@ -103,7 +103,7 @@ targets:
         com.apple.security.device.camera: true
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.meetingrecorder.app
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.jefkoslowski.meetingrecorder
         PRODUCT_NAME: Meeting Recorder
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         GENERATE_INFOPLIST_FILE: NO
