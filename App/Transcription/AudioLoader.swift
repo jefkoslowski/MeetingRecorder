@@ -18,8 +18,8 @@ enum AudioLoader {
 
     /// Mono Float32 samples at `rate`.
     static func samples(of url: URL, rate: Double) throws -> [Float] {
-        if opusExtensions.contains(url.pathExtension.lowercased()), let decoded = try? opusSamples(of: url) {
-            return resample(decoded, from: 48_000, to: rate)
+        if opusExtensions.contains(url.pathExtension.lowercased()), let decoded = try? opusSamples(of: url, rate: rate) {
+            return decoded
         }
         return try avSamples(of: url, rate: rate)
     }
@@ -27,14 +27,42 @@ enum AudioLoader {
     /// 16 kHz mono, what every speech engine takes.
     static func speechSamples(of url: URL) throws -> [Float] { try samples(of: url, rate: 16_000) }
 
-    /// Writes 48 kHz mono samples as Int16 little-endian, the core's staging format, for the AAC encoder.
-    static func writeStaging(_ floats: [Float], to output: URL) throws {
-        var data = Data(count: floats.count * 2)
-        data.withUnsafeMutableBytes { raw in
-            let out = raw.bindMemory(to: Int16.self)
-            for (i, v) in floats.enumerated() { out[i] = Int16(littleEndian: Int16(max(-1, min(1, v)) * 32767)) }
+    /// Streams an Ogg Opus file directly to 48 kHz mono Int16 little-endian staging on disk, returning total frames.
+    static func streamOpusToStaging(from url: URL, to output: URL) throws -> Int {
+        var code: Int32 = 0
+        guard let file = op_open_file(url.path, &code), code == 0 else { throw LoadError.unreadable(url.lastPathComponent) }
+        defer { op_free(file) }
+        let channels = Int(op_channel_count(file, -1))
+        guard channels > 0 else { throw LoadError.unreadable(url.lastPathComponent) }
+        guard FileManager.default.createFile(atPath: output.path, contents: nil),
+              let handle = FileHandle(forWritingAtPath: output.path)
+        else { throw LoadError.unreadable(url.lastPathComponent) }
+        defer { try? handle.close() }
+        let chunkFrames = 5760
+        var buffer = [Float](repeating: 0, count: chunkFrames * channels)
+        var bytes = Data(capacity: chunkFrames * 2)
+        var totalFrames = 0
+        while true {
+            let frames = Int(op_read_float(file, &buffer, Int32(buffer.count), nil))
+            if frames == 0 { break }
+            if frames < 0 { throw LoadError.unreadable(url.lastPathComponent) }
+            bytes.count = frames * 2
+            bytes.withUnsafeMutableBytes { raw in
+                let out = raw.bindMemory(to: Int16.self)
+                if channels == 1 {
+                    for i in 0..<frames { out[i] = Int16(littleEndian: Int16(max(-1, min(1, buffer[i])) * 32767)) }
+                } else {
+                    for i in 0..<frames {
+                        var sum: Float = 0
+                        for c in 0..<channels { sum += buffer[i * channels + c] }
+                        out[i] = Int16(littleEndian: Int16(max(-1, min(1, sum / Float(channels))) * 32767))
+                    }
+                }
+            }
+            try handle.write(contentsOf: bytes)
+            totalFrames += frames
         }
-        try data.write(to: output)
+        return totalFrames
     }
 
     private static func avSamples(of url: URL, rate: Double) throws -> [Float] {
@@ -51,6 +79,7 @@ enum AudioLoader {
         else { throw LoadError.unreadable(url.lastPathComponent) }
         var finished = false
         while !finished {
+            outBuffer.frameLength = 0
             var error: NSError?
             let status = converter.convert(to: outBuffer, error: &error) { _, inputStatus in
                 do {
@@ -69,52 +98,77 @@ enum AudioLoader {
         return out
     }
 
-    /// Ogg Opus decoded by opusfile at 48 kHz, downmixed to mono.
-    private static func opusSamples(of url: URL) throws -> [Float] {
+    /// Ogg Opus decoded by opusfile at 48 kHz, downmixed to mono and resampled in small chunks so a long
+    /// recording never holds both 48 kHz and 16 kHz full-file buffers in memory at once.
+    private static func opusSamples(of url: URL, rate: Double) throws -> [Float] {
         var code: Int32 = 0
         guard let file = op_open_file(url.path, &code), code == 0 else { throw LoadError.unreadable(url.lastPathComponent) }
         defer { op_free(file) }
         let channels = Int(op_channel_count(file, -1))
         guard channels > 0 else { throw LoadError.unreadable(url.lastPathComponent) }
-        var mono: [Float] = []
-        mono.reserveCapacity(Int(max(0, op_pcm_total(file, -1))))
-        var buffer = [Float](repeating: 0, count: 5760 * channels)
-        while true {
-            let frames = Int(op_read_float(file, &buffer, Int32(buffer.count), nil))
-            if frames == 0 { break }
-            if frames < 0 { throw LoadError.unreadable(url.lastPathComponent) }
-            if channels == 1 {
-                mono.append(contentsOf: buffer[0..<frames])
-            } else {
-                for i in 0..<frames {
-                    var sum: Float = 0
-                    for c in 0..<channels { sum += buffer[i * channels + c] }
-                    mono.append(sum / Float(channels))
+        let chunkFrames = 5760
+        var raw = [Float](repeating: 0, count: chunkFrames * channels)
+        let estimated = Int(max(0, op_pcm_total(file, -1)))
+
+        if rate == 48_000 {
+            var mono: [Float] = []
+            mono.reserveCapacity(estimated)
+            while true {
+                let frames = Int(op_read_float(file, &raw, Int32(raw.count), nil))
+                if frames == 0 { break }
+                if frames < 0 { throw LoadError.unreadable(url.lastPathComponent) }
+                if channels == 1 {
+                    mono.append(contentsOf: raw[0..<frames])
+                } else {
+                    for i in 0..<frames {
+                        var sum: Float = 0
+                        for c in 0..<channels { sum += raw[i * channels + c] }
+                        mono.append(sum / Float(channels))
+                    }
                 }
             }
+            return mono
         }
-        return mono
-    }
 
-    /// Sample-rate conversion with AVAudioConverter, for the decoded Opus samples.
-    private static func resample(_ input: [Float], from: Double, to: Double) -> [Float] {
-        guard from != to, !input.isEmpty,
-              let source = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: from, channels: 1, interleaved: false),
-              let target = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: to, channels: 1, interleaved: false),
+        guard let source = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 48_000, channels: 1, interleaved: false),
+              let target = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: rate, channels: 1, interleaved: false),
               let converter = AVAudioConverter(from: source, to: target),
-              let inBuffer = AVAudioPCMBuffer(pcmFormat: source, frameCapacity: AVAudioFrameCount(input.count)),
-              let outBuffer = AVAudioPCMBuffer(pcmFormat: target, frameCapacity: AVAudioFrameCount(Double(input.count) * to / from) + 4096)
-        else { return input }
-        inBuffer.frameLength = AVAudioFrameCount(input.count)
-        input.withUnsafeBufferPointer { inBuffer.floatChannelData![0].update(from: $0.baseAddress!, count: input.count) }
-        var consumed = false
-        var error: NSError?
-        converter.convert(to: outBuffer, error: &error) { _, status in
-            if consumed { status.pointee = .endOfStream; return nil }
-            consumed = true
-            status.pointee = .haveData
-            return inBuffer
+              let inBuffer = AVAudioPCMBuffer(pcmFormat: source, frameCapacity: AVAudioFrameCount(chunkFrames)),
+              let outBuffer = AVAudioPCMBuffer(pcmFormat: target, frameCapacity: AVAudioFrameCount(Double(chunkFrames) * rate / 48_000) + 1024)
+        else { throw LoadError.unreadable(url.lastPathComponent) }
+
+        var out: [Float] = []
+        out.reserveCapacity(Int(Double(estimated) * rate / 48_000) + 1024)
+        var readFailed = false
+        var finished = false
+        while !finished {
+            outBuffer.frameLength = 0
+            var error: NSError?
+            let status = converter.convert(to: outBuffer, error: &error) { _, inputStatus in
+                let frames = Int(op_read_float(file, &raw, Int32(raw.count), nil))
+                if frames == 0 { inputStatus.pointee = .endOfStream; return nil }
+                if frames < 0 { readFailed = true; inputStatus.pointee = .endOfStream; return nil }
+                inBuffer.frameLength = AVAudioFrameCount(frames)
+                if let dest = inBuffer.floatChannelData?[0] {
+                    if channels == 1 {
+                        raw.withUnsafeBufferPointer { dest.update(from: $0.baseAddress!, count: frames) }
+                    } else {
+                        for i in 0..<frames {
+                            var sum: Float = 0
+                            for c in 0..<channels { sum += raw[i * channels + c] }
+                            dest[i] = sum / Float(channels)
+                        }
+                    }
+                }
+                inputStatus.pointee = .haveData
+                return inBuffer
+            }
+            if readFailed || status == .error { throw LoadError.unreadable(url.lastPathComponent) }
+            if let channel = outBuffer.floatChannelData?[0], outBuffer.frameLength > 0 {
+                out.append(contentsOf: UnsafeBufferPointer(start: channel, count: Int(outBuffer.frameLength)))
+            }
+            finished = status == .endOfStream || (outBuffer.frameLength == 0 && status != .haveData)
         }
-        return Array(UnsafeBufferPointer(start: outBuffer.floatChannelData![0], count: Int(outBuffer.frameLength)))
+        return out
     }
 }

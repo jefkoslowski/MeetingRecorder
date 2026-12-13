@@ -73,11 +73,19 @@ final class ModelManager {
                     guard let model = settings.whisperModelInfo else { return }
                     try await ModelStore.download(model, progress: { sink($0) })
                 case .parakeet:
-                    let engine = await EngineCache.shared.engine(.parakeet, model: nil)
-                    try await engine.prepare(language: "auto", progress: sink)
+                    // Download and compile-warm inside a short-lived worker so Core ML caches never linger in the GUI app.
+                    try await TranscriptionWorker.downloadParakeet(progress: sink)
                 case .apple:
-                    let engine = await EngineCache.shared.engine(.apple, model: nil)
-                    try await engine.prepare(language: language, progress: sink)
+                    let apple = AppleEngine()
+                    let outcome: Result<Void, Error>
+                    do {
+                        try await apple.prepare(language: language, progress: sink)
+                        outcome = .success(())
+                    } catch {
+                        outcome = .failure(error)
+                    }
+                    await apple.release()
+                    try outcome.get()
                 }
                 await self.refresh()
                 self.set(engine, .ready)

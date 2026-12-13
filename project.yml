@@ -115,3 +115,22 @@ targets:
         Release:
           # Xcode otherwise adds get-task-allow (debugger attach) to the signature; REA's inspect-signature flagged it.
           CODE_SIGN_INJECT_BASE_ENTITLEMENTS: NO
+  MeetingRecorderTests:
+    type: bundle.unit-test
+    platform: macOS
+    scheme:
+      testTargets:
+        - MeetingRecorderTests
+    sources:
+      - path: Tests/MeetingRecorderTests
+      - path: App/Transcription/ModelGate.swift
+      - path: App/Transcription/WorkerProtocol.swift
+      - path: App/Audio/PCMConverter.swift
+    dependencies:
+      # Silences Xcode's AppIntents metadata-extractor warning on a unit-test bundle, which scripts/test.sh rejects.
+      - sdk: AppIntents.framework
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        ENABLE_TESTING_SEARCH_PATHS: YES
+        SWIFT_EMIT_LOC_STRINGS: NO

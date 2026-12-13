@@ -5,7 +5,7 @@ import Speech
 
 /// Apple's SpeechAnalyzer with a SpeechTranscriber and the system's own language assets. The glued audio goes through a
 /// temporary file, which the analyzer reads and converts itself; the words come back with their time ranges.
-final class AppleEngine: SpeechEngine, @unchecked Sendable {
+actor AppleEngine: SpeechEngine {
     /// The locale the system supports for a language code: the user's own region when there is one, else the first.
     static func locale(for code: String) async -> Locale? {
         let supported = await SpeechTranscriber.supportedLocales
@@ -56,6 +56,12 @@ final class AppleEngine: SpeechEngine, @unchecked Sendable {
         progress(nil)
         ready = true
         preparedLanguage = code
+    }
+
+    func release() async {
+        ready = false
+        preparedLanguage = nil
+        for held in await AssetInventory.reservedLocales { await AssetInventory.release(reservedLocale: held) }
     }
 
     func run(audio: [Float], language: String, onLine: @escaping @Sendable (EngineLine) -> Void, progress: @escaping @Sendable (Double) -> Void) async throws -> EngineResult {

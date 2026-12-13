@@ -11,8 +11,8 @@ enum WaveformLoader {
     private static func read(_ url: URL) -> [Float] {
         guard let file = try? AVAudioFile(forReading: url) else { return [] }
         let format = file.processingFormat
-        // A multiple of the peak length, so no block of a read straddles two peaks.
-        let block = AVAudioFrameCount(Core.framesPerPeak * 400)
+        // A multiple of the peak length, so no block of a read straddles two peaks, kept small (~2 s) to limit temporary buffers.
+        let block = AVAudioFrameCount(Core.framesPerPeak * 40)
         guard let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: block) else { return [] }
         var all: [Float] = []
         while file.framePosition < file.length {

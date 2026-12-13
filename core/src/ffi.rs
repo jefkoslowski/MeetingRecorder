@@ -611,6 +611,31 @@ mod tests {
         assert_eq!(unsafe { CStr::from_ptr(out) }.to_str().unwrap(), "A-B");
         mc_free(out);
     }
+
+    // Intent: keep app memory under 300 MB by querying mc_tx_audio length without
+    // allocating track copies and copying directly into the caller buffer.
+    #[test]
+    fn mc_tx_audio_queries_length_and_copies_voice_and_glued_audio() {
+        let frame = transcribe::WHISPER_RATE * 30 / 1000;
+        let mut mic = vec![0.0f32; frame * 40];
+        for i in frame * 10..frame * 25 {
+            mic[i] = if i % 2 == 0 { 0.12 } else { -0.12 };
+        }
+        let comp = vec![0.0f32; mic.len()];
+        let tx = mc_tx_call(mic.as_ptr(), mic.len(), comp.as_ptr(), comp.len());
+        assert!(!tx.is_null());
+
+        for which in [0, 1] {
+            let len = mc_tx_audio(tx, 0, which, std::ptr::null_mut(), 0);
+            assert!(len > 0, "expected non-empty audio for which={which}");
+            let mut buf = vec![-2.0f32; len];
+            let copied = mc_tx_audio(tx, 0, which, buf.as_mut_ptr(), buf.len());
+            assert_eq!(copied, len);
+            assert!(buf.iter().any(|&v| v.abs() > 0.05), "copied samples must contain speech");
+            assert!(buf.iter().all(|&v| v > -1.5), "every sample slot must be written");
+        }
+        mc_tx_free(tx);
+    }
 }
 
 // MARK: Transcription
@@ -715,8 +740,14 @@ pub extern "C" fn mc_tx_audio(t: *mut Transcription, side: usize, which: i32, ou
             if side >= job.sides.len() {
                 return 0;
             }
-            let audio = if which == 0 { job.voice_audio(side) } else { job.glued_audio(side).to_vec() };
-            if !out.is_null() {
+            if which == 0 {
+                if out.is_null() || capacity == 0 {
+                    return job.voice_audio_len(side);
+                }
+                return job.copy_voice_audio(side, unsafe { std::slice::from_raw_parts_mut(out, capacity) });
+            }
+            let audio = job.glued_audio(side);
+            if !out.is_null() && capacity > 0 {
                 let n = audio.len().min(capacity);
                 unsafe { std::ptr::copy_nonoverlapping(audio.as_ptr(), out, n) };
             }

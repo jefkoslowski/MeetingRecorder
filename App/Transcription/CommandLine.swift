@@ -1,4 +1,3 @@
-import AppKit
 import Foundation
 
 /// The command line of the original, for the transcription regression test (bench/run.py) and for comparing engines:
@@ -10,23 +9,21 @@ import Foundation
 /// Markdown or JSON goes to standard output. It runs inside the app, which Apple's speech assets need, with no window.
 @MainActor
 enum TranscriptionCommandLine {
-    static let commands: Set<String> = ["transcribe", "transcribe-file", "diarize"]
+    nonisolated static let commands: Set<String> = ["transcribe", "transcribe-file", "diarize"]
 
-    static var requested: Bool {
+    nonisolated static var requested: Bool {
         let args = CommandLine.arguments
         return args.count > 1 && commands.contains(args[1])
     }
 
-    static func runIfRequested() {
-        guard requested else { return }
-        NSApp.setActivationPolicy(.accessory)
-        NSApp.windows.forEach { $0.orderOut(nil) }
+    nonisolated static func runMain() -> Never {
         let args = Array(CommandLine.arguments.dropFirst())
-        Task {
+        Task.detached(priority: .userInitiated) {
             let code = await run(args)
             WhisperEngine.releaseAll()
             exit(code)
         }
+        dispatchMain()
     }
 
     private static func option(_ name: String, in args: [String]) -> String? {
@@ -58,9 +55,10 @@ enum TranscriptionCommandLine {
             default:
                 guard positional.count == 1 else { fail("usage: diarize <audio> [--speakers N]"); return 2 }
                 let samples = try AudioLoader.speechSamples(of: positional[0])
-                let diarizer = Diarizer()
-                try await diarizer.prepare { _ in }
-                let raw = try await diarizer.turns(of: samples)
+                let raw = try await ModelGate.shared.withModel(make: { Diarizer() }) { diarizer in
+                    try await diarizer.prepare { _ in }
+                    return try await diarizer.turns(of: samples)
+                }
                 let turns = Core.turns(raw: raw, speakers: speakers)
                 let json = turns.map { "{\"speaker\":\($0.speaker),\"start\":\($0.start),\"end\":\($0.end)}" }.joined(separator: ",")
                 write("[\(json)]")

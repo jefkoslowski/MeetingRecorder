@@ -4,6 +4,7 @@ import AVFoundation
 final class PCMConverter: @unchecked Sendable {
     private let converter: AVAudioConverter
     private let output: AVAudioFormat
+    private var outputBuffer: AVAudioPCMBuffer?
 
     init?(from format: AVAudioFormat) {
         guard let out = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 48_000, channels: 1, interleaved: false),
@@ -17,7 +18,15 @@ final class PCMConverter: @unchecked Sendable {
     func convert(_ buffer: AVAudioPCMBuffer) -> [Int16] {
         let ratio = output.sampleRate / buffer.format.sampleRate
         let capacity = AVAudioFrameCount(Double(buffer.frameLength) * ratio) + 64
-        guard let out = AVAudioPCMBuffer(pcmFormat: output, frameCapacity: capacity) else { return [] }
+        let out: AVAudioPCMBuffer
+        if let existing = outputBuffer, existing.frameCapacity >= capacity {
+            existing.frameLength = 0
+            out = existing
+        } else {
+            guard let created = AVAudioPCMBuffer(pcmFormat: output, frameCapacity: capacity) else { return [] }
+            outputBuffer = created
+            out = created
+        }
         var supplied = false
         var error: NSError?
         converter.convert(to: out, error: &error) { _, status in

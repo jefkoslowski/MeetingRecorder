@@ -5,13 +5,14 @@ import Foundation
 /// NVIDIA Parakeet TDT 0.6B v3 as a Core ML model on the Neural Engine, through FluidAudio. It detects the language itself
 /// (25 European languages). The glued audio goes through in windows cut at the pauses between stretches of sound, so
 /// progress and recognised lines advance through a long meeting.
-final class ParakeetEngine: SpeechEngine, @unchecked Sendable {
+actor ParakeetEngine: SpeechEngine {
     private var manager: AsrManager?
 
     func prepare(language: String, progress: @escaping @Sendable (Double?) -> Void) async throws {
         if language != "auto", !Core.supports(.parakeet, language: language) {
             throw TranscriptionError.unsupportedLanguage(engine: "Parakeet v3", language: Locale.current.localizedString(forLanguageCode: language) ?? language)
         }
+        if manager != nil { return }
         let models = try await AsrModels.downloadAndLoad(version: .v3, progressHandler: { update in
             if case .compiling = update.phase { progress(nil) } else { progress(update.fractionCompleted) }
         })
@@ -19,6 +20,14 @@ final class ParakeetEngine: SpeechEngine, @unchecked Sendable {
         let manager = AsrManager(config: .default)
         try await manager.loadModels(models)
         self.manager = manager
+    }
+
+    func release() async {
+        let active = manager
+        manager = nil
+        await active?.cleanup()
+        // AsrManager.cleanup clears FluidAudio's shared MLMultiArray cache in a detached task; yield so it runs before memory reclaim.
+        await Task.yield()
     }
 
     func run(audio: [Float], language: String, onLine: @escaping @Sendable (EngineLine) -> Void, progress: @escaping @Sendable (Double) -> Void) async throws -> EngineResult {

@@ -165,18 +165,31 @@ final class TranscriptionService {
         return name
     }
 
-    /// The folder of an imported file: manifest, and the audio encoded as AAC (`audio.m4a`), as a recording's mix is.
+    /// The folder of an imported file: manifest, and the audio streamed to AAC (`audio.m4a`) in fixed-size chunks
+    /// so importing a long recording never buffers the whole decoded 48 kHz PCM track in memory.
     nonisolated private static func makeImportFolder(from url: URL, root: URL, language: String, speakers: Int) throws -> URL {
-        let samples = try AudioLoader.samples(of: url, rate: 48_000)
-        let seconds = samples.count / 48_000
+        let work = FileManager.default.temporaryDirectory.appendingPathComponent("meeting-import-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: work, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: work) }
+        let encoded = work.appendingPathComponent("audio.m4a")
+        let seconds: Int
+        if AudioLoader.opusExtensions.contains(url.pathExtension.lowercased()),
+           let frames = try? AudioLoader.streamOpusToStaging(from: url, to: work.appendingPathComponent("import.raw")) {
+            let raw = work.appendingPathComponent("import.raw")
+            try AudioEncoder.encode(EncodeJob(input: raw.path, output: encoded.path, channels: 1, codec: .aac, bitrate: 64_000))
+            seconds = frames / 48_000
+        } else {
+            do {
+                seconds = Int(try AudioEncoder.convertToMono(input: url, output: encoded))
+            } catch {
+                throw AudioLoader.LoadError.unreadable(url.lastPathComponent)
+            }
+        }
         let title = url.deletingPathExtension().lastPathComponent
         guard let folder = Core.createImport(root: root, title: title, startedAt: Int(Date().timeIntervalSince1970), fileName: url.lastPathComponent, language: language, speakers: speakers, durationSecs: seconds) else {
             throw TranscriptionError.failed(String(localized: "The meeting folder could not be created."))
         }
-        let raw = folder.appendingPathComponent(".import.raw")
-        defer { try? FileManager.default.removeItem(at: raw) }
-        try AudioLoader.writeStaging(samples, to: raw)
-        try AudioEncoder.encode(EncodeJob(input: raw.path, output: folder.appendingPathComponent("audio.m4a").path, channels: 1, codec: .aac, bitrate: 64_000))
+        try FileManager.default.moveItem(at: encoded, to: folder.appendingPathComponent("audio.m4a"))
         return folder
     }
 }

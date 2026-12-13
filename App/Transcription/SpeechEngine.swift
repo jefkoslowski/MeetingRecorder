@@ -30,13 +30,19 @@ enum TranscriptionError: LocalizedError {
     }
 }
 
-/// A speech-to-text engine. It loads once, then transcribes the glued audio of each side (16 kHz mono, only the stretches
-/// with sound) and returns words with times; the core turns the words into lines.
-protocol SpeechEngine: Sendable {
+/// A speech-to-text engine. It loads for a transcription pass over the glued audio of each side (16 kHz mono,
+/// only the stretches with sound), returns words with times, and releases its model once the pass ends.
+protocol SpeechEngine: ReleasableModel {
     /// Downloads and loads what the engine needs. `progress` takes 0...1 while something downloads, nil while it only loads.
     func prepare(language: String, progress: @escaping @Sendable (Double?) -> Void) async throws
     /// `language` is a code or "auto". `onLine` gets each line as it is recognised; `progress` 0...1 for this pass.
     func run(audio: [Float], language: String, onLine: @escaping @Sendable (EngineLine) -> Void, progress: @escaping @Sendable (Double) -> Void) async throws -> EngineResult
+}
+
+/// A speaker diarization model that loads for the diarization pass and releases its weights before speech recognition loads.
+protocol VoiceDiarizer: ReleasableModel {
+    func prepare(progress: @escaping @Sendable (Double?) -> Void) async throws
+    func turns(of samples: [Float]) async throws -> [(Int64, Int64, Int32)]
 }
 
 /// The shared helper: engines that return a whole text per window get their audio cut into windows at the pauses

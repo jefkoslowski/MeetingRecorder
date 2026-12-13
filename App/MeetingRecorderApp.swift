@@ -6,12 +6,12 @@ import UniformTypeIdentifiers
 final class AppDelegate: NSObject, NSApplicationDelegate {
     /// macOS sends no notice when microphone access changes, and the user changes it in System Settings while this app is in the background, so the app re-reads it each time it comes back to the front.
     @MainActor func applicationWillTerminate(_ notification: Notification) {
+        TranscriptionWorker.terminateAll()
         WhisperEngine.releaseAll()
     }
 
     @MainActor func applicationDidFinishLaunching(_ notification: Notification) {
         TranscriptionHub.shared.engine = LocalTranscriptionEngine()
-        TranscriptionCommandLine.runIfRequested()
     }
 
     @MainActor func applicationDidBecomeActive(_ notification: Notification) {
@@ -78,7 +78,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 }
 
-@main
 struct MeetingRecorderApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     private let controller = RecorderController.shared

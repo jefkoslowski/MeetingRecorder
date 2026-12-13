@@ -310,8 +310,10 @@ impl Glued {
     fn new(mix: &[f32], regions: &[Region]) -> Self {
         // Long enough for whisper to start a new segment at every join.
         const GAP: usize = WHISPER_RATE * 700 / 1000;
-        let mut samples = Vec::new();
-        let mut map = Vec::new();
+        let total = regions.iter().map(|r| r.end - r.start).sum::<usize>()
+            + regions.len().saturating_sub(1) * GAP;
+        let mut samples = Vec::with_capacity(total);
+        let mut map = Vec::with_capacity(regions.len());
         for region in regions {
             if !samples.is_empty() {
                 samples.extend(std::iter::repeat_n(0.0, GAP));
@@ -467,15 +469,6 @@ fn split_echo(
         })
         .collect();
     (if order.len() < 2 { Vec::new() } else { real }, mask)
-}
-
-/// `track` with everything outside `regions` silenced.
-fn only(track: &[f32], regions: &[Region]) -> Vec<f32> {
-    let mut out = vec![0.0; track.len()];
-    for region in regions {
-        out[region.start..region.end].copy_from_slice(&track[region.start..region.end]);
-    }
-    out
 }
 
 /// Whether a line falls where the fixed bar of `active_frames` found sound
@@ -844,20 +837,58 @@ impl Job {
         self.sides.iter().map(|s| s.sound() as f64 / total).collect()
     }
 
-    /// What the speaker model hears of a side. On the mic only your own stretches count, so the other side
-    /// leaking in is not taken for a person in the room; the computer audio is heard whole.
-    pub fn voice_audio(&self, side: usize) -> Vec<f32> {
+    /// Sample count of what the speaker model hears on `side`, without allocating a copy.
+    pub fn voice_audio_len(&self, side: usize) -> usize {
         let s = &self.sides[side];
         match s.kind {
-            SideKind::You => only(&s.track, &s.regions),
-            SideKind::Remote => s.track.clone(),
-            SideKind::Imported => s.raw.clone().unwrap_or_default(),
+            SideKind::You | SideKind::Remote => s.track.len(),
+            SideKind::Imported => s.raw.as_ref().map_or(0, Vec::len),
         }
+    }
+
+    /// Writes what the speaker model hears on `side` directly into `dst` and returns the full length.
+    /// On the mic only your own stretches count, so the other side leaking in is not taken for a person
+    /// in the room; the computer audio is heard whole.
+    pub fn copy_voice_audio(&self, side: usize, dst: &mut [f32]) -> usize {
+        let s = &self.sides[side];
+        let total = self.voice_audio_len(side);
+        let n = total.min(dst.len());
+        match s.kind {
+            SideKind::You => {
+                dst[..n].fill(0.0);
+                for region in &s.regions {
+                    let start = region.start.min(n);
+                    let end = region.end.min(n);
+                    if start < end {
+                        dst[start..end].copy_from_slice(&s.track[start..end]);
+                    }
+                }
+            }
+            SideKind::Remote => dst[..n].copy_from_slice(&s.track[..n]),
+            SideKind::Imported => {
+                if let Some(raw) = s.raw.as_deref() {
+                    dst[..n].copy_from_slice(&raw[..n]);
+                }
+            }
+        }
+        total
+    }
+
+    /// What the speaker model hears of a side.
+    pub fn voice_audio(&self, side: usize) -> Vec<f32> {
+        let mut out = vec![0.0; self.voice_audio_len(side)];
+        self.copy_voice_audio(side, &mut out);
+        out
     }
 
     /// Whether the speaker model has anything to hear on a side: a silent track has no voices.
     pub fn has_voice_audio(&self, side: usize) -> bool {
-        !is_silent(&self.voice_audio(side))
+        let s = &self.sides[side];
+        match s.kind {
+            SideKind::You => s.regions.iter().any(|r| !is_silent(&s.track[r.start..r.end])),
+            SideKind::Remote => !is_silent(&s.track),
+            SideKind::Imported => s.raw.as_deref().is_some_and(|raw| !is_silent(raw)),
+        }
     }
 
     /// Takes what the speaker model found on a side: `raw` is (start ms, end ms, speaker id), None when the
@@ -871,6 +902,8 @@ impl Job {
                 (n, Some(raw)) => diarize::finish(raw, n),
             };
             self.sides[side].speakers = Speakers::Turns(turns);
+            // The untouched imported track is only read by the speaker model; drop it before speech recognition loads.
+            self.sides[side].raw = None;
             return;
         }
         let (local, heard) = match raw {
@@ -914,16 +947,24 @@ impl Job {
 
     /// Turns the words of one side's pass into lines and keeps them for `finish`.
     pub fn add_words(&mut self, side: usize, words: &[Word]) {
-        let s = &self.sides[side];
-        let paragraphs = s.kind == SideKind::Imported;
-        let mine = s.kind == SideKind::You;
-        let lines = phrases(words, &s.glued, &s.speakers, &s.track, paragraphs);
-        let kept: Vec<Segment> = lines
-            .into_iter()
-            .filter(|l| s.echo.is_empty() || diarize::speaker_at(&s.echo, l.start_ms, l.end_ms) == 0)
-            .filter(|l| !mine || loud_enough(&self.loud, l.start_ms, l.end_ms) || voice_heard(self.heard.as_deref(), l.start_ms, l.end_ms))
-            .collect();
+        let kept: Vec<Segment> = {
+            let s = &self.sides[side];
+            let paragraphs = s.kind == SideKind::Imported;
+            let mine = s.kind == SideKind::You;
+            let lines = phrases(words, &s.glued, &s.speakers, &s.track, paragraphs);
+            lines
+                .into_iter()
+                .filter(|l| s.echo.is_empty() || diarize::speaker_at(&s.echo, l.start_ms, l.end_ms) == 0)
+                .filter(|l| !mine || loud_enough(&self.loud, l.start_ms, l.end_ms) || voice_heard(self.heard.as_deref(), l.start_ms, l.end_ms))
+                .collect()
+        };
         self.lines.extend(kept);
+        // Once a side's words are mapped to segments, its PCM buffers are never read again.
+        let s = &mut self.sides[side];
+        s.track = Vec::new();
+        s.raw = None;
+        s.glued.samples = Vec::new();
+        s.glued.map = Vec::new();
     }
 
     /// The transcript: both sides in the order they spoke, as paragraphs per speaker. `language` is the
@@ -1132,5 +1173,77 @@ mod tests {
         assert!(!voice_heard(Some(&heard), 30_000, 32_000));
         assert!(!voice_heard(Some(&[]), 0, 1_000));
         assert!(voice_heard(None, 0, 1_000));
+    }
+
+    // Intent: keep app memory under 300 MB by copying diarization audio directly into caller buffers
+    // without duplicate full-track clones while preserving mic masking and untouched imported audio.
+    #[test]
+    fn voice_audio_helpers_mask_mic_regions_and_preserve_remote_and_imported() {
+        let mut mic_levels = vec![0.0; 20];
+        mic_levels.extend(vec![0.12; 15]);
+        mic_levels.extend(vec![0.0; 25]);
+        let mut comp_levels = vec![0.0; 35];
+        comp_levels.extend(vec![0.15; 20]);
+        comp_levels.extend(vec![0.0; 5]);
+        let mic = frames_at(&mic_levels);
+        let comp = frames_at(&comp_levels);
+
+        let call = Job::call(&mic, &comp);
+        assert_eq!(call.voice_audio_len(0), mic.len());
+        assert!(call.has_voice_audio(0));
+        let mut mic_out = vec![-9.0f32; mic.len()];
+        assert_eq!(call.copy_voice_audio(0, &mut mic_out), mic.len());
+        // Outside the mic speech region (frames 20..35) the destination must be zeroed, not left as sentinel.
+        assert!(mic_out[..FRAME * 5].iter().all(|&s| s == 0.0));
+        assert!(mic_out[FRAME * 50..].iter().all(|&s| s == 0.0));
+        assert!(mic_out[FRAME * 22..FRAME * 30].iter().any(|&s| s.abs() > 0.05));
+        let mut partial = vec![-9.0f32; 100];
+        assert_eq!(call.copy_voice_audio(0, &mut partial), mic.len());
+        assert!(partial.iter().all(|&s| s == 0.0));
+
+        assert_eq!(call.voice_audio_len(1), comp.len());
+        assert!(call.has_voice_audio(1));
+        let mut comp_out = vec![-9.0f32; comp.len()];
+        assert_eq!(call.copy_voice_audio(1, &mut comp_out), comp.len());
+        assert!(comp_out[..FRAME * 10].iter().all(|&s| s == 0.0));
+        assert!(comp_out[FRAME * 38..FRAME * 50].iter().any(|&s| s.abs() > 0.05));
+
+        // Imported audio for diarization must match the untouched input samples byte-for-byte.
+        let imported = Job::imported(&comp);
+        assert_eq!(imported.voice_audio_len(0), comp.len());
+        assert!(imported.has_voice_audio(0));
+        let mut imp_out = vec![-9.0f32; comp.len()];
+        assert_eq!(imported.copy_voice_audio(0, &mut imp_out), comp.len());
+        assert_eq!(imp_out, comp);
+
+        let muted_mic = Job::call(&vec![0.0f32; comp.len()], &comp);
+        assert!(!muted_mic.has_voice_audio(0));
+        assert!(muted_mic.has_voice_audio(1));
+    }
+
+    // Intent: keep app memory under 300 MB by releasing raw and levelled PCM buffers
+    // immediately after diarization and side transcription finish.
+    #[test]
+    fn set_voices_and_add_words_release_pcm_buffers_while_preserving_transcript() {
+        let mut levels = vec![0.0; 10];
+        levels.extend(vec![0.12; 25]);
+        levels.extend(vec![0.0; 10]);
+        let samples = frames_at(&levels);
+
+        let mut imported = Job::imported(&samples);
+        assert!(imported.sides[0].raw.is_some());
+        imported.set_voices(0, Some(vec![(0, 1_500, 0)]), None);
+        assert!(imported.sides[0].raw.is_none(), "raw imported track must be released after diarization");
+        assert!(!imported.glued_audio(0).is_empty());
+
+        imported.add_words(
+            0,
+            &[Word { text: "Hello.".into(), start_ms: 100, end_ms: 400, no_speech: 0.0, segment: 0 }],
+        );
+        assert_eq!(imported.sides[0].track.capacity(), 0, "levelled track must be freed after add_words");
+        assert_eq!(imported.sides[0].glued.samples.capacity(), 0, "glued audio must be freed after add_words");
+        let transcript = imported.finish("en");
+        assert_eq!(transcript.segments.len(), 1);
+        assert_eq!(transcript.segments[0].text, "Hello.");
     }
 }

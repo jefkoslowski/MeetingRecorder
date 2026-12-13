@@ -11,16 +11,25 @@ final class WhisperEngine: SpeechEngine, @unchecked Sendable {
 
     init(model: Core.WhisperModel) {
         self.model = model
-        Self.registry.lock.lock(); Self.registry.engines.append(Weak(self)); Self.registry.lock.unlock()
+        Self.registry.lock.lock()
+        Self.registry.engines.removeAll { $0.engine == nil }
+        Self.registry.engines.append(Weak(self))
+        Self.registry.lock.unlock()
     }
-    deinit { release() }
+    deinit { releaseSync() }
 
     /// ggml's Metal device aborts the process at exit while a context is still alive, so every context is freed
-    /// before the app or the command line quits.
-    func release() {
+    /// after each transcription and before the app or the command line quits.
+    func releaseSync() {
         lock.lock(); defer { lock.unlock() }
-        if let context { whisper_free(context) }
+        if let context {
+            autoreleasepool { whisper_free(context) }
+        }
         context = nil
+    }
+
+    func release() async {
+        await Task.detached(priority: .utility) { [self] in releaseSync() }.value
     }
 
     static func releaseAll() {
@@ -28,7 +37,7 @@ final class WhisperEngine: SpeechEngine, @unchecked Sendable {
         let live = registry.engines.compactMap(\.engine)
         registry.engines.removeAll()
         registry.lock.unlock()
-        live.forEach { $0.release() }
+        live.forEach { $0.releaseSync() }
     }
 
     private struct Weak { weak var engine: WhisperEngine?; init(_ engine: WhisperEngine) { self.engine = engine } }
@@ -57,7 +66,10 @@ final class WhisperEngine: SpeechEngine, @unchecked Sendable {
             params.dtw_token_timestamps = true
             params.dtw_aheads_preset = preset
         }
-        guard let loaded = whisper_init_from_file_with_params(ModelStore.path(of: model).path, params) else {
+        let loaded = autoreleasepool {
+            whisper_init_from_file_with_params(ModelStore.path(of: model).path, params)
+        }
+        guard let loaded else {
             throw TranscriptionError.failed(String(localized: "The model could not be loaded: \(ModelStore.path(of: model).lastPathComponent)"))
         }
         context = loaded
@@ -88,23 +100,20 @@ final class WhisperEngine: SpeechEngine, @unchecked Sendable {
     }
 
     func run(audio: [Float], language: String, onLine: @escaping @Sendable (EngineLine) -> Void, progress: @escaping @Sendable (Double) -> Void) async throws -> EngineResult {
-        guard let context else { throw TranscriptionError.failed("The model is not loaded.") }
         let callbacks = Callbacks(onLine: onLine, progress: progress)
-        callbacks.context = context
         let box = Unmanaged.passRetained(callbacks)
         defer { box.release() }
         let cancelled = CancelFlag()
         return try await withTaskCancellationHandler {
-            // whisper_full is blocking C; the raw pointers are only used under `lock`.
-            let handles = UncheckedHandles(context: context, box: box)
+            // whisper_full is blocking C; the context and raw pointers are only used under `lock`.
+            let handles = UncheckedBox(box: box)
             return try await Task.detached(priority: .userInitiated) { [self] in
-                try lockedRun(context: handles.context, audio: audio, language: language, box: handles.box, cancelled: cancelled)
+                try lockedRun(audio: audio, language: language, box: handles.box, cancelled: cancelled)
             }.value
         } onCancel: { cancelled.set() }
     }
 
-    private struct UncheckedHandles: @unchecked Sendable {
-        let context: OpaquePointer
+    private struct UncheckedBox: @unchecked Sendable {
         let box: Unmanaged<Callbacks>
     }
 
@@ -115,8 +124,10 @@ final class WhisperEngine: SpeechEngine, @unchecked Sendable {
         var isSet: Bool { lock.lock(); defer { lock.unlock() }; return value }
     }
 
-    private func lockedRun(context: OpaquePointer, audio: [Float], language: String, box: Unmanaged<Callbacks>, cancelled: CancelFlag) throws -> EngineResult {
+    private func lockedRun(audio: [Float], language: String, box: Unmanaged<Callbacks>, cancelled: CancelFlag) throws -> EngineResult {
         lock.lock(); defer { lock.unlock() }
+        guard let context else { throw TranscriptionError.failed("The model is not loaded.") }
+        box.takeUnretainedValue().context = context
         var params = whisper_full_default_params(WHISPER_SAMPLING_GREEDY)
         params.n_threads = Int32(min(16, max(4, ProcessInfo.processInfo.activeProcessorCount)))
         params.print_special = false
