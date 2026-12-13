@@ -57,14 +57,46 @@ stays digitally silent the app explains how to allow it in System Settings.
 
 Requires macOS 26 or later on Apple silicon.
 
+### From the disk image
+
+The disk image is signed with a self-made certificate, not an Apple Developer ID, and is not notarized, so macOS
+blocks it the first time. This is expected.
+
+1. Open `Meeting-Recorder-<version>.dmg` and drag Meeting Recorder onto Applications.
+2. Open Meeting Recorder from Applications. macOS says it cannot verify the app; choose Done.
+3. Open System Settings > Privacy & Security, scroll to Security, and choose Open Anyway next to Meeting Recorder.
+   Confirm with your password or Touch ID, then choose Open. You do this once per downloaded copy.
+
+If you prefer the Terminal, remove the download flag instead and open the app normally:
+
 ```sh
+xattr -dr com.apple.quarantine "/Applications/Meeting Recorder.app"
+```
+
+Each new version is a new signature for macOS, so allow microphone and system audio again after updating
+unless the build was signed with the same certificate as before.
+
+### Making the disk image
+
+```sh
+scripts/make-dmg.sh                          # build/Meeting-Recorder-<version>.dmg, signed ad hoc
+SIGN_IDENTITY="My Certificate" scripts/make-dmg.sh   # signed with a code-signing certificate from your keychain
+```
+
+The script builds Release with the hardened runtime and no debugger entitlement, checks the signature and packs the
+app with an Applications link. It stops if the named certificate does not exist. It touches no keychain unless
+you name a certificate. A self-made certificate keeps granted permissions across updates; an ad hoc signature does not.
+
+### From source
+
+```sh
+xcodegen generate
 xcodebuild -project MeetingRecorder.xcodeproj -scheme MeetingRecorder -configuration Release -derivedDataPath build/rel build
 ditto "build/rel/Build/Products/Release/Meeting Recorder.app" "/Applications/Meeting Recorder.app"
 ```
 
-Run `xcodegen generate` first on a fresh clone. The release build is signed ad hoc with the hardened runtime and
-no debugger entitlement. It is not notarized, so it is for the Mac that built it. Copying a new build over the
-old one makes macOS forget the permissions below; allow them again.
+A build you made yourself carries no download flag, so it opens without the steps above. It is signed ad hoc,
+so copying a new build over the old one makes macOS forget the permissions below; allow them again.
 
 ## Permissions
 
