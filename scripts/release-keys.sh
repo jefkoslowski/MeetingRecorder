@@ -8,7 +8,10 @@
 # asks for microphone and system-audio access again.
 # The new keychain stays off the login search list: the search list and default keychain are put back.
 set -eu
+# The folder is made absolute before the cd below, so a relative folder is the caller's and never inside the repository.
+case "${1:-}" in /*|"") ;; *) set -- "$PWD/$1" ;; esac
 cd "$(dirname "$0")/.."
+umask 077
 # macOS's own LibreSSL, never the first openssl on PATH. OpenSSL 3 and later protect a PKCS12 with AES-256
 # and an HMAC-SHA256 MAC by default, and security import rejects that file with "MAC verification failed".
 OPENSSL=/usr/bin/openssl
@@ -19,7 +22,7 @@ chmod 700 "$DIR"
 KC="$DIR/release.keychain-db"
 PW="$DIR/keychain.password"
 P12="$DIR/MeetingRecorderRelease.p12"
-if [ -e "$KC" ] || [ -e "$P12" ]; then
+if [ -e "$KC" ] || [ -e "$P12" ] || [ -e "$PW" ]; then
   echo "refusing to overwrite signing material already in $DIR" >&2
   exit 1
 fi
@@ -51,6 +54,7 @@ chmod 600 "$PW"
 "$OPENSSL" req -x509 -newkey rsa:2048 -keyout "$DIR/cert.key" -out "$DIR/cert.pem" -days 3650 -nodes \
   -subj "/CN=Meeting Recorder Release" -addext "extendedKeyUsage=codeSigning" -addext "keyUsage=digitalSignature" 2>/dev/null
 "$OPENSSL" pkcs12 -export -inkey "$DIR/cert.key" -in "$DIR/cert.pem" -out "$P12" -passout "file:$PW"
+rm -f "$DIR/cert.key" "$DIR/cert.pem"
 chmod 600 "$P12"
 security create-keychain -p "$(cat "$PW")" "$KC"
 security set-keychain-settings "$KC"

@@ -9,13 +9,17 @@
 #   SIGN_IDENTITY=<name or SHA-1> scripts/make-dmg.sh    signed with a code-signing certificate from your own keychains
 # A stable certificate keeps granted permissions across updates; an ad hoc signature does not.
 set -eu
+# Paths from the caller are made absolute before the cd below: security reads a relative keychain path under ~/Library/Keychains.
+abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
+KEYCHAIN=${SIGN_KEYCHAIN:+$(abspath "$SIGN_KEYCHAIN")}
+PW_FILE=${SIGN_KEYCHAIN_PASSWORD_FILE:+$(abspath "$SIGN_KEYCHAIN_PASSWORD_FILE")}
 cd "$(dirname "$0")/.."
-KEYCHAIN=${SIGN_KEYCHAIN:-}
 identity="${SIGN_IDENTITY:-}"
 [ -n "$identity" ] || { [ -n "$KEYCHAIN" ] && identity="Meeting Recorder Release" || identity="-"; }
 
 SAVED_LIST=
 LISTED=
+UNLOCKED=
 # Sets the user keychain search list to the paths on stdin, one per line so a space in a path stays one argument.
 apply_list() {
   set --
@@ -44,7 +48,8 @@ cleanup() {
   if [ -n "$LISTED" ]; then
     search_list || echo "could not put back the keychain search list; $KEYCHAIN may still be on it (security list-keychains -d user)" >&2
   fi
-  if [ -n "$KEYCHAIN" ]; then security lock-keychain "$KEYCHAIN" 2>/dev/null || true; fi
+  # Locked only after this script unlocked it, so a refused run never touches a keychain it did not open.
+  if [ -n "$UNLOCKED" ]; then security lock-keychain "$KEYCHAIN" 2>/dev/null || true; fi
 }
 trap cleanup EXIT
 trap 'exit 129' HUP
@@ -56,8 +61,12 @@ if [ -n "$KEYCHAIN" ]; then
     *login.keychain*) echo "error: SIGN_KEYCHAIN must be the release keychain, not the login keychain" >&2; exit 1 ;;
   esac
   [ -f "$KEYCHAIN" ] || { echo "error: no keychain file $KEYCHAIN" >&2; exit 1; }
-  PW_FILE=${SIGN_KEYCHAIN_PASSWORD_FILE:-$(dirname "$KEYCHAIN")/keychain.password}
+  PW_FILE=${PW_FILE:-$(dirname "$KEYCHAIN")/keychain.password}
   [ -f "$PW_FILE" ] || { echo "error: set SIGN_KEYCHAIN_PASSWORD_FILE, or put keychain.password next to the keychain" >&2; exit 1; }
+  # Unlocked before find-identity: a locked keychain lists no identities or asks for its password in a dialog.
+  # unlock-keychain has no password-file flag, so the password goes on its command line and is never printed.
+  security unlock-keychain -p "$(cat "$PW_FILE")" "$KEYCHAIN"
+  UNLOCKED=1
 fi
 if [ "$identity" != "-" ]; then
   # No -v: it hides self-signed certificates not marked Always Trust, which codesign can still use.
@@ -75,9 +84,6 @@ if [ "$identity" != "-" ]; then
     exit 1
   fi
 fi
-# unlock-keychain has no password-file flag, so the password goes on its command line and is never printed.
-if [ -n "$KEYCHAIN" ]; then security unlock-keychain -p "$(cat "$PW_FILE")" "$KEYCHAIN"; fi
-
 xcodegen generate
 xcodebuild -project MeetingRecorder.xcodeproj -scheme MeetingRecorder -configuration Release \
   -derivedDataPath build/rel build
