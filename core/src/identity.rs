@@ -1,8 +1,10 @@
 //! The move from the first bundle ID to the permanent one. The Swift side reads and writes the
 //! defaults domains; this module decides which keys to carry over.
 
-/// The bundle ID before the permanent name; its defaults domain is read once.
-pub const OLD_BUNDLE_ID: &str = "com.meetingrecorder.app";
+/// Keys that describe state tied to the bundle ID, so they must not follow the settings: Core Spotlight
+/// scopes its index per bundle ID, and these stamps would make the app skip indexing meetings the new,
+/// empty index does not hold.
+const BOUND_TO_BUNDLE_ID: &[&str] = &["spotlightStamps"];
 
 /// The keys of the old defaults domain to copy into the new one: every old key the new domain does
 /// not already have, and none once the copy has been made. Copying never overwrites a setting made
@@ -11,7 +13,7 @@ pub fn settings_to_copy(old_keys: &[String], new_keys: &[String], already_done: 
     if already_done {
         return Vec::new();
     }
-    old_keys.iter().filter(|k| !new_keys.contains(k)).cloned().collect()
+    old_keys.iter().filter(|k| !new_keys.contains(k) && !BOUND_TO_BUNDLE_ID.contains(&k.as_str())).cloned().collect()
 }
 
 #[cfg(test)]
@@ -34,6 +36,12 @@ mod tests {
     fn a_key_set_under_the_new_id_is_not_overwritten() {
         let copied = settings_to_copy(&keys(OLD), &keys(&["language"]), false);
         assert_eq!(copied, keys(&["format", "mics", "computerAudio", "webcam", "webcamCamera", "onboardingDone"]));
+    }
+
+    #[test]
+    fn the_spotlight_stamps_stay_behind_because_the_new_index_is_empty() {
+        let copied = settings_to_copy(&keys(&["language", "spotlightStamps"]), &[], false);
+        assert_eq!(copied, keys(&["language"]));
     }
 
     #[test]

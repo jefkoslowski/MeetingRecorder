@@ -3,13 +3,16 @@ import Foundation
 /// Carries the settings saved under the first bundle ID into the permanent one, once.
 enum SettingsMigration {
     private static let doneKey = "settingsCarriedFromFirstBundleID"
-    private static let oldDomain = "com.meetingrecorder.app"
+    static let firstBundleID = "com.meetingrecorder.app"
 
-    static func run(defaults: UserDefaults = .standard, oldDomain: String = oldDomain) {
+    /// Writes the new domain whole, because `setPersistentDomain` replaces it.
+    static func run(defaults: UserDefaults = .standard, oldDomain: String = firstBundleID, newDomain: String? = Bundle.main.bundleIdentifier) {
+        guard let newDomain, !newDomain.isEmpty, newDomain != oldDomain else { return }
+        var new = defaults.persistentDomain(forName: newDomain) ?? [:]
+        guard new[doneKey] as? Bool != true else { return }
         let old = defaults.persistentDomain(forName: oldDomain) ?? [:]
-        let new = Bundle.main.bundleIdentifier.flatMap { defaults.persistentDomain(forName: $0) } ?? [:]
-        let keys = Core.settingsToCopy(oldKeys: Array(old.keys), newKeys: Array(new.keys), alreadyDone: defaults.bool(forKey: doneKey))
-        for key in keys { defaults.set(old[key], forKey: key) }
-        defaults.set(true, forKey: doneKey)
+        for key in Core.settingsToCopy(oldKeys: Array(old.keys), newKeys: Array(new.keys), alreadyDone: false) { new[key] = old[key] }
+        new[doneKey] = true
+        defaults.setPersistentDomain(new, forName: newDomain)
     }
 }
