@@ -15,5 +15,6 @@ struct LocalTranscriptionEngine: TranscriptionEngine {
         if let error = Core.writeTranscript(folder: meeting, json: output.json, date: TranscriptionService.date(of: meeting), model: label) {
             throw TranscriptionError.failed(error)
         }
+        await AfterTranscript.run(meeting: meeting)
     }
 }

@@ -118,6 +118,7 @@ final class TranscriptionService {
             if let error = Core.writeTranscript(folder: folder, json: output.json, date: date, model: label) { throw TranscriptionError.failed(error) }
             state = .finished
             progress = 1
+            await AfterTranscript.run(meeting: folder)
         } catch is CancellationError {
             cancelled()
         } catch TranscriptionError.cancelled {
