@@ -65,7 +65,8 @@ struct MeetingWaveform: View {
                         selection = min(start, end)...max(start, end)
                     }
                     .onEnded { value in
-                        defer { dragStart = nil }
+                        // A press that did not take focus must not hide the ring for a later Tab.
+                        defer { dragStart = nil; Task { @MainActor in if !focused { pointerFocus = false } } }
                         if abs(value.translation.width) < 4 {
                             selection = nil
                             onSeek(time(at: value.location.x, width: width))

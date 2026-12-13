@@ -1,7 +1,7 @@
 import Foundation
 
-/// The library's "Transcribe again" goes through the hub with this engine: the same pipeline and settings as a new
-/// recording, without the progress view. The transcript is written into the meeting folder when it finishes.
+/// What App Intents transcribe with, through the hub: the same pipeline and settings as a new recording, without
+/// the progress view. The transcript is written into the meeting folder when it finishes.
 struct LocalTranscriptionEngine: TranscriptionEngine {
     func transcribe(meeting: URL, language: String) async throws {
         guard let sources = Core.sources(of: meeting) else {

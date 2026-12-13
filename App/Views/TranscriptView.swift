@@ -148,8 +148,8 @@ private struct TurnRow: View {
             .fixedSize(horizontal: false, vertical: true)
             .frame(minWidth: Self.textMinWidth, maxWidth: .infinity, alignment: .leading)
         }
-        .overlay(alignment: .topTrailing) { actions }
         .padding(.horizontal, Self.margin).padding(.vertical, 6)
+        .overlay(alignment: .topTrailing) { actions }
         .background(background)
         .overlay { if rowFocused { RoundedRectangle(cornerRadius: 4).stroke(Color.accentColor, lineWidth: 2).padding(.horizontal, 8) } }
         .contentShape(Rectangle())
@@ -203,10 +203,12 @@ private struct TurnRow: View {
         }
     }
 
-    /// Your own side is the accent color, as the microphone lane is; everyone else is orange, as the computer lane is.
+    /// Your own side (the microphone's label is You, whatever the name was changed to) is the accent color, as the
+    /// microphone lane is; everyone else is orange, as the computer lane is.
     private var speakerColor: Color {
-        let you = model.info?.manifest.imported == nil && turn.speaker == model.people.first
-        return you ? .accentColor : .orange
+        guard let info = model.info, let index = info.manifest.speakers.firstIndex(of: turn.speaker), info.labels.indices.contains(index) else { return .orange }
+        let label = info.labels[index]
+        return label == "You" || label.hasPrefix("You ") ? .accentColor : .orange
     }
 
     private func beginEditing() {

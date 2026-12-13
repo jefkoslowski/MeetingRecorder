@@ -65,7 +65,7 @@ struct InspectorView: View {
                         Button(model.hasTranscript ? "Transcribe Again" : "Transcribe") {
                             transcription.transcribe(folder: model.url, language: info.manifest.language)
                         }
-                        .disabled(transcription.isRunning)
+                        .disabled(transcription.isRunning || info.layout.play.isEmpty)
                     }
                 } header: {
                     Text("Transcript")

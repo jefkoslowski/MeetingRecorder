@@ -80,7 +80,10 @@ struct LibraryWindow: View {
                 Text("Save as new meeting").font(.headline)
                 Form {
                     Section {
-                        TextField("Name", text: $saveName).onSubmit { askingName = false; saveSelection() }
+                        TextField("Name", text: $saveName).onSubmit {
+                            guard !saveName.trimmingCharacters(in: .whitespaces).isEmpty else { return }
+                            askingName = false; saveSelection()
+                        }
                     } footer: {
                         Text("The selected part is copied, with its transcript and chapters. The original meeting stays as it is.")
                     }

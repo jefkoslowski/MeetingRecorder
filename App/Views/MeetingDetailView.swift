@@ -25,6 +25,14 @@ struct MeetingDetailView: View {
                 }
             }
         }
+        // On the page itself, not on the transcript: the transcript is not on screen while transcribing. The transcript is
+        // read from the folder, and the progress view is not left on the recorder page as well.
+        .onChange(of: service.state, initial: true) { _, state in
+            if state == .finished, service.isSameFolder(model.url) {
+                service.dismiss()
+                model.reload()
+            }
+        }
         .navigationTitle(model.title)
         .navigationSubtitle(subtitle)
     }
@@ -57,13 +65,6 @@ struct MeetingDetailView: View {
             TranscriptView(model: model)
                 .overlay(alignment: .bottomTrailing) {
                     if model.hasVideo { VideoCorner(video: model.video) }
-                }
-                .onChange(of: service.state) { _, state in
-                    // The transcript is read from the folder; the progress view is not left on the recorder page as well.
-                    if state == .finished, service.isSameFolder(model.url) {
-                        service.dismiss()
-                        model.reload()
-                    }
                 }
         }
     }
@@ -130,27 +131,26 @@ private struct PlayerHeader: View {
         .background(.bar)
     }
 
-    private static let laneColumn: CGFloat = 132
-
     /// Each lane named beside it, in the color it is drawn in.
     private var lanes: some View {
-        VStack(spacing: 0) {
+        VStack(alignment: .leading, spacing: 0) {
             if twoLanes {
-                laneLabel("Microphone", symbol: "mic.fill", color: .accentColor)
-                laneLabel("Computer audio", symbol: "desktopcomputer", color: .orange)
+                laneLabel("Microphone", symbol: "mic.fill", color: .accentColor, height: Self.waveformHeight / 2)
+                laneLabel("Computer audio", symbol: "desktopcomputer", color: .orange, height: Self.waveformHeight / 2)
             } else {
-                laneLabel("Audio", symbol: "waveform", color: .accentColor)
+                laneLabel("Audio", symbol: "waveform", color: .accentColor, height: Self.waveformHeight)
             }
         }
-        .frame(width: Self.laneColumn, height: Self.waveformHeight)
+        // As wide as the longest label in the language and text size in use, so none is cut and a single label leaves no gap.
+        .fixedSize(horizontal: true, vertical: false)
         .accessibilityHidden(true)
     }
 
-    private func laneLabel(_ text: LocalizedStringKey, symbol: String, color: Color) -> some View {
+    private func laneLabel(_ text: LocalizedStringKey, symbol: String, color: Color, height: CGFloat) -> some View {
         Label(text, systemImage: symbol)
             .font(.callout).foregroundStyle(color)
             .labelStyle(LaneLabelStyle())
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+            .frame(height: height, alignment: .leading)
     }
 }
 
@@ -227,6 +227,7 @@ private struct MeetingNotesPane: View {
             Divider()
             if notes.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 Text("No notes were kept with this meeting.").foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center).padding()
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 NotesTextView(mode: .reading(notes))
