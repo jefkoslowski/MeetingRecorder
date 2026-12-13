@@ -6,7 +6,19 @@ struct NotesPanel: View {
 
     var body: some View {
         VStack(spacing: 0) {
+            Label("Meeting Notes", systemImage: "note.text")
+                .font(.headline)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 14).padding(.vertical, 10)
+            Divider()
             NotesTextView(mode: .editing(store))
+                .overlay {
+                    if store.text.isEmpty {
+                        Text("Write what you want to cover, or open notes you already have. They stay beside you while you record.")
+                            .font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                            .padding(32).allowsHitTesting(false)
+                    }
+                }
             Divider()
             HStack(spacing: 4) {
                 Text(store.url?.lastPathComponent ?? "")

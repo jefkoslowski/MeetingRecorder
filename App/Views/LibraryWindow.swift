@@ -70,7 +70,7 @@ struct LibraryWindow: View {
         .onChange(of: library.generation) { model?.reload(); dropGoneMeeting() }
         .modifier(RecorderPresentations(controller: controller))
         .toolbar {
-            ToolbarItem(placement: .primaryAction) { RecordButton(controller: controller) }
+            ToolbarItemGroup(placement: .primaryAction) { RecordButton(controller: controller) }
         }
         // A recording opens in the window in front; Stop then selects the new meeting, and a Discard returns to the empty detail.
         .onChange(of: controller.phase) { old, new in

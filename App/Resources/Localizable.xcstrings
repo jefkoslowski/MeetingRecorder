@@ -3301,17 +3301,6 @@
         }
       }
     },
-    "Transcripts are made on this Mac. The model is a one-time download of about %lld MB.": {
-      "extractionState": "manual",
-      "localizations": {
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "As transcrições são feitas neste Mac. O modelo é baixado uma única vez, cerca de %lld MB."
-          }
-        }
-      }
-    },
     "Try again": {
       "extractionState": "manual",
       "localizations": {
@@ -3748,6 +3737,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Iniciar uma gravação (⌘R). A seta escolhe as entradas, o formato e o idioma."
+          }
+        }
+      }
+    },
+    "Write what you want to cover, or open notes you already have. They stay beside you while you record.": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escreva o que quer tratar ou abra notas que você já tem. Elas ficam ao seu lado enquanto você grava."
+          }
+        }
+      }
+    },
+    "Transcripts are made on this Mac. The model is a one-time download of about %@.": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "As transcrições são feitas neste Mac. O modelo é baixado uma única vez, cerca de %@."
           }
         }
       }

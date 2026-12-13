@@ -54,7 +54,13 @@ struct RecordingView: View {
         }
     }
 
+    /// Saving has let go of the inputs, so there is nothing to meter then.
+    @ViewBuilder
     private var meters: some View {
+        if !controller.inputNames.isEmpty || controller.webcamOn { meterBox }
+    }
+
+    private var meterBox: some View {
         GroupBox {
             VStack(spacing: 0) {
                 let inputs = controller.inputNames

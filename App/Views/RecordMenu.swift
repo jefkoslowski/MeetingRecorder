@@ -8,6 +8,17 @@ struct RecordButton: View {
     private let settings = TranscriptionSettings.shared
 
     var body: some View {
+        Button { controller.start() } label: { Label("Record", systemImage: "record.circle") }
+            .buttonStyle(.glassProminent)
+            .tint(.red)
+            .labelStyle(.titleAndIcon)
+            .disabled(controller.phase != .idle)
+            .help("Start a recording (⌘R)")
+        options
+    }
+
+    /// The choices a recording uses: inputs, format and language.
+    private var options: some View {
         Menu {
             if micProblem {
                 Button { Task { await fixMicrophone() } } label: {
@@ -57,14 +68,11 @@ struct RecordButton: View {
                 ForEach(settings.languages) { language in Text(Self.languageName(language.code)).tag(language.code) }
             }
         } label: {
-            Label("Record", systemImage: "record.circle")
-        } primaryAction: {
-            controller.start()
+            Label("Recording options", systemImage: micProblem || cameraProblem ? "exclamationmark.triangle" : "slider.horizontal.3")
         }
-        .buttonStyle(.borderedProminent)
-        .tint(.red)
+        .menuIndicator(.hidden)
         .disabled(controller.phase != .idle)
-        .help("Start a recording (⌘R). The arrow chooses the inputs, format and language.")
+        .help("Choose the inputs, audio format and language")
     }
 
     private var micProblem: Bool { !controller.chosenMics.isEmpty && controller.micPermission != .authorized }

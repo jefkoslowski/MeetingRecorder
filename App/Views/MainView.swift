@@ -21,7 +21,7 @@ struct RecorderPane: View {
                 NotesPanel(store: notes).frame(minWidth: 280, idealWidth: 400, maxWidth: 560)
             }
         }
-        .navigationTitle(LocalizedStringKey(controller.isRecording ? "Recording" : "Meeting Recorder"))
+        .navigationTitle(LocalizedStringKey(controller.phase != .idle ? "Recording" : "Meeting Recorder"))
         .toolbar {
             ToolbarItem {
                 Button { notes.toggle() } label: { Label("Meeting Notes", systemImage: notes.isOpen ? "note.text.badge.plus" : "note.text") }

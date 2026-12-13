@@ -62,12 +62,12 @@ struct CompactView: View {
                     .frame(width: 70)
                     Button { controller.togglePause() } label: { Image(systemName: paused ? "play.fill" : "pause.fill") }
                         .accessibilityLabel(paused ? Text("Resume") : Text("Pause"))
-                    Button { controller.stop() } label: { Image(systemName: "stop.fill") }
-                        .tint(.red).accessibilityLabel(Text("Stop"))
+                    Button { controller.stop() } label: { Image(systemName: "stop.fill").foregroundStyle(.red) }
+                        .accessibilityLabel(Text("Stop"))
                 } else {
                     Text(LocalizedStringKey(controller.phase == .saving ? "Saving…" : "Not recording")).foregroundStyle(.secondary)
-                    Button { controller.start() } label: { Label("Record", systemImage: "record.circle") }
-                        .tint(.red).disabled(controller.phase != .idle)
+                    Button { controller.start() } label: { Label { Text("Record") } icon: { Image(systemName: "record.circle.fill").foregroundStyle(.red) } }
+                        .disabled(controller.phase != .idle)
                 }
                 Button { controller.showMainWindow() } label: { Image(systemName: "arrow.up.left.and.arrow.down.right") }
                     .accessibilityLabel(Text("Show Window"))
