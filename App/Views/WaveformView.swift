@@ -8,10 +8,13 @@ struct MeetingWaveform: View {
     let mixPeaks: [Float]
     let duration: Double
     let position: Double
+    var chapters: [Core.Chapter] = []
     @Binding var selection: ClosedRange<Double>?
     let onSeek: (Double) -> Void
 
     @State private var dragStart: Double?
+    /// The chapter marker under the pointer, whose title is shown above the waveform.
+    @State private var hovered: (chapter: Core.Chapter, x: CGFloat)?
     @Environment(\.colorScheme) private var scheme
 
     private var upper: [Float] { micPeaks.isEmpty ? mixPeaks : micPeaks }
@@ -24,6 +27,27 @@ struct MeetingWaveform: View {
                 draw(&context, size: size)
             }
             .contentShape(Rectangle())
+            .onContinuousHover { phase in
+                switch phase {
+                case .active(let point): hovered = marker(near: point.x, width: width)
+                case .ended: hovered = nil
+                }
+            }
+            .overlay {
+                if let hovered {
+                    // The label starts at the marker and grows away from the nearer edge, so it stays inside the waveform.
+                    let right = hovered.x > width / 2
+                    Text(hovered.chapter.title)
+                        .font(.caption).lineLimit(1)
+                        .padding(.horizontal, 8).padding(.vertical, 3)
+                        .background(.regularMaterial, in: Capsule())
+                        .fixedSize()
+                        .padding(right ? .trailing : .leading, max(right ? width - hovered.x : hovered.x, 0))
+                        .padding(.top, 8)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: right ? .topTrailing : .topLeading)
+                        .allowsHitTesting(false)
+                }
+            }
             .gesture(
                 DragGesture(minimumDistance: 0)
                     .onChanged { value in
@@ -54,6 +78,15 @@ struct MeetingWaveform: View {
         }
     }
 
+    /// The chapter whose marker is within a few points of `x`.
+    private func marker(near x: CGFloat, width: CGFloat) -> (chapter: Core.Chapter, x: CGFloat)? {
+        guard duration > 0 else { return nil }
+        return chapters
+            .map { (chapter: $0, x: width * CGFloat(Double($0.startMs) / 1000 / duration)) }
+            .filter { abs($0.x - x) <= 6 }
+            .min { abs($0.x - x) < abs($1.x - x) }
+    }
+
     private func time(at x: CGFloat, width: CGFloat) -> Double {
         duration * Double(min(max(x / width, 0), 1))
     }
@@ -81,6 +114,13 @@ struct MeetingWaveform: View {
             for edge in [a, b] { context.fill(Path(CGRect(x: edge - 1, y: 0, width: 2, height: size.height)), with: .color(.accentColor)) }
         }
         if duration > 0 {
+            for chapter in chapters {
+                let x = size.width * CGFloat(Double(chapter.startMs) / 1000 / duration)
+                context.fill(Path(CGRect(x: x - 0.5, y: 0, width: 1, height: size.height)), with: .color(.primary.opacity(0.25)))
+                var flag = Path()
+                flag.move(to: CGPoint(x: x - 4, y: 0)); flag.addLine(to: CGPoint(x: x + 4, y: 0)); flag.addLine(to: CGPoint(x: x, y: 6)); flag.closeSubpath()
+                context.fill(flag, with: .color(.orange))
+            }
             let x = size.width * playedFraction
             context.fill(Path(CGRect(x: x - 1, y: 0, width: 2, height: size.height)), with: .color(.primary))
         }

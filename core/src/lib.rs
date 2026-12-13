@@ -2,6 +2,9 @@
 //! leveling, timelines, the on-disk session store and the export plan. The Swift app only
 //! captures audio, encodes AAC/FLAC and draws the UI; it reaches this crate through `ffi`.
 
+pub mod actions;
+pub mod agent;
+pub mod chapters;
 pub mod export;
 pub mod ffi;
 pub mod format;

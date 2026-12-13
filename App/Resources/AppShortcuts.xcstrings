@@ -40,6 +40,36 @@
           }
         }
       }
+    },
+    "Wait for the meeting in ${applicationName}": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aguardar a reunião no ${applicationName}"
+          }
+        }
+      }
+    },
+    "Get the last meeting folder from ${applicationName}": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Obter a pasta da última reunião do ${applicationName}"
+          }
+        }
+      }
+    },
+    "Transcribe a file with ${applicationName}": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transcrever um arquivo com o ${applicationName}"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

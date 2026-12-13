@@ -5,6 +5,7 @@ struct InspectorView: View {
     @Bindable var model: MeetingModel
     let onRenamed: (URL) -> Void
     private let hub = TranscriptionHub.shared
+    private let chapters = ChaptersService.shared
 
     var body: some View {
         Form {
@@ -40,6 +41,17 @@ struct InspectorView: View {
                             }
                         }
                         .buttonStyle(.plain)
+                    }
+                    // Absent, not disabled, when there is no agent to make chapters or the meeting is under 3 minutes.
+                    if chapters.canMake(durationSecs: info.manifest.durationSecs, hasTranscript: model.hasTranscript), let agent = chapters.agent {
+                        if chapters.isMaking(model.url) {
+                            HStack { ProgressView().controlSize(.small); Text("Making chapters with \(agent.name)…") }
+                        } else {
+                            Button(info.manifest.chapters.isEmpty ? "Make Chapters" : "Make Chapters Again") {
+                                Task { await chapters.make(meeting: model.url) }
+                            }
+                        }
+                        if let error = chapters.lastError { Text(error).font(.callout).foregroundStyle(.red) }
                     }
                 }
                 Section {

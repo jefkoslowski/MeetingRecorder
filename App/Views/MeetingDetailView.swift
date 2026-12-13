@@ -16,6 +16,10 @@ struct MeetingDetailView: View {
                 VStack(spacing: 0) {
                     PlayerHeader(model: model, selection: $selection, onSaveSelection: onSaveSelection)
                     Divider()
+                    if let result = ActionsStore.shared.results[model.url.path] {
+                        ActionResultStrip(result: result) { ActionsStore.shared.dismiss(model.url) }
+                        Divider()
+                    }
                     TranscriptView(model: model)
                 }
             }
@@ -43,7 +47,7 @@ private struct PlayerHeader: View {
                 laneLabel("Microphone")
                 MeetingWaveform(
                     micPeaks: model.micPeaks, computerPeaks: model.computerPeaks, mixPeaks: model.mixPeaks,
-                    duration: player.duration, position: player.position, selection: $selection,
+                    duration: player.duration, position: player.position, chapters: model.chapters, selection: $selection,
                     onSeek: { player.seek(to: $0) }
                 )
                 .frame(height: 84)
@@ -78,5 +82,41 @@ private struct PlayerHeader: View {
 
     private func laneLabel(_ text: LocalizedStringKey) -> some View {
         Text(text).font(.caption2).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading).accessibilityHidden(true)
+    }
+}
+
+/// What the last action did: the last line it printed, an Open button when that line had a link, or why it failed.
+struct ActionResultStrip: View {
+    let result: ActionResult
+    let dismiss: () -> Void
+    @Environment(\.openURL) private var openURL
+
+    var body: some View {
+        HStack(spacing: 10) {
+            switch result.state {
+            case .running:
+                ProgressView().controlSize(.small)
+                Text("Running \(result.name)…")
+            case .done(let outcome):
+                Image(systemName: "checkmark.circle.fill").foregroundStyle(.green).accessibilityHidden(true)
+                Text(outcome.message.isEmpty ? String(localized: "\(result.name) is done") : outcome.message)
+                if let link = outcome.url.flatMap(URL.init(string:)) {
+                    Button("Open") { openURL(link) }
+                }
+            case .failed(let why):
+                Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange).accessibilityHidden(true)
+                Text("\(result.name) failed: \(why)")
+            }
+            Spacer(minLength: 0)
+            if result.state != .running {
+                Button { dismiss() } label: { Label("Dismiss", systemImage: "xmark") }
+                    .labelStyle(.iconOnly).buttonStyle(.borderless)
+            }
+        }
+        .font(.callout).lineLimit(2)
+        .padding(.horizontal, 20).padding(.vertical, 8)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(.bar)
+        .accessibilityElement(children: .contain)
     }
 }

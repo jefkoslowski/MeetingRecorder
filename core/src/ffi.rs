@@ -5,6 +5,9 @@
 //! harmless fallback. Keep each signature on one line: a test checks that the names declared in
 //! `Packages/CCore/include/meeting_core.h` are exactly the functions below (names only, not types).
 
+use crate::actions;
+use crate::agent;
+use crate::chapters;
 use crate::export::{self, ExportError};
 use crate::library;
 use crate::manifest;
@@ -453,6 +456,96 @@ pub extern "C" fn mc_trim_prepare(dir: *const c_char, start_us: i64, until_us: i
             ),
             Err(e) => cstr(serde_json::json!({ "error": e }).to_string()),
         }
+    })
+}
+
+/// The coding agents that can be run without tools and are installed: `[{"id","name","program"}]`.
+#[no_mangle]
+pub extern "C" fn mc_agents(home: *const c_char) -> *mut c_char {
+    guard("mc_agents", || cstr("[]".into()), || {
+        let list: Vec<_> = agent::installed(&path(home)).into_iter().map(|a| serde_json::json!({ "id": a.id, "name": a.name, "program": a.program.to_string_lossy() })).collect();
+        cstr(serde_json::Value::Array(list).to_string())
+    })
+}
+
+/// Whether a meeting of this many seconds gets chapters.
+#[no_mangle]
+pub extern "C" fn mc_chapters_eligible(duration_secs: i64) -> bool {
+    guard("mc_chapters_eligible", || false, || chapters::eligible(duration_secs))
+}
+
+/// Makes the chapters of a meeting with the agent `id` run from `program`, and saves them in the manifest and transcript.
+/// Blocking, for minutes: `{"ok": ""}` or `{"error": message}`.
+#[no_mangle]
+pub extern "C" fn mc_chapters_make(dir: *const c_char, agent_id: *const c_char, program: *const c_char, utc_offset_secs: i64) -> *mut c_char {
+    guard("mc_chapters_make", || cstr(ERROR_JSON.into()), || {
+        let Some(agent) = agent::by_id(&s(agent_id), path(program)) else { return cstr(r#"{"error":"Unknown agent"}"#.into()) };
+        result_json(chapters::make(&path(dir), &agent, utc_offset_secs).map(|_| String::new()))
+    })
+}
+
+/// The saved actions: `[{"id","name","kind","target","auto","start"}]`.
+#[no_mangle]
+pub extern "C" fn mc_actions_load(file: *const c_char) -> *mut c_char {
+    guard("mc_actions_load", || cstr("[]".into()), || cstr(serde_json::to_string(&actions::load(&path(file))).unwrap_or_else(|_| "[]".into())))
+}
+
+/// Saves the actions (the JSON list `mc_actions_load` returns); `{"ok": ""}` or `{"error": message}`.
+#[no_mangle]
+pub extern "C" fn mc_actions_save(file: *const c_char, actions_json: *const c_char) -> *mut c_char {
+    guard("mc_actions_save", || cstr(ERROR_JSON.into()), || {
+        let list = match serde_json::from_str::<Vec<actions::Action>>(&s(actions_json)) {
+            Ok(list) => list,
+            Err(e) => return result_json(Err(e.to_string())),
+        };
+        result_json(actions::save(&path(file), &list).map(|()| String::new()).map_err(|e| e.to_string()))
+    })
+}
+
+fn outcome_json(r: Result<actions::Outcome, String>) -> *mut c_char {
+    cstr(match r {
+        Ok(o) => serde_json::to_string(&o).unwrap_or_default(),
+        Err(e) => serde_json::json!({ "error": e }).to_string(),
+    })
+}
+
+/// Runs an action (JSON) on a meeting. Blocking: `{"message","url"}` or `{"error": message}`.
+#[no_mangle]
+pub extern "C" fn mc_actions_run(action_json: *const c_char, dir: *const c_char, utc_offset_secs: i64) -> *mut c_char {
+    guard("mc_actions_run", || cstr(ERROR_JSON.into()), || match serde_json::from_str::<actions::Action>(&s(action_json)) {
+        Ok(action) => outcome_json(actions::run(&action, &path(dir), utc_offset_secs)),
+        Err(e) => outcome_json(Err(e.to_string())),
+    })
+}
+
+/// Runs an action (JSON) from the start view, with no meeting. Blocking: `{"message","url"}` or `{"error": message}`.
+#[no_mangle]
+pub extern "C" fn mc_actions_run_start(action_json: *const c_char) -> *mut c_char {
+    guard("mc_actions_run_start", || cstr(ERROR_JSON.into()), || match serde_json::from_str::<actions::Action>(&s(action_json)) {
+        Ok(action) => outcome_json(actions::run_without_meeting(&action)),
+        Err(e) => outcome_json(Err(e.to_string())),
+    })
+}
+
+/// The names in the user's Shortcuts library, as a JSON array.
+#[no_mangle]
+pub extern "C" fn mc_actions_shortcuts() -> *mut c_char {
+    guard("mc_actions_shortcuts", || cstr("[]".into()), || cstr(serde_json::to_string(&actions::shortcuts()).unwrap_or_else(|_| "[]".into())))
+}
+
+/// A text that changes when the meeting's transcript or manifest does, to tell whether an action edited them.
+#[no_mangle]
+pub extern "C" fn mc_actions_fingerprint(dir: *const c_char) -> *mut c_char {
+    guard("mc_actions_fingerprint", || cstr(String::new()), || cstr(format!("{:?}", actions::fingerprint(&path(dir)))))
+}
+
+/// Starts an import: a hidden staging folder with the manifest, and the folder it takes once `audio.m4a` is in it
+/// (`mc_export_finish`): `{"staging","folder"}` or `{"error": message}`.
+#[no_mangle]
+pub extern "C" fn mc_import_prepare(root: *const c_char, file_name: *const c_char, now: i64, duration_secs: i64, utc_offset_secs: i64) -> *mut c_char {
+    guard("mc_import_prepare", || cstr(ERROR_JSON.into()), || match library::import_prepare(&path(root), &s(file_name), now, duration_secs, utc_offset_secs) {
+        Ok(p) => cstr(serde_json::json!({ "staging": p.staging.to_string_lossy(), "folder": p.folder.to_string_lossy() }).to_string()),
+        Err(e) => cstr(serde_json::json!({ "error": e }).to_string()),
     })
 }
 

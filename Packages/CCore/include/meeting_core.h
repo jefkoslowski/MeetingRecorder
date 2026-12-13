@@ -84,3 +84,23 @@ size_t mc_block_peaks(const float *samples, size_t count, size_t per_peak, float
 void mc_peak_columns(const float *peaks, size_t count, double from, double to, float *out, size_t columns);
 // Plans a trimmed copy: {"staging","folder","files","start_us","duration_us"} or {"error": message}.
 char *mc_trim_prepare(const char *dir, int64_t start_us, int64_t until_us, const char *title, int64_t utc_offset_secs);
+// The coding agents that can be run without tools and are installed: [{"id","name","program"}].
+char *mc_agents(const char *home);
+// Whether a meeting of this many seconds gets chapters.
+bool mc_chapters_eligible(int64_t duration_secs);
+// Makes a meeting's chapters with an agent (blocking, minutes) and saves them in the manifest and transcript; {"ok": ""} or {"error": message}.
+char *mc_chapters_make(const char *dir, const char *agent_id, const char *program, int64_t utc_offset_secs);
+// The saved actions: [{"id","name","kind","target","auto","start"}].
+char *mc_actions_load(const char *file);
+// Saves the actions; {"ok": ""} or {"error": message}.
+char *mc_actions_save(const char *file, const char *actions_json);
+// Runs an action (JSON) on a meeting, blocking: {"message","url"} or {"error": message}.
+char *mc_actions_run(const char *action_json, const char *dir, int64_t utc_offset_secs);
+// Runs an action (JSON) from the start view with no meeting, blocking: {"message","url"} or {"error": message}.
+char *mc_actions_run_start(const char *action_json);
+// The names in the user's Shortcuts library, as a JSON array.
+char *mc_actions_shortcuts(void);
+// A text that changes when the meeting's transcript or manifest does.
+char *mc_actions_fingerprint(const char *dir);
+// Starts an import: {"staging","folder"} or {"error": message}; put audio.m4a in staging, then mc_export_finish.
+char *mc_import_prepare(const char *root, const char *file_name, int64_t now, int64_t duration_secs, int64_t utc_offset_secs);

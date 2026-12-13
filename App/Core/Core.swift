@@ -230,9 +230,10 @@ extension Core {
         var url: URL { URL(fileURLWithPath: path, isDirectory: true) }
     }
 
-    struct Chapter: Codable, Hashable, Sendable {
+    struct Chapter: Codable, Hashable, Sendable, Identifiable {
         var startMs: Int
         var title: String
+        var id: Int { startMs }
     }
 
     struct MeetingManifest: Decodable, Sendable {
@@ -378,6 +379,98 @@ extension Core {
 
     /// Gives a finished copy its name and returns its folder.
     static func finishTrim(_ plan: TrimPlan) -> URL? {
+        run { text(mc_export_finish(plan.staging, plan.folder)) }.map { URL(fileURLWithPath: $0, isDirectory: true) }
+    }
+}
+
+// MARK: - Chapters, actions and imports (core/src/chapters.rs, actions.rs, agent.rs)
+
+extension Core {
+    /// A coding agent that can run without tools: `id` is "claude" or "codex".
+    struct Agent: Decodable, Hashable, Identifiable, Sendable {
+        var id: String
+        var name: String
+        var program: String
+    }
+
+    static func installedAgents() -> [Agent] {
+        decode([Agent].self, run { text(mc_agents(NSHomeDirectory())) }) ?? []
+    }
+
+    static func chaptersEligible(durationSecs: Int) -> Bool { mc_chapters_eligible(Int64(durationSecs)) }
+
+    /// Blocking, for minutes: run it off the main thread.
+    static func makeChapters(of meeting: URL, with agent: Agent) -> Result<Void, MeetingError> {
+        outcome(run { text(mc_chapters_make(meeting.path, agent.id, agent.program, utcOffset())) }).map { _ in }
+    }
+
+    struct Action: Codable, Hashable, Identifiable, Sendable {
+        enum Kind: String, Codable, Sendable { case shortcut, script }
+        var id: String
+        var name: String
+        var kind: Kind
+        /// A Shortcut's name, or a shell script.
+        var target: String
+        var auto: Bool
+        var start: Bool
+    }
+
+    struct ActionOutcome: Decodable, Equatable, Sendable {
+        var message: String
+        var url: String?
+    }
+
+    static func loadActions(from file: URL) -> [Action] {
+        (try? JSONDecoder().decode([Action].self, from: Data((run { text(mc_actions_load(file.path)) } ?? "[]").utf8))) ?? []
+    }
+
+    static func saveActions(_ actions: [Action], to file: URL) -> Result<Void, MeetingError> {
+        guard let json = try? JSONEncoder().encode(actions) else { return .failure(MeetingError(message: String(localized: "Something went wrong."))) }
+        return outcome(run { text(mc_actions_save(file.path, String(decoding: json, as: UTF8.self))) }).map { _ in }
+    }
+
+    private static func actionOutcome(_ json: String?) -> Result<ActionOutcome, MeetingError> {
+        struct Failure: Decodable { var error: String }
+        if let failure = decode(Failure.self, json) { return .failure(MeetingError(message: failure.error)) }
+        guard let done = decode(ActionOutcome.self, json) else { return .failure(MeetingError(message: String(localized: "Something went wrong."))) }
+        return .success(done)
+    }
+
+    private static func actionJSON(_ action: Action) -> String {
+        (try? JSONEncoder().encode(action)).map { String(decoding: $0, as: UTF8.self) } ?? "{}"
+    }
+
+    /// Blocking: run it off the main thread.
+    static func runAction(_ action: Action, on meeting: URL) -> Result<ActionOutcome, MeetingError> {
+        actionOutcome(run { text(mc_actions_run(actionJSON(action), meeting.path, utcOffset())) })
+    }
+
+    /// Blocking: run it off the main thread.
+    static func runFromStart(_ action: Action) -> Result<ActionOutcome, MeetingError> {
+        actionOutcome(run { text(mc_actions_run_start(actionJSON(action))) })
+    }
+
+    /// The names in the user's Shortcuts library. Blocking.
+    static func shortcutNames() -> [String] {
+        (try? JSONDecoder().decode([String].self, from: Data((run { text(mc_actions_shortcuts()) } ?? "[]").utf8))) ?? []
+    }
+
+    static func fingerprint(of meeting: URL) -> String { run { text(mc_actions_fingerprint(meeting.path)) } ?? "" }
+
+    struct ImportPlan: Decodable, Sendable {
+        var staging: String
+        var folder: String
+    }
+
+    static func importPrepare(root: URL, fileName: String, durationSecs: Int) -> Result<ImportPlan, MeetingError> {
+        struct Failure: Decodable { var error: String }
+        let json = run { text(mc_import_prepare(root.path, fileName, Int64(Date().timeIntervalSince1970), Int64(durationSecs), utcOffset())) }
+        if let failure = decode(Failure.self, json) { return .failure(MeetingError(message: failure.error)) }
+        guard let plan = decode(ImportPlan.self, json) else { return .failure(MeetingError(message: String(localized: "Something went wrong."))) }
+        return .success(plan)
+    }
+
+    static func finishImport(_ plan: ImportPlan) -> URL? {
         run { text(mc_export_finish(plan.staging, plan.folder)) }.map { URL(fileURLWithPath: $0, isDirectory: true) }
     }
 }

@@ -5,8 +5,8 @@ A native macOS port of [omarchy-meeting-recorder](https://github.com/jankeesvw/o
 original's, byte for byte. Audio is saved as `.m4a` (AAC) instead of Ogg Opus, so the original,
 which looks only for `audio.ogg` and `.tracks/*.ogg`, does not play these meetings.
 
-This covers the recorder and the meeting window (library, player, transcript editing). Transcription,
-chapters and webcam notes come in other parts.
+This covers the recorder, the meeting window (library, player, transcript editing), chapters, actions and
+App Intents. Transcription and webcam notes come in other parts.
 
 ## What it does
 
@@ -33,6 +33,20 @@ chapters and webcam notes come in other parts.
   Ogg Opus meetings from the original cannot be played.
 - Double-clicking a `.meeting-recorder` file opens that meeting; Command-N opens another window; transcripts are
   indexed by Spotlight. Closing or quitting while recording or transcribing asks first.
+- Chapters: for meetings of 3 minutes or longer, your coding agent (Claude Code or Codex, as in the original)
+  divides the transcript. It runs headless with every tool turned off, because the transcript is untrusted text.
+  They show in the inspector, as headings in the transcript, as markers on the waveform (the title on hover) and
+  as a `## Chapters` list at the top of `transcript.md`. Without an agent, or under 3 minutes, the Make Chapters
+  control does not appear. Choose the agent in Settings.
+- Actions (Settings, Actions tab): each is a Shortcut from your library or a shell script. Scripts run in the meeting
+  folder with the folder as `$1` and `MEETING_AUDIO`, `MEETING_DATE`, `MEETING_DIR`, `MEETING_DURATION`,
+  `MEETING_LANGUAGE`, `MEETING_MANIFEST`, `MEETING_SPEAKERS`, `MEETING_STARTED_AT`, `MEETING_TITLE` and
+  `MEETING_TRANSCRIPT` set; a Shortcut gets the folder as its input. The last line printed is shown, with an Open
+  button for a link, and a transcript or manifest the action changed is read again. Copy Path is always first in the
+  Actions menu. Run after each transcript runs an action once the transcript and chapters are done; Show on start
+  view adds it to the start view, where it runs in your home folder with no meeting.
+- App Intents for Shortcuts, Spotlight and Siri: Start, Pause or Resume, Stop, Transcribe File, Get Last Meeting
+  Folder and Wait for Meeting (returns the folder, optionally as soon as the audio is saved).
 - English and Brazilian Portuguese.
 
 Requires macOS 26 or later. Microphone and system-audio permissions are asked for in the first-run

@@ -97,4 +97,41 @@ struct AudioEncoderTests {
         try AudioEncoder.encode(EncodeJob(input: dir.appendingPathComponent("in.stem").path, output: source.path, channels: 1, codec: .flac, bitrate: 0))
         #expect(throws: (any Error).self) { try AudioEncoder.cut(input: source, output: dir.appendingPathComponent("x.flac"), start: 5, duration: 1) }
     }
+
+    // Intent: "Transcribe file" imports any audio file as the meeting's mono 48 kHz audio.m4a.
+    @Test func importingStereo44kHzAudioGivesMono48kHzOfTheSameLength() throws {
+        let dir = try scratch(); defer { try? FileManager.default.removeItem(at: dir) }
+        let source = dir.appendingPathComponent("call.wav")
+        let format = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 44_100, channels: 2, interleaved: false)!
+        // The writer finishes the WAV header when it is released, so it lives in its own scope.
+        do {
+            let file = try AVAudioFile(forWriting: source, settings: format.settings, commonFormat: .pcmFormatFloat32, interleaved: false)
+            let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 44_100 * 3)!
+            buffer.frameLength = 44_100 * 3
+            for i in 0..<Int(buffer.frameLength) {
+                buffer.floatChannelData![0][i] = Float(0.4 * sin(Double(i) * 0.05))
+                buffer.floatChannelData![1][i] = Float(0.4 * sin(Double(i) * 0.05))
+            }
+            try file.write(from: buffer)
+        }
+        let output = dir.appendingPathComponent("audio.m4a")
+        let seconds = try AudioEncoder.convertToMono(input: source, output: output)
+        #expect(abs(seconds - 3) < 0.1)
+        let s = try shape(output)
+        #expect(abs(s.seconds - 3) < 0.1 && s.channels == 1)
+        let out = try AVAudioFile(forReading: output)
+        #expect(out.processingFormat.sampleRate == 48_000)
+        let decoded = AVAudioPCMBuffer(pcmFormat: out.processingFormat, frameCapacity: 48_000)!
+        out.framePosition = 48_000
+        try out.read(into: decoded)
+        let peak = (0..<Int(decoded.frameLength)).map { abs(decoded.floatChannelData![0][$0]) }.max() ?? 0
+        #expect(peak > 0.3 && peak < 0.6, "the tone survives the conversion at about its own level")
+    }
+
+    @Test func importingSomethingThatIsNotAudioThrows() throws {
+        let dir = try scratch(); defer { try? FileManager.default.removeItem(at: dir) }
+        let bogus = dir.appendingPathComponent("notes.mp3")
+        try Data("not audio".utf8).write(to: bogus)
+        #expect(throws: (any Error).self) { try AudioEncoder.convertToMono(input: bogus, output: dir.appendingPathComponent("a.m4a")) }
+    }
 }

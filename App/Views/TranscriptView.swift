@@ -39,8 +39,12 @@ struct TranscriptView: View {
     private var list: some View {
         ScrollViewReader { proxy in
             ScrollView {
+                let headings = model.chapterHeadings
                 LazyVStack(alignment: .leading, spacing: 0) {
                     ForEach(model.turns) { turn in
+                        if let chapter = headings[turn.id] {
+                            ChapterHeading(chapter: chapter) { model.seek(toMs: chapter.startMs); model.player.play() }
+                        }
                         TurnRow(model: model, turn: turn, undoManager: undoManager)
                             .id(turn.id)
                     }
@@ -63,6 +67,30 @@ struct TranscriptView: View {
         } else {
             withAnimation(.easeInOut(duration: 0.25)) { proxy.scrollTo(id, anchor: .center) }
         }
+    }
+}
+
+/// A chapter's title above the line it starts at; a click plays from there.
+private struct ChapterHeading: View {
+    let chapter: Core.Chapter
+    let play: () -> Void
+
+    var body: some View {
+        Button(action: play) {
+            HStack(alignment: .firstTextBaseline, spacing: 12) {
+                Text(Core.formatElapsed(chapter.startMs / 1000))
+                    .font(.callout.monospacedDigit()).foregroundStyle(.secondary)
+                    .frame(width: TurnRow.timeWidth, alignment: .trailing)
+                Text(chapter.title).font(.headline)
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 20).padding(.top, 14).padding(.bottom, 4)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Chapter: \(chapter.title)")
+        .accessibilityHint("Plays from the start of the chapter")
+        .accessibilityAddTraits(.isHeader)
     }
 }
 

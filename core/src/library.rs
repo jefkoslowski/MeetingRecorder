@@ -217,6 +217,26 @@ pub fn trim_prepare(dir: &Path, start_us: i64, until_us: i64, title: &str, utc_o
     Ok(TrimPlan { staging, folder, files, start_us, duration_us: until_us - start_us })
 }
 
+/// A meeting made from an audio file: a hidden staging folder in `root` holding the manifest, and the
+/// folder name it takes once Swift has written `audio.m4a` into it (`export::finish` renames it).
+/// `file_name` is kept in the manifest as the import's origin and, without its extension, is the title.
+pub fn import_prepare(root: &Path, file_name: &str, now: i64, duration_secs: i64, utc_offset_secs: i64) -> Result<TrimPlan, String> {
+    let stem = Path::new(file_name).file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
+    let title = Some(stem.trim()).filter(|t| !t.is_empty()).unwrap_or("Imported audio").to_owned();
+    let mut m = Manifest::new(&title, now);
+    m.duration_secs = duration_secs;
+    m.imported = Some(file_name.to_owned());
+    m.speakers = vec!["Speaker 1".to_owned()];
+    let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0);
+    let staging = root.join(format!(".import-{}-{nanos}", std::process::id()));
+    std::fs::create_dir_all(&staging).map_err(|e| e.to_string())?;
+    if let Err(e) = manifest::write(&staging, &m) {
+        let _ = std::fs::remove_dir_all(&staging);
+        return Err(e.to_string());
+    }
+    Ok(TrimPlan { staging, folder: root.join(naming::folder_name(now, utc_offset_secs, &title)), files: vec!["audio.m4a".into()], start_us: 0, duration_us: duration_secs * 1_000_000 })
+}
+
 /// Gives a finished staging folder its name.
 pub fn trim_finish(plan: &TrimPlan) -> Result<PathBuf, String> {
     export::finish(&plan.staging, &plan.folder).map_err(|e| e.to_string())
@@ -381,5 +401,19 @@ mod tests {
         assert!(trim_prepare(&bare, 0, 1_000_000, "T", 0).is_err());
         let hidden: Vec<_> = std::fs::read_dir(s.path()).unwrap().flatten().filter(|e| e.file_name().to_string_lossy().starts_with(".trim")).collect();
         assert!(hidden.is_empty());
+    }
+
+    #[test]
+    fn an_imported_file_becomes_a_staged_meeting_named_after_it() {
+        let s = Scratch::new();
+        let plan = import_prepare(s.path(), "Quarterly call.mp3", naming::unix_from_civil(2026, 9, 24, 14, 5, 0), 600, 0).unwrap();
+        assert_eq!(plan.folder, s.path().join("202609241405 Quarterly call"));
+        assert!(plan.staging.file_name().unwrap().to_string_lossy().starts_with('.'), "hidden until it is complete, so the library does not list it");
+        std::fs::write(plan.staging.join("audio.m4a"), b"").unwrap();
+        let done = export::finish(&plan.staging, &plan.folder).unwrap();
+        let (_, m) = manifest::open(&done, 0).unwrap();
+        assert_eq!((m.title.as_str(), m.imported.as_deref(), m.duration_secs), ("Quarterly call", Some("Quarterly call.mp3"), 600));
+        assert_eq!(default_labels(&m), vec!["Speaker 1"]);
+        assert_eq!(layout(&done, m.format).play, vec!["audio.m4a"]);
     }
 }

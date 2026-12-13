@@ -36,12 +36,18 @@ final class TranscriptionHub {
         guard let engine, running[key] == nil else { return }
         lastError = nil
         running[key] = Task { [weak self] in
-            do { try await engine.transcribe(meeting: key, language: language) } catch is CancellationError {} catch {
+            do {
+                try await engine.transcribe(meeting: key, language: language)
+                if !Task.isCancelled { await AfterTranscript.run(meeting: key) }
+            } catch is CancellationError {} catch {
                 self?.lastError = error.localizedDescription
             }
             self?.finished(key)
         }
     }
+
+    /// Returns once the meeting's transcription (and what follows it) is done; at once when none runs.
+    func waitUntilDone(_ meeting: URL) async { await running[meeting.standardizedFileURL]?.value }
 
     /// Stops every transcription. The audio stays in the meeting folder.
     func cancelAll() { running.values.forEach { $0.cancel() } }

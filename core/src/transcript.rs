@@ -34,7 +34,7 @@ pub fn clock(ms: i64) -> String {
     }
 }
 
-fn parse_clock(text: &str) -> Option<i64> {
+pub(crate) fn parse_clock(text: &str) -> Option<i64> {
     let mut total = 0i64;
     for part in text.split(':') {
         total = total.checked_mul(60)?.checked_add(part.parse::<i64>().ok().filter(|n| *n >= 0)?)?;

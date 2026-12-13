@@ -126,6 +126,9 @@ struct LibraryWindow: View {
                 .help("Show the meeting in Finder")
         }
         ToolbarItem {
+            ActionsMenu(meeting: model.url)
+        }
+        ToolbarItem {
             Button { inspectorShown.toggle() } label: { Label("Inspector", systemImage: "sidebar.trailing") }
                 .help("Show or hide the inspector")
         }
@@ -281,5 +284,34 @@ private struct MeetingRow: View {
     private var subtitle: String {
         let time = Date(timeIntervalSince1970: TimeInterval(row.startedAt)).formatted(date: .omitted, time: .shortened)
         return row.durationSecs > 0 ? "\(time) · \(Core.formatElapsed(row.durationSecs))" : time
+    }
+}
+
+/// The Actions menu of a meeting: Copy Path first, then the user's own actions.
+struct ActionsMenu: View {
+    let meeting: URL
+    private let store = ActionsStore.shared
+
+    var body: some View {
+        Menu {
+            Button("Copy Path") {
+                NSPasteboard.general.clearContents()
+                NSPasteboard.general.setString(meeting.path, forType: .string)
+            }
+            Divider()
+            ForEach(store.actions) { action in
+                Button { Task { await store.run(action, on: meeting) } } label: {
+                    Label(action.name, systemImage: action.kind == .shortcut ? "square.stack.3d.up" : "terminal")
+                }
+            }
+            if store.actions.isEmpty {
+                Text("No actions yet")
+            }
+            Divider()
+            SettingsLink { Text("Edit Actions…") }
+        } label: {
+            Label("Actions", systemImage: "bolt.horizontal.circle")
+        }
+        .help("Run an action on this meeting")
     }
 }

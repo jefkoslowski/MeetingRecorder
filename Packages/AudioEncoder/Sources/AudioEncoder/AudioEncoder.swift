@@ -89,3 +89,52 @@ extension AudioEncoder {
         return Int(written)
     }
 }
+
+extension AudioEncoder {
+    /// Turns any audio file AVFoundation reads (WAV, MP3, M4A, AIFF, FLAC, CAF) into the mono 48 kHz AAC
+    /// `.m4a` a meeting keeps as `audio.m4a`. Returns the length in seconds.
+    @discardableResult
+    public static func convertToMono(input: URL, output: URL, bitrate: Int = 64_000) throws -> Double {
+        let source = try AVAudioFile(forReading: input)
+        guard source.length > 0,
+              let target = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: sampleRate, channels: 1, interleaved: false),
+              let converter = AVAudioConverter(from: source.processingFormat, to: target)
+        else { throw CocoaError(.fileReadCorruptFile) }
+        let settings: [String: Any] = [
+            AVFormatIDKey: kAudioFormatMPEG4AAC, AVSampleRateKey: sampleRate, AVNumberOfChannelsKey: 1, AVEncoderBitRateKey: bitrate,
+        ]
+        let file = try AVAudioFile(forWriting: output, settings: settings, commonFormat: .pcmFormatFloat32, interleaved: false)
+        let chunk: AVAudioFrameCount = 16_384
+        guard let readBuffer = AVAudioPCMBuffer(pcmFormat: source.processingFormat, frameCapacity: chunk),
+              let writeBuffer = AVAudioPCMBuffer(pcmFormat: target, frameCapacity: AVAudioFrameCount(Double(chunk) * sampleRate / source.processingFormat.sampleRate) + 4_096)
+        else { throw CocoaError(.fileWriteUnknown) }
+        var readError: Error?
+        var written: AVAudioFramePosition = 0
+        while true {
+            writeBuffer.frameLength = 0
+            var failure: NSError?
+            let status = converter.convert(to: writeBuffer, error: &failure) { _, inputStatus in
+                readBuffer.frameLength = 0
+                // Reading at the end throws end-of-file instead of returning no frames.
+                if source.framePosition < source.length {
+                    do { try source.read(into: readBuffer, frameCount: chunk) } catch { readError = error }
+                }
+                if readBuffer.frameLength == 0 {
+                    inputStatus.pointee = .endOfStream
+                    return nil
+                }
+                inputStatus.pointee = .haveData
+                return readBuffer
+            }
+            if let readError { throw readError }
+            if status == .error { throw failure ?? CocoaError(.fileWriteUnknown) }
+            if writeBuffer.frameLength > 0 {
+                try file.write(from: writeBuffer)
+                written += AVAudioFramePosition(writeBuffer.frameLength)
+            }
+            if status == .endOfStream { break }
+        }
+        guard written > 0 else { throw CocoaError(.fileReadCorruptFile) }
+        return Double(written) / sampleRate
+    }
+}

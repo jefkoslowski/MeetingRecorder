@@ -46,6 +46,16 @@ final class MeetingModel {
         for s in info?.manifest.speakers ?? [] where !seen.contains(s) { seen.append(s) }
         return seen
     }
+    var chapters: [Core.Chapter] { info?.manifest.chapters ?? [] }
+    /// Each chapter's heading goes above the first line that starts at or after it; the core snaps chapters to line starts.
+    var chapterHeadings: [Int: Core.Chapter] {
+        var found: [Int: Core.Chapter] = [:]
+        for chapter in chapters {
+            guard let turn = starts.firstIndex(where: { $0 >= chapter.startMs }), found[turn] == nil else { continue }
+            found[turn] = chapter
+        }
+        return found
+    }
     var transcriptURL: URL { url.appendingPathComponent("transcript.md") }
     var hasTranscript: Bool { FileManager.default.fileExists(atPath: transcriptURL.path) }
 

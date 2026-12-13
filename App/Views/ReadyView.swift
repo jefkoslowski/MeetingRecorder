@@ -44,6 +44,7 @@ struct ReadyView: View {
                 }
                 if controller.computerAudioSilent || controller.computerAudioFailure != nil { SystemAudioHint(failure: controller.computerAudioFailure) }
             }
+            StartActionsSection()
             if let saved = controller.lastSaved {
                 Section {
                     LabeledContent("Saved") {
@@ -131,6 +132,28 @@ struct MicrophoneSilentHint: View {
             Label("No sound from \(name)", systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
             Text("This microphone is sending silence. If it is a Bluetooth headset, it may need to be the sound output too: choose it under System Settings › Sound › Output, or pick another microphone.")
                 .font(.callout).foregroundStyle(.secondary)
+        }
+    }
+}
+
+/// The actions the user chose to show here: they run before there is a meeting, in the home folder.
+private struct StartActionsSection: View {
+    private let store = ActionsStore.shared
+
+    var body: some View {
+        if !store.startActions.isEmpty {
+            Section("Actions") {
+                ForEach(store.startActions) { action in
+                    Button { Task { await store.runFromStart(action) } } label: {
+                        Label(action.name, systemImage: action.kind == .shortcut ? "square.stack.3d.up" : "terminal")
+                    }
+                    .disabled(store.startResult?.state == .running)
+                }
+                if let result = store.startResult {
+                    ActionResultStrip(result: result) { store.dismissStart() }
+                        .listRowInsets(EdgeInsets())
+                }
+            }
         }
     }
 }

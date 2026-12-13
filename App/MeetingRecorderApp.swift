@@ -6,6 +6,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// macOS sends no notice when microphone access changes, and the user changes it in System Settings while this app is in the background, so the app re-reads it each time it comes back to the front.
     @MainActor func applicationDidBecomeActive(_ notification: Notification) {
         RecorderController.shared.refreshMicrophonePermission()
+        ChaptersService.shared.refresh()
     }
 
     /// A quit nobody chose (Cmd-Q by accident, or the system asking an app it considers idle, as the App
@@ -85,6 +86,10 @@ struct MeetingRecorderApp: App {
                 Button(controller.compactVisible ? "Hide Compact Panel" : "Show Compact Panel") { controller.compactVisible.toggle() }
                     .keyboardShortcut("j", modifiers: [.control, .command])
             }
+        }
+
+        Settings {
+            SettingsView()
         }
 
         MenuBarExtra {
