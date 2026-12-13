@@ -11,8 +11,8 @@ enum Profile {
     }
 }
 
-/// Anything that can turn a meeting's audio into `transcript.md`. The transcriber part provides one; until
-/// it does, the library shows the transcript it finds and offers no Transcribe again.
+/// Anything that can turn a meeting's audio into `transcript.md` without a progress view, as App Intents ask. The
+/// library's own Transcribe goes through `TranscriptionService`, which reports its progress.
 protocol TranscriptionEngine: Sendable {
     func transcribe(meeting: URL, language: String) async throws
 }

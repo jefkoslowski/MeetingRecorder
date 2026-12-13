@@ -42,8 +42,8 @@ App Intents. Transcription and webcam notes come in other parts.
   folder with the folder as `$1` and `MEETING_AUDIO`, `MEETING_DATE`, `MEETING_DIR`, `MEETING_DURATION`,
   `MEETING_LANGUAGE`, `MEETING_MANIFEST`, `MEETING_SPEAKERS`, `MEETING_STARTED_AT`, `MEETING_TITLE` and
   `MEETING_TRANSCRIPT` set; a Shortcut gets the folder as its input. The last line printed is shown, with an Open
-  button for a link, and a transcript or manifest the action changed is read again. Copy Path is always first in the
-  Actions menu. Run after each transcript runs an action once the transcript and chapters are done; Show on start
+  button for a link, and a transcript or manifest the action changed is read again. Copy Transcript, Show in Finder and Copy Path come
+  first in the Actions menu. Run after each transcript runs an action once the transcript and chapters are done; Show on start
   view adds it to the start view, where it runs in your home folder with no meeting.
 - App Intents for Shortcuts, Spotlight and Siri: Start, Pause or Resume, Stop, Transcribe File, Get Last Meeting
   Folder and Wait for Meeting (returns the folder, optionally as soon as the audio is saved).

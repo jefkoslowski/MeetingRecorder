@@ -9,12 +9,17 @@ struct MeetingWaveform: View {
     let duration: Double
     let position: Double
     var chapters: [Core.Chapter] = []
+    /// Microphone and computer audio on their own lanes; false mirrors one file on both sides in one color.
+    var twoLanes = true
     @Binding var selection: ClosedRange<Double>?
     let onSeek: (Double) -> Void
 
     @State private var dragStart: Double?
     /// The chapter marker under the pointer, whose title is shown above the waveform.
     @State private var hovered: (chapter: Core.Chapter, x: CGFloat)?
+    /// A press focuses the view for the arrow keys but draws no ring: the ring is for keyboard focus.
+    @FocusState private var focused: Bool
+    @State private var pointerFocus = false
     @Environment(\.colorScheme) private var scheme
     @Environment(\.colorSchemeContrast) private var contrast
 
@@ -52,6 +57,7 @@ struct MeetingWaveform: View {
             .gesture(
                 DragGesture(minimumDistance: 0)
                     .onChanged { value in
+                        pointerFocus = true
                         let start = time(at: value.startLocation.x, width: width)
                         guard abs(value.translation.width) >= 4 else { return }
                         dragStart = start
@@ -59,7 +65,8 @@ struct MeetingWaveform: View {
                         selection = min(start, end)...max(start, end)
                     }
                     .onEnded { value in
-                        defer { dragStart = nil }
+                        // A press that did not take focus must not hide the ring for a later Tab.
+                        defer { dragStart = nil; Task { @MainActor in if !focused { pointerFocus = false } } }
                         if abs(value.translation.width) < 4 {
                             selection = nil
                             onSeek(time(at: value.location.x, width: width))
@@ -68,8 +75,14 @@ struct MeetingWaveform: View {
             )
         }
         .focusable()
-        .onKeyPress(.leftArrow) { onSeek(max(position - 5, 0)); return .handled }
-        .onKeyPress(.rightArrow) { onSeek(min(position + 5, duration)); return .handled }
+        .focusEffectDisabled()
+        .focused($focused)
+        .overlay {
+            if focused && !pointerFocus { RoundedRectangle(cornerRadius: 6).strokeBorder(Color.accentColor, lineWidth: 2).allowsHitTesting(false) }
+        }
+        .onChange(of: focused) { _, now in if !now { pointerFocus = false } }
+        .onKeyPress(.leftArrow) { pointerFocus = false; onSeek(max(position - 5, 0)); return .handled }
+        .onKeyPress(.rightArrow) { pointerFocus = false; onSeek(min(position + 5, duration)); return .handled }
         .accessibilityElement()
         .accessibilityLabel("Waveform")
         .accessibilityHint("Adjust to move 5 seconds. Left and right arrow keys also move.")
@@ -111,7 +124,7 @@ struct MeetingWaveform: View {
             let up = max(CGFloat(Core.meterLevel(peak: micColumns[i])) * (mid - 2), 1)
             let down = max(CGFloat(Core.meterLevel(peak: macColumns[i])) * (mid - 2), 1)
             context.fill(Path(roundedRect: CGRect(x: x, y: mid - up, width: barWidth, height: up), cornerRadius: 1), with: .color(played ? .accentColor : unplayed))
-            context.fill(Path(roundedRect: CGRect(x: x, y: mid, width: barWidth, height: down), cornerRadius: 1), with: .color(played ? .green : unplayed.opacity(0.8)))
+            context.fill(Path(roundedRect: CGRect(x: x, y: mid, width: barWidth, height: down), cornerRadius: 1), with: .color(played ? (twoLanes ? .orange : .accentColor) : unplayed.opacity(0.8)))
         }
         context.fill(Path(CGRect(x: 0, y: mid - 0.5, width: size.width, height: 1)), with: .color(.primary.opacity(more ? 0.8 : 0.35)))
         if let selection, duration > 0 {
@@ -125,7 +138,7 @@ struct MeetingWaveform: View {
                 context.fill(Path(CGRect(x: x - 0.5, y: 0, width: 1, height: size.height)), with: .color(.primary.opacity(more ? 0.7 : 0.25)))
                 var flag = Path()
                 flag.move(to: CGPoint(x: x - 4, y: 0)); flag.addLine(to: CGPoint(x: x + 4, y: 0)); flag.addLine(to: CGPoint(x: x, y: 6)); flag.closeSubpath()
-                context.fill(flag, with: .color(.orange))
+                context.fill(flag, with: .color(.primary.opacity(0.6)))
             }
             let x = size.width * playedFraction
             context.fill(Path(CGRect(x: x - 1, y: 0, width: 2, height: size.height)), with: .color(.primary))

@@ -40,6 +40,7 @@ struct LibraryWindow: View {
     private let hub = TranscriptionHub.shared
 
     @State private var destination: Destination? = .recorder
+    @State private var columns = NavigationSplitViewVisibility.automatic
     @State private var model: MeetingModel?
     @State private var selection: ClosedRange<Double>?
     @State private var saveName = ""
@@ -53,13 +54,13 @@ struct LibraryWindow: View {
     @Environment(\.controlActiveState) private var activeState
 
     var body: some View {
-        NavigationSplitView {
+        NavigationSplitView(columnVisibility: $columns) {
             Sidebar(controller: controller, library: library, destination: $destination)
                 .navigationSplitViewColumnWidth(min: 220, ideal: 260, max: 360)
         } detail: {
             detail
         }
-        .frame(minWidth: 720, minHeight: 520)
+        .frame(minWidth: minimumWidth, minHeight: 520)
         .background(WindowHook(controller: controller))
         .focusedSceneValue(\.meetingActions, actions)
         .onChange(of: destination) { _, new in open(new) }
@@ -78,16 +79,25 @@ struct LibraryWindow: View {
         .sheet(isPresented: $askingName) {
             VStack(alignment: .leading, spacing: 12) {
                 Text("Save as new meeting").font(.headline)
-                Text("The selected part is copied, with its transcript and chapters. The original meeting stays as it is.")
-                    .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                TextField("Name", text: $saveName).onSubmit { askingName = false; saveSelection() }
+                Form {
+                    Section {
+                        TextField("Name", text: $saveName).onSubmit {
+                            guard !saveName.trimmingCharacters(in: .whitespaces).isEmpty else { return }
+                            askingName = false; saveSelection()
+                        }
+                    } footer: {
+                        Text("The selected part is copied, with its transcript and chapters. The original meeting stays as it is.")
+                    }
+                }
+                .formStyle(.grouped).scrollDisabled(true).scrollContentBackground(.hidden)
                 HStack {
                     Spacer()
                     Button("Cancel", role: .cancel) { askingName = false }.keyboardShortcut(.cancelAction)
                     Button("Save") { askingName = false; saveSelection() }.keyboardShortcut(.defaultAction).buttonStyle(.borderedProminent)
+                        .disabled(saveName.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
             }
-            .padding(20).frame(width: 380)
+            .padding(20).frame(width: 420)
         }
         .alert("The copy could not be saved", isPresented: Binding(get: { saveError != nil }, set: { if !$0 { saveError = nil } })) {
             Button("OK") { saveError = nil }
@@ -95,6 +105,18 @@ struct LibraryWindow: View {
         .alert("Something went wrong", isPresented: Binding(get: { model?.errorMessage != nil }, set: { if !$0 { model?.errorMessage = nil } })) {
             Button("OK") { model?.errorMessage = nil }
         } message: { Text(model?.errorMessage ?? "") }
+    }
+
+    /// The window can be as narrow as the panes that are open allow: the sidebar and inspector at their usual widths (the
+    /// split view lays them out at those before it narrows them) and the transcript's own minimum, never under 720.
+    private var minimumWidth: CGFloat {
+        var width: CGFloat = columns == .detailOnly ? 0 : 260
+        if case .meeting = destination {
+            width += MeetingDetailView.transcriptMinWidth + (inspectorShown ? 300 : 0)
+        } else {
+            width += 380
+        }
+        return max(width, 720)
     }
 
     @ViewBuilder
@@ -121,21 +143,16 @@ struct LibraryWindow: View {
         }
     }
 
+    /// Share, Actions and the inspector: items that cannot act now are disabled, never removed, so the bar keeps its shape.
     @ToolbarContentBuilder
     private func toolbar(for model: MeetingModel) -> some ToolbarContent {
-        ToolbarItemGroup {
-            Button { model.copyTranscript() } label: { Label("Copy Transcript", systemImage: "doc.on.doc") }
-                .help("Copy the transcript")
+        ToolbarItem {
+            ShareLink(item: model.transcriptURL) { Label("Share", systemImage: "square.and.arrow.up") }
+                .help("Share the transcript")
                 .disabled(!model.hasTranscript)
-            if model.hasTranscript {
-                ShareLink(item: model.transcriptURL) { Label("Share", systemImage: "square.and.arrow.up") }
-                    .help("Share the transcript")
-            }
-            Button { NSWorkspace.shared.activateFileViewerSelecting([model.url]) } label: { Label("Show in Finder", systemImage: "folder") }
-                .help("Show the meeting in Finder")
         }
         ToolbarItem {
-            ActionsMenu(meeting: model.url)
+            ActionsMenu(model: model)
         }
         ToolbarItem {
             Button { inspectorShown.toggle() } label: { Label("Inspector", systemImage: "sidebar.trailing") }
@@ -241,6 +258,7 @@ private struct Sidebar: View {
     let controller: RecorderController
     let library: LibraryModel
     @Binding var destination: Destination?
+    private let transcription = TranscriptionService.shared
 
     var body: some View {
         List(selection: $destination) {
@@ -258,7 +276,7 @@ private struct Sidebar: View {
             ForEach(library.days) { day in
                 Section(Self.title(of: day)) {
                     ForEach(day.rows) { row in
-                        MeetingRow(row: row)
+                        MeetingRow(row: row, transcribing: transcription.isTranscribing(row.url))
                             .tag(Destination.meeting(row.path))
                             .contextMenu {
                                 Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([row.url]) }
@@ -281,13 +299,21 @@ private struct Sidebar: View {
 
 private struct MeetingRow: View {
     let row: Core.LibraryRow
+    let transcribing: Bool
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(row.title).lineLimit(1)
-            Text(subtitle).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+        HStack(spacing: 8) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(row.title).lineLimit(1)
+                Text(subtitle).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+            }
+            Spacer(minLength: 0)
+            if transcribing {
+                ProgressView().controlSize(.small).help("Transcribing")
+            }
         }
         .accessibilityElement(children: .combine)
+        .accessibilityValue(transcribing ? Text("Transcribing") : Text(""))
     }
 
     private var subtitle: String {
@@ -296,20 +322,23 @@ private struct MeetingRow: View {
     }
 }
 
-/// The Actions menu of a meeting: Copy Path first, then the user's own actions.
+/// The Actions menu of a meeting: what is done with the transcript and the folder, then the user's own actions.
 struct ActionsMenu: View {
-    let meeting: URL
+    let model: MeetingModel
     private let store = ActionsStore.shared
 
     var body: some View {
         Menu {
+            Button("Copy Transcript") { model.copyTranscript() }
+                .disabled(!model.hasTranscript)
+            Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([model.url]) }
             Button("Copy Path") {
                 NSPasteboard.general.clearContents()
-                NSPasteboard.general.setString(meeting.path, forType: .string)
+                NSPasteboard.general.setString(model.url.path, forType: .string)
             }
             Divider()
             ForEach(store.actions) { action in
-                Button { Task { await store.run(action, on: meeting) } } label: {
+                Button { Task { await store.run(action, on: model.url) } } label: {
                     Label(action.name, systemImage: action.kind == .shortcut ? "square.stack.3d.up" : "terminal")
                 }
             }
@@ -319,8 +348,8 @@ struct ActionsMenu: View {
             Divider()
             SettingsLink { Text("Edit Actions…") }
         } label: {
-            Label("Actions", systemImage: "bolt.horizontal.circle")
+            Label("Actions", systemImage: "ellipsis.circle")
         }
-        .help("Run an action on this meeting")
+        .help("Copy, reveal or run an action on this meeting")
     }
 }

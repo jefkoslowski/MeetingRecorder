@@ -4,7 +4,7 @@ import SwiftUI
 struct InspectorView: View {
     @Bindable var model: MeetingModel
     let onRenamed: (URL) -> Void
-    private let hub = TranscriptionHub.shared
+    private let transcription = TranscriptionService.shared
     private let chapters = ChaptersService.shared
 
     var body: some View {
@@ -24,7 +24,7 @@ struct InspectorView: View {
                 } header: {
                     Text("Speakers")
                 } footer: {
-                    Text("Speakers given the same name are one person.")
+                    Text("Speakers given the same name are one person.").padding(.bottom, 8)
                 }
                 Section("Chapters") {
                     if info.manifest.chapters.isEmpty {
@@ -58,21 +58,17 @@ struct InspectorView: View {
                     Picker("Language", selection: Binding(get: { info.manifest.language }, set: { model.setLanguage($0) })) {
                         ForEach(TranscriptionSettings.shared.languages) { language in Text(ReadyView.languageName(language.code)).tag(language.code) }
                     }
-                    if hub.isTranscribing(model.url) {
+                    if transcription.isTranscribing(model.url) {
                         HStack { ProgressView().controlSize(.small); Text("Transcribing…") }
-                        Button("Cancel Transcription", role: .destructive) { hub.cancelAll() }
+                        Button("Cancel Transcription", role: .destructive) { transcription.cancel() }
                     } else {
-                        Button("Transcribe Again") { hub.start(meeting: model.url, language: info.manifest.language) }
-                            .disabled(!hub.isAvailable)
+                        Button(model.hasTranscript ? "Transcribe Again" : "Transcribe") {
+                            transcription.transcribe(folder: model.url, language: info.manifest.language)
+                        }
+                        .disabled(transcription.isRunning || info.layout.play.isEmpty)
                     }
                 } header: {
                     Text("Transcript")
-                } footer: {
-                    if !hub.isAvailable {
-                        Text("Transcription is not available in this version of the app yet.")
-                    } else if let error = hub.lastError {
-                        Text(error).foregroundStyle(.red)
-                    }
                 }
             }
         }
@@ -96,6 +92,8 @@ struct CommitField: View {
 
     var body: some View {
         TextField(title, text: $text, prompt: prompt.map { Text($0) })
+            .textFieldStyle(.roundedBorder)
+            .multilineTextAlignment(.trailing)
             .focused($focused)
             .onSubmit { commit(text) }
             .onChange(of: focused) { _, now in if !now && text != value { commit(text) } }

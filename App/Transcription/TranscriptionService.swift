@@ -39,7 +39,12 @@ final class TranscriptionService {
     /// Transcribes a saved meeting (a recording, or an import again).
     func transcribe(folder: URL, language: String, speakers: Int = 0) {
         guard !isRunning, let sources = Core.sources(of: folder) else {
-            if !isRunning { fail(String(localized: "This meeting has no audio to transcribe.")) }
+            // The failure belongs to this meeting, so its page shows it.
+            if !isRunning {
+                self.folder = folder
+                meetingName = Self.name(of: folder)
+                fail(String(localized: "This meeting has no audio to transcribe."))
+            }
             return
         }
         start(folder: folder, name: Self.name(of: folder), sources: sources, language: language, speakers: speakers)

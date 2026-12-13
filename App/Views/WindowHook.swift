@@ -47,7 +47,8 @@ struct WindowHook: NSViewRepresentable {
                 }
                 return false
             }
-            if hub.isTranscribing {
+            let service = TranscriptionService.shared
+            if hub.isTranscribing || service.isRunning {
                 let alert = NSAlert()
                 alert.messageText = String(localized: "Still transcribing")
                 alert.informativeText = String(localized: "The audio is already saved. The transcript is not finished yet.")
@@ -58,7 +59,7 @@ struct WindowHook: NSViewRepresentable {
                     Task { @MainActor in
                         switch response {
                         case .alertSecondButtonReturn: window.close()
-                        case .alertThirdButtonReturn: hub.cancelAll(); window.close()
+                        case .alertThirdButtonReturn: hub.cancelAll(); service.cancel(); window.close()
                         default: break
                         }
                     }
