@@ -7,43 +7,50 @@ struct OnboardingView: View {
     @State private var systemAudioRequested = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 20) {
-            Text("Welcome to Meeting Recorder").font(.largeTitle.bold())
-            Text("It records your microphone and the audio your Mac plays as two separate tracks, and saves them in your Documents folder. Everything stays on this Mac.")
-                .foregroundStyle(.secondary)
-
-            permission(
-                icon: "mic", title: "Microphone",
-                text: "Records your side of the meeting.",
-                granted: controller.micPermission == .authorized,
-                requested: false,
-                denied: controller.micPermission == .denied || controller.micPermission == .restricted,
-                action: { Task { await controller.requestMicrophone() } },
-                settings: "Privacy_Microphone")
-
-            permission(
-                icon: "speaker.wave.2", title: "System audio",
-                text: "Records what the other people say, from any app. macOS asks once; if you decline, turn it on under Privacy & Security › Screen & System Audio Recording.",
-                granted: false,
-                requested: systemAudioRequested,
-                denied: false,
-                action: { systemAudioRequested = true; controller.onboardingDone = true; controller.restartMonitoring() },
-                settings: "Privacy_AudioCapture")
-
-            Spacer(minLength: 0)
-            HStack {
-                Spacer()
-                Button("Continue") {
-                    controller.onboardingDone = true
-                    // Creating the folder now makes macOS ask for Documents access here, not at the first save.
-                    try? FileManager.default.createDirectory(at: RecorderController.meetingsRoot, withIntermediateDirectories: true)
-                    controller.restartMonitoring(); dismiss()
-                }
-                    .buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction).controlSize(.large)
+        VStack(spacing: 20) {
+            Image(nsImage: NSApp.applicationIconImage)
+                .resizable().frame(width: 72, height: 72)
+                .accessibilityHidden(true)
+            VStack(spacing: 8) {
+                Text("Welcome to Meeting Recorder").font(.title.bold()).multilineTextAlignment(.center)
+                Text("It records your microphone and the audio your Mac plays as two separate tracks, and saves them in your Documents folder. Everything stays on this Mac.")
+                    .foregroundStyle(.secondary).multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
             }
+
+            VStack(spacing: 0) {
+                permission(
+                    icon: "mic", title: "Microphone",
+                    text: "Records your side of the meeting.",
+                    granted: controller.micPermission == .authorized,
+                    requested: false,
+                    denied: controller.micPermission == .denied || controller.micPermission == .restricted,
+                    action: { Task { await controller.requestMicrophone() } },
+                    settings: "Privacy_Microphone")
+                Divider().padding(.leading, 46)
+                permission(
+                    icon: "speaker.wave.2", title: "System audio",
+                    text: "Records what the other people say, from any app. macOS asks once; if you decline, turn it on under Privacy & Security › Screen & System Audio Recording.",
+                    granted: false,
+                    requested: systemAudioRequested,
+                    denied: false,
+                    action: { systemAudioRequested = true; controller.onboardingDone = true; controller.restartMonitoring() },
+                    settings: "Privacy_AudioCapture")
+            }
+            .padding(14)
+            .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 10))
+
+            Button("Continue") {
+                controller.onboardingDone = true
+                // Creating the folder now makes macOS ask for Documents access here, not at the first save.
+                try? FileManager.default.createDirectory(at: RecorderController.meetingsRoot, withIntermediateDirectories: true)
+                controller.restartMonitoring(); dismiss()
+            }
+            .buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction).controlSize(.large)
         }
         .padding(28)
-        .frame(width: 520, height: 460)
+        .frame(width: 480)
+        .fixedSize(horizontal: false, vertical: true)
     }
 
     @ViewBuilder
@@ -54,7 +61,7 @@ struct OnboardingView: View {
                 Text(title).font(.headline)
                 Text(text).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
-            Spacer()
+            Spacer(minLength: 12)
             if granted {
                 Label("Allowed", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
             } else if requested {
@@ -73,5 +80,6 @@ struct OnboardingView: View {
                 Button("Allow", action: action)
             }
         }
+        .padding(.vertical, 10)
     }
 }

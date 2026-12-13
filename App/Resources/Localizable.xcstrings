@@ -12,17 +12,6 @@
         }
       }
     },
-    "%@ (%lld MB)": {
-      "extractionState": "manual",
-      "localizations": {
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ (%lld MB)"
-          }
-        }
-      }
-    },
     "%@ (selected)": {
       "extractionState": "manual",
       "localizations": {
@@ -283,17 +272,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Permitido"
-          }
-        }
-      }
-    },
-    "An action is a Shortcut from your library or a shell script that runs on a meeting.": {
-      "extractionState": "manual",
-      "localizations": {
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Uma ação é um atalho da sua biblioteca ou um script de shell que roda em uma reunião."
           }
         }
       }
@@ -2036,17 +2014,6 @@
         }
       }
     },
-    "Ready": {
-      "extractionState": "manual",
-      "localizations": {
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pronto"
-          }
-        }
-      }
-    },
     "Recognised lines appear here as they are heard.": {
       "extractionState": "manual",
       "localizations": {
@@ -2219,17 +2186,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Executando %@…"
-          }
-        }
-      }
-    },
-    "Runs in the meeting folder, which is also $1. MEETING_AUDIO, MEETING_DATE, MEETING_DIR, MEETING_DURATION, MEETING_LANGUAGE, MEETING_MANIFEST, MEETING_SPEAKERS, MEETING_STARTED_AT, MEETING_TITLE and MEETING_TRANSCRIPT describe the meeting. The last line it prints is shown; a link in it gets an Open button.": {
-      "extractionState": "manual",
-      "localizations": {
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Roda na pasta da reunião, que também é $1. MEETING_AUDIO, MEETING_DATE, MEETING_DIR, MEETING_DURATION, MEETING_LANGUAGE, MEETING_MANIFEST, MEETING_SPEAKERS, MEETING_STARTED_AT, MEETING_TITLE e MEETING_TRANSCRIPT descrevem a reunião. A última linha impressa é mostrada; um link nela ganha um botão Abrir."
           }
         }
       }
@@ -3455,17 +3411,6 @@
         }
       }
     },
-    "Whisper large-v3-turbo": {
-      "extractionState": "manual",
-      "localizations": {
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Whisper large-v3-turbo"
-          }
-        }
-      }
-    },
     "Whisper model": {
       "extractionState": "manual",
       "localizations": {
@@ -3539,6 +3484,105 @@
           "stringUnit": {
             "state": "translated",
             "value": "“%@” foi interrompida após %@. Salvar o que foi gravado?"
+          }
+        }
+      }
+    },
+    "Downloaded": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Baixado"
+          }
+        }
+      }
+    },
+    "Parakeet v3": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parakeet v3"
+          }
+        }
+      }
+    },
+    "No Action Selected": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nenhuma ação selecionada"
+          }
+        }
+      }
+    },
+    "Select an action to edit it, or add one with the plus button.": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Selecione uma ação para editá-la ou adicione uma com o botão de mais."
+          }
+        }
+      }
+    },
+    "Add action": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adicionar ação"
+          }
+        }
+      }
+    },
+    "Remove action": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remover ação"
+          }
+        }
+      }
+    },
+    "Environment variables": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Variáveis de ambiente"
+          }
+        }
+      }
+    },
+    "Runs in the meeting folder, which is also $1. The last line it prints is shown; a link in it gets an Open button.": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Executa na pasta da reunião, que também é $1. A última linha impressa é mostrada; um link nela ganha um botão Abrir."
+          }
+        }
+      }
+    },
+    "%@ (%@)": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ (%@)"
           }
         }
       }

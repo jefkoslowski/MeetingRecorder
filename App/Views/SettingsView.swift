@@ -1,15 +1,28 @@
 import SwiftUI
 
-/// The Settings window. Other parts of the app add their own tabs here.
+/// The Settings window. Each pane has its own size, so the window follows the selected pane; the pane is remembered.
 struct SettingsView: View {
+    @AppStorage("settingsPane") private var pane = "transcription"
+
     var body: some View {
-        TabView {
-            Tab("Transcription", systemImage: "text.bubble") { TranscriptionSettingsView() }
-            Tab("Actions", systemImage: "bolt.horizontal.circle") { ActionsSettings() }
-            Tab("Chapters", systemImage: "list.bullet.indent") { ChaptersSettings() }
+        TabView(selection: $pane) {
+            Tab("Transcription", systemImage: "text.bubble", value: "transcription") {
+                TranscriptionSettingsView().frame(width: 560, height: 730)
+            }
+            Tab("Actions", systemImage: "bolt.horizontal.circle", value: "actions") {
+                ActionsSettings().frame(width: 560, height: 560)
+            }
+            Tab("Chapters", systemImage: "list.bullet.indent", value: "chapters") {
+                ChaptersSettings().frame(width: 560, height: 220)
+            }
         }
-        .scenePadding()
-        .frame(width: 560, height: 520)
+    }
+}
+
+/// A download size as the system writes it: 1.6 GB, 650 MB.
+enum ModelSize {
+    static func text(megabytes: Int) -> String {
+        ByteCountFormatter.string(fromByteCount: Int64(megabytes) * 1_000_000, countStyle: .file)
     }
 }
 
@@ -28,13 +41,12 @@ private struct ChaptersSettings: View {
                         ForEach(service.agents) { Text($0.name).tag($0.id) }
                     }
                 }
-            } header: {
-                Text("Chapters")
             } footer: {
                 Text("After a transcript is done, meetings of 3 minutes or longer are divided into chapters by your coding agent. It runs with every tool turned off and only reads the transcript. Without an agent, the chapters control does not appear.")
             }
         }
         .formStyle(.grouped)
+        .scrollDisabled(true)
         .onAppear { service.refresh() }
     }
 }
@@ -48,7 +60,31 @@ private struct ActionsSettings: View {
     private var selected: Core.Action? { store.actions.first { $0.id == selection } }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(spacing: 0) {
+            actionList
+                .frame(height: 150)
+                .padding([.horizontal, .top], 20)
+            Group {
+                if let action = selected {
+                    ActionEditor(action: action, shortcuts: shortcuts) { update($0) }
+                        .id(action.id)
+                } else {
+                    ContentUnavailableView("No Action Selected", systemImage: "bolt.horizontal.circle",
+                                           description: Text("Select an action to edit it, or add one with the plus button."))
+                }
+            }
+            .frame(maxHeight: .infinity)
+        }
+        .task { shortcuts = await Task.detached { Core.shortcutNames() }.value }
+        .confirmationDialog("Remove this action?", isPresented: $confirmingRemoval, presenting: selected) { action in
+            Button("Remove", role: .destructive) { remove(action) }
+        } message: { action in
+            Text("“\(action.name)” stops appearing in the Actions menu. Your Shortcut or script is not deleted.")
+        }
+    }
+
+    private var actionList: some View {
+        VStack(spacing: 0) {
             List(selection: $selection) {
                 ForEach(store.actions) { action in
                     HStack {
@@ -65,14 +101,14 @@ private struct ActionsSettings: View {
                     store.replace(list)
                 }
             }
-            .frame(height: 150)
+            .listStyle(.plain)
             .overlay {
                 if store.actions.isEmpty {
-                    ContentUnavailableView("No actions", systemImage: "bolt.horizontal.circle",
-                                           description: Text("An action is a Shortcut from your library or a shell script that runs on a meeting."))
+                    Text("No actions").foregroundStyle(.secondary)
                 }
             }
-            HStack {
+            Divider()
+            HStack(spacing: 0) {
                 Menu {
                     Section("Shortcut") {
                         if shortcuts.isEmpty { Text("No shortcuts in your library") }
@@ -81,28 +117,22 @@ private struct ActionsSettings: View {
                     Divider()
                     Button("Shell Script") { add(.script, name: String(localized: "New script"), target: "echo \"$MEETING_TITLE\"") }
                 } label: {
-                    Label("Add", systemImage: "plus")
+                    Image(systemName: "plus").frame(width: 28, height: 22)
                 }
-                .menuIndicator(.visible).fixedSize()
-                Button(role: .destructive) { confirmingRemoval = true } label: { Label("Remove", systemImage: "minus") }
+                .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+                .accessibilityLabel("Add action")
+                Divider().frame(height: 14)
+                Button { confirmingRemoval = true } label: { Image(systemName: "minus").frame(width: 28, height: 22) }
+                    .buttonStyle(.borderless)
                     .disabled(selected == nil)
+                    .accessibilityLabel("Remove action")
                 Spacer()
             }
-            if let action = selected {
-                Divider()
-                ActionEditor(action: action, shortcuts: shortcuts) { update($0) }
-                    .id(action.id)
-            } else {
-                Spacer()
-            }
+            .padding(.horizontal, 4).padding(.vertical, 3)
+            .background(.bar)
         }
-        .padding()
-        .task { shortcuts = await Task.detached { Core.shortcutNames() }.value }
-        .confirmationDialog("Remove this action?", isPresented: $confirmingRemoval, presenting: selected) { action in
-            Button("Remove", role: .destructive) { remove(action) }
-        } message: { action in
-            Text("“\(action.name)” stops appearing in the Actions menu. Your Shortcut or script is not deleted.")
-        }
+        .clipShape(RoundedRectangle(cornerRadius: 8))
+        .overlay(RoundedRectangle(cornerRadius: 8).stroke(.separator))
     }
 
     private func add(_ kind: Core.Action.Kind, name: String, target: String) {
@@ -126,29 +156,46 @@ private struct ActionEditor: View {
     let shortcuts: [String]
     let onChange: (Core.Action) -> Void
 
+    private static let variables = ["MEETING_AUDIO", "MEETING_DATE", "MEETING_DIR", "MEETING_DURATION", "MEETING_LANGUAGE", "MEETING_MANIFEST", "MEETING_SPEAKERS", "MEETING_STARTED_AT", "MEETING_TITLE", "MEETING_TRANSCRIPT"]
+
     var body: some View {
         Form {
-            TextField("Name", text: $action.name)
-            switch action.kind {
-            case .shortcut:
-                Picker("Shortcut", selection: $action.target) {
-                    if !shortcuts.contains(action.target) { Text(action.target).tag(action.target) }
-                    ForEach(shortcuts, id: \.self) { Text($0).tag($0) }
-                }
-            case .script:
-                LabeledContent("Script") {
+            Section {
+                TextField("Name", text: $action.name)
+                switch action.kind {
+                case .shortcut:
+                    Picker("Shortcut", selection: $action.target) {
+                        if !shortcuts.contains(action.target) { Text(action.target).tag(action.target) }
+                        ForEach(shortcuts, id: \.self) { Text($0).tag($0) }
+                    }
+                case .script:
                     TextEditor(text: $action.target)
                         .font(.system(.callout, design: .monospaced))
-                        .frame(height: 80)
-                        .overlay(RoundedRectangle(cornerRadius: 6).stroke(.quaternary))
+                        .frame(height: 70)
+                        .scrollContentBackground(.hidden)
+                        .accessibilityLabel("Script")
                 }
-                Text("Runs in the meeting folder, which is also $1. MEETING_AUDIO, MEETING_DATE, MEETING_DIR, MEETING_DURATION, MEETING_LANGUAGE, MEETING_MANIFEST, MEETING_SPEAKERS, MEETING_STARTED_AT, MEETING_TITLE and MEETING_TRANSCRIPT describe the meeting. The last line it prints is shown; a link in it gets an Open button.")
-                    .font(.caption).foregroundStyle(.secondary)
+            } footer: {
+                if action.kind == .script {
+                    Text("Runs in the meeting folder, which is also $1. The last line it prints is shown; a link in it gets an Open button.")
+                }
             }
-            Toggle("Run after each transcript", isOn: $action.auto)
-            Toggle("Show on start view", isOn: $action.start)
+            Section {
+                Toggle("Run after each transcript", isOn: $action.auto)
+                Toggle("Show on start view", isOn: $action.start)
+            }
+            if action.kind == .script {
+                Section {
+                    DisclosureGroup("Environment variables") {
+                        Text(Self.variables.joined(separator: "\n"))
+                            .font(.system(.caption, design: .monospaced))
+                            .textSelection(.enabled)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                }
+            }
         }
-        .formStyle(.columns)
+        .formStyle(.grouped)
         .onChange(of: action) { _, new in onChange(new) }
     }
 }
@@ -164,21 +211,20 @@ struct TranscriptionSettingsView: View {
         Form {
             Section {
                 Picker("Engine", selection: $settings.engine) {
-                    Text("Whisper large-v3-turbo").tag(Core.EngineKind.whisper)
+                    Text("Whisper").tag(Core.EngineKind.whisper)
                     Text("Apple speech recognition").tag(Core.EngineKind.apple)
                     Text("NVIDIA Parakeet v3").tag(Core.EngineKind.parakeet)
                 }
-                Text(explanation(settings.engine)).font(.callout).foregroundStyle(.secondary)
-            } header: { Text("Transcription") }
+            } footer: { Text(explanation(settings.engine)) }
 
             Section("Models") {
                 Picker("Whisper model", selection: $settings.whisperModel) {
                     ForEach(Core.whisperModels) { model in
-                        Text("\(model.name) (\(model.sizeMB) MB)").tag(model.name)
+                        Text("\(model.name) (\(ModelSize.text(megabytes: model.sizeMB)))").tag(model.name)
                     }
                 }
-                ModelRow(title: "Whisper \(settings.whisperModel)", engine: .whisper)
-                ModelRow(title: "Parakeet TDT 0.6B v3", engine: .parakeet)
+                ModelRow(title: "Whisper", detail: settings.whisperModelInfo.map { "\($0.name) · \(ModelSize.text(megabytes: $0.sizeMB))" } ?? settings.whisperModel, engine: .whisper)
+                ModelRow(title: "Parakeet v3", detail: "Parakeet TDT 0.6B · \(ModelSize.text(megabytes: models.sizeMB(of: .parakeet) ?? 0))", engine: .parakeet)
                 LabeledContent("Apple speech recognition") { Text("Language assets come from macOS").foregroundStyle(.secondary) }
             }
 
@@ -190,6 +236,7 @@ struct TranscriptionSettingsView: View {
                 }
                 HStack {
                     TextField("Language to add", text: $newLanguage, prompt: Text("Code or name, such as th or Thai"))
+                        .labelsHidden()
                         .onSubmit(add)
                     Button("Add", action: add).disabled(newLanguage.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
@@ -203,7 +250,6 @@ struct TranscriptionSettingsView: View {
             }
         }
         .formStyle(.grouped)
-        .frame(width: 560, height: 640)
         .task { await models.refresh() }
     }
 
@@ -225,13 +271,14 @@ struct TranscriptionSettingsView: View {
 
 private struct ModelRow: View {
     var title: LocalizedStringKey
+    var detail: String
     var engine: Core.EngineKind
     private let models = ModelManager.shared
 
     var body: some View {
-        LabeledContent(title) {
+        LabeledContent {
             switch models.status(of: engine, language: "auto") {
-            case .ready: Label("Ready", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+            case .ready: Label("Downloaded", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
             case .missing: Button("Download") { models.download(engine, language: "auto") }
             case .downloading(let fraction):
                 HStack {
@@ -244,6 +291,9 @@ private struct ModelRow: View {
                     Button("Try again") { models.download(engine, language: "auto") }
                 }
             }
+        } label: {
+            Text(title)
+            Text(detail)
         }
     }
 }
