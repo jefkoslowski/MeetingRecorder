@@ -8,8 +8,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         RecorderController.shared.refreshMicrophonePermission()
     }
 
+    /// A quit nobody chose (Cmd-Q by accident, or the system asking an app it considers idle, as the App
+    /// Intents daemon does after a shortcut) must not end a meeting unasked, as in the original.
     @MainActor func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         let controller = RecorderController.shared
+        if controller.isRecording {
+            let alert = NSAlert()
+            alert.messageText = String(localized: "Still recording")
+            alert.informativeText = String(localized: "Quitting now stops the recording and saves the meeting.")
+            alert.addButton(withTitle: String(localized: "Keep recording"))
+            let quit = alert.addButton(withTitle: String(localized: "Stop and quit"))
+            quit.hasDestructiveAction = true
+            guard alert.runModal() == .alertSecondButtonReturn else { return .terminateCancel }
+            controller.onSaveFinished = { NSApp.reply(toApplicationShouldTerminate: true) }
+            do { try controller.stopRecording() } catch { controller.onSaveFinished = nil; return .terminateNow }
+            return .terminateLater
+        }
         guard controller.phase == .saving else { return .terminateNow }
         controller.onSaveFinished = { NSApp.reply(toApplicationShouldTerminate: true) }
         return .terminateLater

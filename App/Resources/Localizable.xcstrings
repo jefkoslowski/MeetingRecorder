@@ -199,6 +199,17 @@
         }
       }
     },
+    "Keep recording": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Continuar gravando"
+          }
+        }
+      }
+    },
     "Language": {
       "extractionState": "manual",
       "localizations": {
@@ -463,6 +474,17 @@
         }
       }
     },
+    "Quitting now stops the recording and saves the meeting.": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sair agora para a gravação e salva a reunião."
+          }
+        }
+      }
+    },
     "Recording": {
       "extractionState": "manual",
       "localizations": {
@@ -661,6 +683,17 @@
         }
       }
     },
+    "Still recording": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ainda gravando"
+          }
+        }
+      }
+    },
     "Stop": {
       "extractionState": "manual",
       "localizations": {
@@ -679,6 +712,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Parar gravação"
+          }
+        }
+      }
+    },
+    "Stop and quit": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parar e sair"
           }
         }
       }
