@@ -57,14 +57,58 @@ stays digitally silent the app explains how to allow it in System Settings.
 
 Requires macOS 26 or later on Apple silicon.
 
+### From the disk image
+
+The app is signed ad hoc, or with a self-made certificate when the disk image was made with one. It has no Apple
+Developer ID and is not notarized, so macOS blocks it the first time. This is expected.
+
+1. Open `Meeting-Recorder-<version>.dmg` and drag Meeting Recorder onto Applications.
+2. Open Meeting Recorder from Applications. macOS says it cannot verify the app; choose Done.
+3. Open System Settings > Privacy & Security, scroll to Security, and choose Open Anyway next to Meeting Recorder.
+   Confirm with your password or Touch ID, then choose Open Anyway on the next prompt. You do this once per downloaded copy.
+
+If you prefer the Terminal, remove the download flag instead and open the app normally:
+
 ```sh
+xattr -dr com.apple.quarantine "/Applications/Meeting Recorder.app"
+```
+
+Each new version is a new signature for macOS, so allow microphone and system audio again after updating
+unless the build was signed with the same certificate as before.
+
+### Making the disk image
+
+```sh
+scripts/make-dmg.sh      # build/Meeting-Recorder-<version>.dmg, signed ad hoc
+```
+
+An ad hoc signature changes with every build, so macOS asks for microphone and system-audio access again after each
+update. To keep those permissions, sign every release with the same self-made certificate:
+
+```sh
+scripts/release-keys.sh ~/MeetingRecorderRelease      # once: certificate, keychain and password in that folder
+SIGN_KEYCHAIN=~/MeetingRecorderRelease/release.keychain-db scripts/make-dmg.sh
+```
+
+`release-keys.sh` makes a 10-year certificate named "Meeting Recorder Release" in a keychain of its own, kept off your
+login keychain and its search list. Keep the folder outside the repository and back it up: a new certificate is a new
+identity to macOS. `make-dmg.sh` puts that keychain on the search list only while `codesign` runs and then puts the list
+back. `SIGN_IDENTITY="Name or SHA-1" scripts/make-dmg.sh` signs with a certificate already in your own keychains instead.
+
+The script builds Release with the hardened runtime and no debugger entitlement, signs the app and the disk image
+(no timestamp server, no notarization), checks the signature and packs the app with an Applications link. It stops if the
+named certificate is missing or expired. It reads no keychain unless you give `SIGN_KEYCHAIN` or `SIGN_IDENTITY`.
+
+### From source
+
+```sh
+xcodegen generate
 xcodebuild -project MeetingRecorder.xcodeproj -scheme MeetingRecorder -configuration Release -derivedDataPath build/rel build
 ditto "build/rel/Build/Products/Release/Meeting Recorder.app" "/Applications/Meeting Recorder.app"
 ```
 
-Run `xcodegen generate` first on a fresh clone. The release build is signed ad hoc with the hardened runtime and
-no debugger entitlement. It is not notarized, so it is for the Mac that built it. Copying a new build over the
-old one makes macOS forget the permissions below; allow them again.
+A build you made yourself carries no download flag, so it opens without the steps above. It is signed ad hoc,
+so copying a new build over the old one makes macOS forget the permissions below; allow them again.
 
 ## Permissions
 
