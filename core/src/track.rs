@@ -114,9 +114,11 @@ impl RecTrack {
         }
     }
 
-    /// A device that is gone writes silence to keep this track in step with the others.
+    /// A device that is gone writes silence to keep this track in step with the others. Not while a
+    /// first chunk is pending after `begin` or `rearm`: that chunk is placed by its capture time, which
+    /// idle silence written up to now would overtake. End padding evens the lengths if it never comes.
     pub fn tick(&mut self, now: f64) {
-        if self.paused {
+        if self.paused || self.first_chunk {
             return;
         }
         let (Some(w), Some(t)) = (self.writer.as_mut(), self.timeline.as_mut()) else { return };
@@ -250,6 +252,22 @@ mod tests {
         t.tick(3.0);
         t.end();
         assert_eq!(frame_count(&p), 3 * RATE as usize);
+    }
+
+    #[test]
+    fn idle_fill_does_not_overtake_a_late_first_chunk() {
+        let s = Scratch::new();
+        let p = s.path().join("t.raw");
+        let mut t = RecTrack::new(0.0);
+        t.begin(&p, 0.0).unwrap();
+        t.receive(&vec![1000; CHUNK_FRAMES], 0.02, 0.02);
+        // The capture is rebuilt; ticks pass while it restarts, then its first buffer, captured by
+        // 6.0 s, arrives at 6.25 s.
+        t.rearm();
+        t.tick(6.2);
+        t.receive(&vec![1000; CHUNK_FRAMES], 6.25, 6.0);
+        t.end();
+        assert_eq!(frame_count(&p), 6 * RATE as usize);
     }
 
     #[test]

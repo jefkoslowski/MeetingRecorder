@@ -13,7 +13,7 @@ final class TrackSink: @unchecked Sendable {
     init(id: String, kind: Core.TrackKind, name: String) { self.id = id; self.kind = kind; self.name = name }
 
     /// `hostTime` is when the first sample was captured (0 when the system gave none): the core places the chunk by it,
-    /// not by when this call happens, which a Bluetooth input delays by a few tenths of a second.
+    /// not by when this call happens.
     func receive(_ samples: [Int16], hostTime: UInt64) {
         let captured = hostTime == 0 ? Core.now : AVAudioTime.seconds(forHostTime: hostTime)
         track.receive(samples, capturedAt: captured + Double(samples.count) / Self.rate)

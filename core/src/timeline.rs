@@ -38,8 +38,7 @@ impl Timeline {
     /// short of, but only after a quiet spell or at a device's first chunk. A read that returns
     /// at once finds audio that was only waiting for us, and the track catches up by itself.
     /// The chunk is placed where its last sample was captured (`captured_at`, never after `at`), not
-    /// where it arrived: a Bluetooth input delivers its first buffers a few tenths of a second
-    /// late, and arrival time would push the voice that far behind the other tracks.
+    /// where it arrived, so a first buffer that reaches us late does not push its audio later.
     pub fn silence_before(&mut self, chunk_frames: usize, at: f64, first: bool, captured_at: f64) -> usize {
         if first || at - self.last_arrival > STALL {
             self.quiet = true;
