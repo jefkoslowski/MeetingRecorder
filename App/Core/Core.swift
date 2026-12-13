@@ -25,7 +25,9 @@ enum Core {
         var language: String
         var tracks: [TrackInfo]
         var pid: Int32
-        enum CodingKeys: String, CodingKey { case id, title, startedAt = "started_at", format, language, tracks, pid }
+        /// What the user wants their own side called in this meeting; the core's default when nil.
+        var youName: String?
+        enum CodingKeys: String, CodingKey { case id, title, startedAt = "started_at", format, language, tracks, pid, youName = "you_name" }
     }
 
     struct ExportPlan: Decodable, Sendable {
@@ -182,5 +184,200 @@ enum Core {
             throw ExportFailure.failed(String(localized: "The meeting folder could not be completed."))
         }
         return URL(fileURLWithPath: done)
+    }
+}
+
+// MARK: - Library, transcript and trim (core/src/library.rs, transcript.rs, waveform.rs)
+
+extension Core {
+    private static let snake: JSONDecoder = {
+        let decoder = JSONDecoder()
+        decoder.keyDecodingStrategy = .convertFromSnakeCase
+        return decoder
+    }()
+
+    private static func decode<T: Decodable>(_ type: T.Type, _ json: String?) -> T? {
+        json.flatMap { try? snake.decode(type, from: Data($0.utf8)) }
+    }
+
+    private struct Outcome: Decodable { var ok: String?; var error: String? }
+
+    private static func outcome(_ json: String?) -> Result<String, MeetingError> {
+        guard let result = decode(Outcome.self, json) else { return .failure(MeetingError(message: String(localized: "Something went wrong."))) }
+        if let error = result.error { return .failure(MeetingError(message: error)) }
+        return .success(result.ok ?? "")
+    }
+
+    struct MeetingError: Error, LocalizedError {
+        var message: String
+        var errorDescription: String? { message }
+    }
+
+    /// The offset every date in the library is read with, so a meeting's folder name and its day agree with the clock on this Mac.
+    static func utcOffset(at date: Date = Date()) -> Int64 { Int64(TimeZone.current.secondsFromGMT(for: date)) }
+
+    struct LibraryRow: Decodable, Identifiable, Hashable, Sendable {
+        var path: String
+        var folder: String
+        var title: String
+        var startedAt: Int
+        var durationSecs: Int
+        /// `YYYY-MM-DD` in local time.
+        var day: String
+        var imported: Bool
+        var hasTranscript: Bool
+        var id: String { path }
+        var url: URL { URL(fileURLWithPath: path, isDirectory: true) }
+    }
+
+    struct Chapter: Codable, Hashable, Sendable {
+        var startMs: Int
+        var title: String
+    }
+
+    struct MeetingManifest: Decodable, Sendable {
+        var title: String
+        var startedAt: Int
+        var durationSecs: Int
+        var format: Format
+        var language: String
+        var speakers: [String]
+        var imported: String?
+        var model: String?
+        var chapters: [Chapter]
+    }
+
+    struct Layout: Decodable, Sendable {
+        var play: [String]
+        var mic: String?
+        var computer: String?
+        var mix: String?
+        var video: String?
+    }
+
+    struct MeetingInfo: Decodable, Sendable {
+        var dir: String
+        var manifest: MeetingManifest
+        var labels: [String]
+        var layout: Layout
+        var mics: [String]
+        var url: URL { URL(fileURLWithPath: dir, isDirectory: true) }
+    }
+
+    struct Turn: Decodable, Identifiable, Equatable, Sendable {
+        var startMs: Int
+        var speaker: String
+        var text: String
+        /// The turn's position in the transcript, which the core's edits address it by.
+        var id: Int = 0
+        enum CodingKeys: String, CodingKey { case startMs, speaker, text }
+    }
+
+    static func library(root: URL) -> [LibraryRow] {
+        decode([LibraryRow].self, run { text(mc_library_scan(root.path, utcOffset())) }) ?? []
+    }
+
+    /// A meeting folder or its `.meeting-recorder` file.
+    static func openMeeting(_ url: URL) -> MeetingInfo? {
+        decode(MeetingInfo.self, run { text(mc_meeting_open(url.path, utcOffset())) })
+    }
+
+    static func renameMeeting(_ dir: URL, to title: String) -> Result<URL, MeetingError> {
+        outcome(run { text(mc_meeting_rename(dir.path, title, utcOffset())) }).map { URL(fileURLWithPath: $0, isDirectory: true) }
+    }
+
+    static func setSpeaker(_ dir: URL, index: Int, name: String) -> Result<Void, MeetingError> {
+        outcome(run { text(mc_meeting_set_speaker(dir.path, index, name, utcOffset())) }).map { _ in }
+    }
+
+    static func setLanguage(_ dir: URL, to language: String) -> Result<Void, MeetingError> {
+        outcome(run { text(mc_meeting_set_language(dir.path, language, utcOffset())) }).map { _ in }
+    }
+
+    static func parseTranscript(_ markdown: String) -> [Turn] {
+        struct Parsed: Decodable { var segments: [Turn] }
+        let turns = decode(Parsed.self, run { text(mc_transcript_parse(markdown)) })?.segments ?? []
+        return turns.enumerated().map { var t = $1; t.id = $0; return t }
+    }
+
+    enum TranscriptEdit {
+        case text(index: Int, String)
+        case giveToNext(index: Int, people: [String])
+        case delete(index: Int)
+        case title(String)
+
+        fileprivate var json: String {
+            let object: [String: Any] = switch self {
+            case .text(let i, let t): ["op": "text", "index": i, "text": t]
+            case .giveToNext(let i, let p): ["op": "next", "index": i, "people": p]
+            case .delete(let i): ["op": "delete", "index": i]
+            case .title(let t): ["op": "title", "title": t]
+            }
+            return (try? JSONSerialization.data(withJSONObject: object)).map { String(decoding: $0, as: UTF8.self) } ?? "{}"
+        }
+    }
+
+    static func edit(_ markdown: String, _ edit: TranscriptEdit) -> String? {
+        run { text(mc_transcript_edit(markdown, edit.json)) }
+    }
+
+    static func findTurns(in markdown: String, query: String) -> [Int] {
+        decode([Int].self, run { text(mc_transcript_find(markdown, query)) }) ?? []
+    }
+
+    static func stepMatch(_ matches: [Int], current: Int?, forward: Bool, fromLine: Int) -> Int? {
+        let list = matches.map(Int64.init)
+        let found = run { list.withUnsafeBufferPointer { mc_find_step($0.baseAddress, $0.count, Int64(current ?? -1), forward, Int64(fromLine)) } }
+        return found < 0 ? nil : Int(found)
+    }
+
+    static func turnIndex(at positionMs: Int, starts: [Int]) -> Int? {
+        let list = starts.map(Int64.init)
+        let found = run { list.withUnsafeBufferPointer { mc_segment_at($0.baseAddress, $0.count, Int64(positionMs)) } }
+        return found < 0 ? nil : Int(found)
+    }
+
+    static func plainTranscript(_ markdown: String) -> String { run { text(mc_transcript_plain(markdown)) } ?? "" }
+
+    // MARK: Waveform
+
+    /// Frames per kept peak: 50 ms at 48 kHz (`waveform::FRAMES_PER_PEAK`).
+    static let framesPerPeak = 2_400
+
+    static func blockPeaks(_ samples: UnsafeBufferPointer<Float>) -> [Float] {
+        let capacity = samples.count / framesPerPeak + 1
+        var out = [Float](repeating: 0, count: capacity)
+        let n = out.withUnsafeMutableBufferPointer { mc_block_peaks(samples.baseAddress, samples.count, framesPerPeak, $0.baseAddress, capacity) }
+        return Array(out.prefix(n))
+    }
+
+    static func peakColumns(_ peaks: [Float], from: Double, to: Double, columns: Int) -> [Float] {
+        guard columns > 0 else { return [] }
+        var out = [Float](repeating: 0, count: columns)
+        peaks.withUnsafeBufferPointer { p in out.withUnsafeMutableBufferPointer { mc_peak_columns(p.baseAddress, p.count, from, to, $0.baseAddress, columns) } }
+        return out
+    }
+
+    // MARK: Trim
+
+    struct TrimPlan: Decodable, Sendable {
+        var staging: String
+        var folder: String
+        var files: [String]
+        var startUs: Int
+        var durationUs: Int
+    }
+
+    static func trimPrepare(_ dir: URL, startUs: Int, untilUs: Int, title: String) -> Result<TrimPlan, MeetingError> {
+        struct Failure: Decodable { var error: String }
+        let json = run { text(mc_trim_prepare(dir.path, Int64(startUs), Int64(untilUs), title, utcOffset())) }
+        if let failure = decode(Failure.self, json) { return .failure(MeetingError(message: failure.error)) }
+        guard let plan = decode(TrimPlan.self, json) else { return .failure(MeetingError(message: String(localized: "Something went wrong."))) }
+        return .success(plan)
+    }
+
+    /// Gives a finished copy its name and returns its folder.
+    static func finishTrim(_ plan: TrimPlan) -> URL? {
+        run { text(mc_export_finish(plan.staging, plan.folder)) }.map { URL(fileURLWithPath: $0, isDirectory: true) }
     }
 }

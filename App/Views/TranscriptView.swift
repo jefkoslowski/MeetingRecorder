@@ -1,0 +1,188 @@
+import AppKit
+import SwiftUI
+
+/// The transcript as columns (time, speaker, text). A click plays from a line; a line under the pointer
+/// offers edit in place, give to the next speaker and delete, and every change can be undone.
+struct TranscriptView: View {
+    @Bindable var model: MeetingModel
+    @Environment(\.undoManager) private var undoManager
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack(alignment: .firstTextBaseline, spacing: 12) {
+                Text("Time").frame(width: TurnRow.timeWidth, alignment: .trailing)
+                Text("Speaker").frame(width: TurnRow.speakerWidth, alignment: .leading)
+                Text("Text").frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .font(.caption).foregroundStyle(.secondary)
+            .padding(.horizontal, 20).padding(.vertical, 6)
+            .accessibilityHidden(true)
+            Divider()
+            if model.turns.isEmpty {
+                empty
+            } else {
+                list
+            }
+        }
+    }
+
+    private var empty: some View {
+        ContentUnavailableView {
+            Label(model.hasTranscript ? "Nothing was said" : "No transcript yet", systemImage: "text.alignleft")
+        } description: {
+            Text(model.hasTranscript ? "No speech was recognized in this meeting." : "This meeting has no transcript.md. Use Transcribe again in the inspector.")
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private var list: some View {
+        ScrollViewReader { proxy in
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 0) {
+                    ForEach(model.turns) { turn in
+                        TurnRow(model: model, turn: turn, undoManager: undoManager)
+                            .id(turn.id)
+                    }
+                }
+                .padding(.vertical, 6)
+            }
+            .onChange(of: model.currentTurn) { _, turn in
+                guard let turn, model.player.isPlaying, model.editingTurn == nil else { return }
+                scroll(proxy, to: turn)
+            }
+            .onChange(of: model.currentMatch) { _, match in
+                if let match { scroll(proxy, to: match) }
+            }
+        }
+    }
+
+    private func scroll(_ proxy: ScrollViewProxy, to id: Int) {
+        if reduceMotion {
+            proxy.scrollTo(id, anchor: .center)
+        } else {
+            withAnimation(.easeInOut(duration: 0.25)) { proxy.scrollTo(id, anchor: .center) }
+        }
+    }
+}
+
+private struct TurnRow: View {
+    static let timeWidth: CGFloat = 64
+    static let speakerWidth: CGFloat = 120
+
+    let model: MeetingModel
+    let turn: Core.Turn
+    let undoManager: UndoManager?
+
+    @State private var hovering = false
+    @State private var editing = false
+    @State private var draft = ""
+    @FocusState private var focused: Bool
+
+    private var isCurrent: Bool { model.currentTurn == turn.id }
+    private var matchState: Int { model.currentMatch == turn.id ? 2 : (model.matches.contains(turn.id) ? 1 : 0) }
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
+            Text(Core.formatElapsed(turn.startMs / 1000))
+                .font(.callout.monospacedDigit()).foregroundStyle(.secondary)
+                .frame(width: Self.timeWidth, alignment: .trailing)
+            Text(turn.speaker)
+                .font(.callout.weight(.semibold)).foregroundStyle(speakerColor).lineLimit(1)
+                .frame(width: Self.speakerWidth, alignment: .leading)
+            Group {
+                if editing {
+                    TextField("Text", text: $draft, axis: .vertical)
+                        .textFieldStyle(.plain).focused($focused)
+                        .padding(4).background(.quaternary, in: RoundedRectangle(cornerRadius: 6))
+                        .onSubmit(commit)
+                        .onKeyPress(.escape) { cancel(); return .handled }
+                        .onChange(of: focused) { _, now in if !now && editing { commit() } }
+                } else {
+                    Text(Self.highlighted(turn.text, query: model.findQuery)).textSelection(.enabled)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            actions
+        }
+        .padding(.horizontal, 20).padding(.vertical, 6)
+        .background(background)
+        .contentShape(Rectangle())
+        .onTapGesture { if !editing { model.play(from: turn) } }
+        .onHover { hovering = $0 }
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(Core.formatElapsed(turn.startMs / 1000)), \(turn.speaker): \(turn.text)")
+        .accessibilityAddTraits(isCurrent ? .isSelected : [])
+        .accessibilityAction(named: "Play from here") { model.play(from: turn) }
+        .accessibilityAction(named: "Edit") { beginEditing() }
+        .accessibilityAction(named: "Give to next speaker") { model.giveToNext(turn: turn.id, undoManager: undoManager) }
+        .accessibilityAction(named: "Delete") { model.delete(turn: turn.id, undoManager: undoManager) }
+    }
+
+    /// Always laid out, so the text does not reflow when the pointer arrives.
+    private var actions: some View {
+        HStack(spacing: 2) {
+            Button { beginEditing() } label: { Label("Edit", systemImage: "pencil") }
+                .help("Edit this line")
+            Button { model.giveToNext(turn: turn.id, undoManager: undoManager) } label: { Label("Give to next speaker", systemImage: "person.line.dotted.person") }
+                .help("Give this line to the next speaker")
+            Button(role: .destructive) { model.delete(turn: turn.id, undoManager: undoManager) } label: { Label("Delete", systemImage: "trash") }
+                .help("Delete this line")
+        }
+        .labelStyle(.iconOnly).buttonStyle(.borderless).controlSize(.small)
+        .opacity(hovering && !editing ? 1 : 0)
+        .allowsHitTesting(hovering && !editing)
+        .accessibilityHidden(true)
+    }
+
+    private var background: some ShapeStyle {
+        switch (matchState, isCurrent) {
+        case (2, _): Color.yellow.opacity(0.35)
+        case (1, _): Color.yellow.opacity(0.14)
+        case (_, true): Color.accentColor.opacity(0.18)
+        default: Color.clear
+        }
+    }
+
+    private var speakerColor: Color {
+        let palette: [Color] = [.accentColor, .orange, .green, .purple, .pink, .teal]
+        return palette[(model.people.firstIndex(of: turn.speaker) ?? 0) % palette.count]
+    }
+
+    private func beginEditing() {
+        draft = turn.text
+        editing = true
+        model.editingTurn = turn.id
+        focused = true
+    }
+
+    private func commit() {
+        guard editing else { return }
+        editing = false
+        model.editingTurn = nil
+        // Lets go of the field editor so Command-Z undoes the edit in the window, not inside the old field.
+        NSApp.keyWindow?.makeFirstResponder(nil)
+        if draft != turn.text { model.edit(turn: turn.id, text: draft, undoManager: undoManager) }
+    }
+
+    private func cancel() {
+        editing = false
+        model.editingTurn = nil
+    }
+
+    /// The text with every match of `query` marked, ignoring case and accents as the core's find does.
+    private static func highlighted(_ text: String, query: String) -> AttributedString {
+        var out = AttributedString(text)
+        let needle = query.trimmingCharacters(in: .whitespaces)
+        guard !needle.isEmpty else { return out }
+        var from = text.startIndex
+        while let found = text.range(of: needle, options: [.caseInsensitive, .diacriticInsensitive], range: from..<text.endIndex) {
+            if let lower = AttributedString.Index(found.lowerBound, within: out), let upper = AttributedString.Index(found.upperBound, within: out) {
+                out[lower..<upper].backgroundColor = .yellow.opacity(0.6)
+                out[lower..<upper].foregroundColor = .black
+            }
+            from = found.upperBound
+        }
+        return out
+    }
+}

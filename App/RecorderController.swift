@@ -281,7 +281,7 @@ final class RecorderController {
         let record = Core.SessionRecord(
             id: UUID().uuidString, title: finalTitle, startedAt: Int(Date.now.timeIntervalSince1970), format: format, language: language,
             tracks: chosen.map { Core.TrackInfo(kind: $0.kind, file: "\($0.kind == .computer ? "computer" : "mic-\(micNumber($0))").raw", deviceName: $0.name) },
-            pid: ProcessInfo.processInfo.processIdentifier)
+            pid: ProcessInfo.processInfo.processIdentifier, youName: Profile.yourName)
         guard let dir = Core.createSession(root: sessionsRoot, record: record) else {
             releaseInputsIfIdle()
             throw RecorderError.cannotStart(String(localized: "its folder could not be created"))

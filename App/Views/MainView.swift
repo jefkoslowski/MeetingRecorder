@@ -1,8 +1,13 @@
 import SwiftUI
 
-struct MainView: View {
+/// The recorder in the detail column: ready, recording or saving. One recording runs at a time, so every
+/// window shows the same state; only the window in front raises the app-wide alerts.
+struct RecorderPane: View {
     @Bindable var controller: RecorderController
     @State private var showOnboarding = false
+    @Environment(\.controlActiveState) private var active
+
+    private var isFront: Bool { active == .key }
 
     var body: some View {
         Group {
@@ -12,16 +17,15 @@ struct MainView: View {
             case .saving: ProgressView("Saving…").controlSize(.large).frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
-        .frame(minWidth: 460, minHeight: 520)
-        .navigationTitle("Meeting Recorder")
+        .navigationTitle("New Recording")
         .sheet(isPresented: $showOnboarding) { OnboardingView(controller: controller) }
         .onAppear { if !controller.onboardingDone { showOnboarding = true } }
-        .alert("Something went wrong", isPresented: Binding(get: { controller.errorMessage != nil }, set: { if !$0 { controller.errorMessage = nil } })) {
+        .alert("Something went wrong", isPresented: Binding(get: { controller.errorMessage != nil && isFront }, set: { if !$0 { controller.errorMessage = nil } })) {
             Button("OK") { controller.errorMessage = nil }
         } message: { Text(controller.errorMessage ?? "") }
         .alert(
             "Unfinished recording found",
-            isPresented: Binding(get: { controller.orphans.first != nil && !showOnboarding && controller.phase == .idle }, set: { _ in }),
+            isPresented: Binding(get: { controller.orphans.first != nil && !showOnboarding && controller.phase == .idle && isFront }, set: { _ in }),
             presenting: controller.orphans.first
         ) { record in
             Button("Save") { controller.saveOrphan(record) }

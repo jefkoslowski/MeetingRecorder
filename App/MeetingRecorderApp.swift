@@ -24,9 +24,38 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             do { try controller.stopRecording() } catch { controller.onSaveFinished = nil; return .terminateNow }
             return .terminateLater
         }
+        let hub = TranscriptionHub.shared
+        if hub.isTranscribing {
+            let alert = NSAlert()
+            alert.messageText = String(localized: "Still transcribing")
+            alert.informativeText = String(localized: "The audio is already saved. The transcript is not finished yet.")
+            alert.addButton(withTitle: String(localized: "Keep open"))
+            alert.addButton(withTitle: String(localized: "Quit when done"))
+            alert.addButton(withTitle: String(localized: "Cancel transcription")).hasDestructiveAction = true
+            switch alert.runModal() {
+            case .alertSecondButtonReturn:
+                LibraryWindows.shared.open.forEach { $0.orderOut(nil) }
+            case .alertThirdButtonReturn:
+                hub.cancelAll()
+            default:
+                return .terminateCancel
+            }
+            hub.whenIdle { [controller] in
+                if controller.phase == .saving { controller.onSaveFinished = { NSApp.reply(toApplicationShouldTerminate: true) } } else { NSApp.reply(toApplicationShouldTerminate: true) }
+            }
+            return .terminateLater
+        }
         guard controller.phase == .saving else { return .terminateNow }
         controller.onSaveFinished = { NSApp.reply(toApplicationShouldTerminate: true) }
         return .terminateLater
+    }
+
+    /// A double-click on a `.meeting-recorder` file in Finder.
+    @MainActor func application(_ application: NSApplication, open urls: [URL]) {
+        guard let url = urls.first else { return }
+        OpenRouter.shared.pending = url
+        NSApp.activate()
+        if !LibraryWindows.shared.bringForward() { RecorderController.shared.showMainWindow() }
     }
 }
 
@@ -36,13 +65,14 @@ struct MeetingRecorderApp: App {
     private let controller = RecorderController.shared
 
     var body: some Scene {
-        Window("Meeting Recorder", id: "main") {
-            MainView(controller: controller)
+        // A window group so Command-N opens another window; one recording runs at a time, shared by all of them.
+        WindowGroup("Meeting Recorder", id: "main") {
+            LibraryWindow(controller: controller)
         }
         .windowResizability(.contentMinSize)
-        .defaultSize(width: 480, height: 560)
+        .defaultSize(width: 1_080, height: 680)
         .commands {
-            CommandGroup(replacing: .newItem) {}
+            MeetingCommands()
             CommandMenu("Recording") {
                 Button("Start Recording") { controller.start() }
                     .keyboardShortcut("r", modifiers: .command).disabled(controller.phase != .idle)

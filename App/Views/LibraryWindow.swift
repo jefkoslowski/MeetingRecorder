@@ -1,0 +1,285 @@
+import AppKit
+import CoreSpotlight
+import SwiftUI
+
+enum Destination: Hashable {
+    case recorder
+    /// A meeting folder's path.
+    case meeting(String)
+}
+
+/// What the menu bar commands act on in the window in front.
+struct MeetingActions {
+    var hasMeeting: Bool
+    var hasTranscript: Bool
+    var hasSelection: Bool
+    var isPlaying: Bool
+    var togglePlay: () -> Void
+    var copyTranscript: () -> Void
+    var showInFinder: () -> Void
+    var saveSelection: () -> Void
+    var find: () -> Void
+    var findNext: () -> Void
+    var findPrevious: () -> Void
+    var toggleInspector: () -> Void
+}
+
+struct MeetingActionsKey: FocusedValueKey { typealias Value = MeetingActions }
+extension FocusedValues {
+    var meetingActions: MeetingActions? {
+        get { self[MeetingActionsKey.self] }
+        set { self[MeetingActionsKey.self] = newValue }
+    }
+}
+
+/// The main window, in the style of Voice Memos: the library in a sidebar, the meeting in the detail and an inspector.
+struct LibraryWindow: View {
+    @Bindable var controller: RecorderController
+    private let library = LibraryModel.shared
+    private let router = OpenRouter.shared
+    private let hub = TranscriptionHub.shared
+
+    @State private var destination: Destination? = .recorder
+    @State private var model: MeetingModel?
+    @State private var selection: ClosedRange<Double>?
+    @State private var saveName = ""
+    @State private var askingName = false
+    @State private var saving = false
+    @State private var saveError: String?
+    @AppStorage("inspectorShown") private var inspectorShown = true
+    @State private var returnMonitor: Any?
+    @FocusState private var searchFocused: Bool
+    @Environment(\.undoManager) private var undoManager
+    @Environment(\.controlActiveState) private var activeState
+
+    var body: some View {
+        NavigationSplitView {
+            Sidebar(controller: controller, library: library, destination: $destination)
+                .navigationSplitViewColumnWidth(min: 220, ideal: 260, max: 360)
+        } detail: {
+            detail
+        }
+        .frame(minWidth: 720, minHeight: 520)
+        .background(WindowHook(controller: controller))
+        .focusedSceneValue(\.meetingActions, actions)
+        .onChange(of: destination) { _, new in open(new) }
+        .onChange(of: library.generation) { model?.reload(); dropGoneMeeting() }
+        .onChange(of: controller.lastSaved) { _, saved in
+            if destination == .recorder, let saved { destination = .meeting(saved.path) }
+        }
+        .onChange(of: router.pending) { _, url in takePending(url) }
+        .onChange(of: activeState) { _, _ in takePending(router.pending) }
+        .onAppear { takePending(router.pending) }
+        .onContinueUserActivity(CSSearchableItemActionType) { activity in
+            if let id = activity.userInfo?[CSSearchableItemActivityIdentifier] as? String { destination = .meeting(id) }
+        }
+        .alert("Save as new meeting", isPresented: $askingName) {
+            TextField("Name", text: $saveName)
+            Button("Save") { saveSelection() }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("The selected part is copied, with its transcript and chapters. The original meeting stays as it is.")
+        }
+        .alert("The copy could not be saved", isPresented: Binding(get: { saveError != nil }, set: { if !$0 { saveError = nil } })) {
+            Button("OK") { saveError = nil }
+        } message: { Text(saveError ?? "") }
+        .alert("Something went wrong", isPresented: Binding(get: { model?.errorMessage != nil }, set: { if !$0 { model?.errorMessage = nil } })) {
+            Button("OK") { model?.errorMessage = nil }
+        } message: { Text(model?.errorMessage ?? "") }
+    }
+
+    @ViewBuilder
+    private var detail: some View {
+        switch destination {
+        case .none:
+            ContentUnavailableView("Select a meeting", systemImage: "waveform", description: Text("Choose a meeting in the sidebar, or start a new recording."))
+        case .recorder:
+            RecorderPane(controller: controller)
+        case .meeting:
+            if let model {
+                MeetingDetailView(model: model, inspectorShown: $inspectorShown, selection: $selection) { askForName() }
+                    .searchable(text: Bindable(model).findQuery, prompt: Text("Find in transcript"))
+                    .searchFocused($searchFocused)
+                    .onSubmit(of: .search) { step(forward: true) }
+                    .toolbar { toolbar(for: model) }
+                    .inspector(isPresented: $inspectorShown) {
+                        InspectorView(model: model) { destination = .meeting($0.path) }
+                            .inspectorColumnWidth(min: 260, ideal: 300, max: 400)
+                    }
+                    .onAppear { installReturnMonitor() }
+                    .onDisappear { removeReturnMonitor() }
+            }
+        }
+    }
+
+    @ToolbarContentBuilder
+    private func toolbar(for model: MeetingModel) -> some ToolbarContent {
+        ToolbarItemGroup {
+            Button { model.copyTranscript() } label: { Label("Copy Transcript", systemImage: "doc.on.doc") }
+                .help("Copy the transcript")
+                .disabled(!model.hasTranscript)
+            if model.hasTranscript {
+                ShareLink(item: model.transcriptURL) { Label("Share", systemImage: "square.and.arrow.up") }
+                    .help("Share the transcript")
+            }
+            Button { NSWorkspace.shared.activateFileViewerSelecting([model.url]) } label: { Label("Show in Finder", systemImage: "folder") }
+                .help("Show the meeting in Finder")
+        }
+        ToolbarItem {
+            Button { inspectorShown.toggle() } label: { Label("Inspector", systemImage: "sidebar.trailing") }
+                .help("Show or hide the inspector")
+        }
+    }
+
+    // MARK: Actions
+
+    private var actions: MeetingActions {
+        MeetingActions(
+            hasMeeting: model != nil && destination != .recorder,
+            hasTranscript: model?.hasTranscript == true,
+            hasSelection: selection != nil,
+            isPlaying: model?.player.isPlaying == true,
+            togglePlay: { model?.player.toggle() },
+            copyTranscript: { model?.copyTranscript() },
+            showInFinder: { if let url = model?.url { NSWorkspace.shared.activateFileViewerSelecting([url]) } },
+            saveSelection: { askForName() },
+            find: { searchFocused = true },
+            findNext: { step(forward: true) },
+            findPrevious: { step(forward: false) },
+            toggleInspector: { inspectorShown.toggle() }
+        )
+    }
+
+    private func open(_ destination: Destination?) {
+        selection = nil
+        guard case .meeting(let path) = destination else {
+            model?.player.pause()
+            if destination == nil || destination == .recorder { model = nil }
+            return
+        }
+        if model?.url.path == path { return }
+        model?.player.pause()
+        model = MeetingModel(url: URL(fileURLWithPath: path, isDirectory: true))
+    }
+
+    private func takePending(_ url: URL?) {
+        // Only the key window takes it, so one opened file does not land in every window.
+        guard let url, activeState == .key else { return }
+        router.pending = nil
+        guard let info = Core.openMeeting(url) else { return }
+        destination = .meeting(info.dir)
+    }
+
+    private func dropGoneMeeting() {
+        if model?.unreadable == true, case .meeting = destination { destination = nil }
+    }
+
+    private func step(forward: Bool) {
+        guard let model, model.matches.isEmpty == false else { return }
+        model.stepMatch(forward: forward)
+    }
+
+    private func askForName() {
+        guard let model, let range = selection else { return }
+        saveName = String(localized: "\(model.title) (selected)")
+        _ = range
+        askingName = true
+    }
+
+    private func saveSelection() {
+        guard let model, let range = selection, !saving else { return }
+        let name = saveName.trimmingCharacters(in: .whitespaces)
+        guard !name.isEmpty else { return }
+        saving = true
+        let source = model.url
+        Task {
+            let result = await MeetingTrimmer.save(meeting: source, from: range.lowerBound, to: range.upperBound, title: name)
+            saving = false
+            switch result {
+            case .success(let folder):
+                self.selection = nil
+                library.reload()
+                destination = .meeting(folder.path)
+            case .failure(let error):
+                saveError = error.localizedDescription
+            }
+        }
+    }
+
+    /// Shift-Return in the find field goes to the previous match; the search field itself handles Return.
+    private func installReturnMonitor() {
+        guard returnMonitor == nil else { return }
+        returnMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+            guard event.keyCode == 36, event.modifierFlags.contains(.shift),
+                  event.modifierFlags.isDisjoint(with: [.command, .option, .control]),
+                  event.window?.isKeyWindow == true, let model, !model.findQuery.isEmpty, model.editingTurn == nil
+            else { return event }
+            MainActor.assumeIsolated { step(forward: false) }
+            return nil
+        }
+    }
+
+    private func removeReturnMonitor() {
+        if let returnMonitor { NSEvent.removeMonitor(returnMonitor) }
+        returnMonitor = nil
+    }
+}
+
+private struct Sidebar: View {
+    let controller: RecorderController
+    let library: LibraryModel
+    @Binding var destination: Destination?
+
+    var body: some View {
+        List(selection: $destination) {
+            Section {
+                Label {
+                    Text(controller.isRecording ? "Recording \(controller.clock)" : "New Recording")
+                } icon: {
+                    Image(systemName: controller.isRecording ? "record.circle.fill" : "record.circle").foregroundStyle(.red)
+                }
+                .tag(Destination.recorder)
+            }
+            if library.rows.isEmpty {
+                Section { Text("No meetings yet").foregroundStyle(.secondary) }
+            }
+            ForEach(library.days) { day in
+                Section(Self.title(of: day)) {
+                    ForEach(day.rows) { row in
+                        MeetingRow(row: row)
+                            .tag(Destination.meeting(row.path))
+                            .contextMenu {
+                                Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([row.url]) }
+                            }
+                    }
+                }
+            }
+        }
+        .listStyle(.sidebar)
+        .navigationTitle("Meeting Recorder")
+    }
+
+    private static func title(of day: LibraryModel.Day) -> String {
+        guard let date = day.date else { return day.id }
+        if Calendar.current.isDateInToday(date) { return String(localized: "Today") }
+        if Calendar.current.isDateInYesterday(date) { return String(localized: "Yesterday") }
+        return date.formatted(.dateTime.weekday(.wide).day().month(.wide).year())
+    }
+}
+
+private struct MeetingRow: View {
+    let row: Core.LibraryRow
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(row.title).lineLimit(1)
+            Text(subtitle).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private var subtitle: String {
+        let time = Date(timeIntervalSince1970: TimeInterval(row.startedAt)).formatted(date: .omitted, time: .shortened)
+        return row.durationSecs > 0 ? "\(time) · \(Core.formatElapsed(row.durationSecs))" : time
+    }
+}

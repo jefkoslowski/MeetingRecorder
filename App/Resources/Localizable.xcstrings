@@ -1,6 +1,50 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "%@ (selected)": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ (seleção)"
+          }
+        }
+      }
+    },
+    "%@ / %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ / %@"
+          }
+        }
+      }
+    },
+    "%@ of %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ de %@"
+          }
+        }
+      }
+    },
+    "%@, %@: %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@, %@: %@"
+          }
+        }
+      }
+    },
     "A recording is already in progress.": {
       "extractionState": "manual",
       "localizations": {
@@ -67,6 +111,17 @@
         }
       }
     },
+    "Back 15 seconds": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voltar 15 segundos"
+          }
+        }
+      }
+    },
     "Cancel": {
       "extractionState": "manual",
       "localizations": {
@@ -74,6 +129,72 @@
           "stringUnit": {
             "state": "translated",
             "value": "Cancelar"
+          }
+        }
+      }
+    },
+    "Cancel Transcription": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancelar transcrição"
+          }
+        }
+      }
+    },
+    "Cancel transcription": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancelar transcrição"
+          }
+        }
+      }
+    },
+    "Chapters": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Capítulos"
+          }
+        }
+      }
+    },
+    "Choose a meeting in the sidebar, or start a new recording.": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escolha uma reunião na barra lateral ou comece uma nova gravação."
+          }
+        }
+      }
+    },
+    "Clear selection": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Limpar seleção"
+          }
+        }
+      }
+    },
+    "Closing stops the meeting. The audio is saved, then the window closes.": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fechar encerra a reunião. O áudio é salvo e depois a janela fecha."
           }
         }
       }
@@ -122,6 +243,83 @@
         }
       }
     },
+    "Copy Transcript": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copiar transcrição"
+          }
+        }
+      }
+    },
+    "Copy the transcript": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copiar a transcrição"
+          }
+        }
+      }
+    },
+    "Date": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Data"
+          }
+        }
+      }
+    },
+    "Delete": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Excluir"
+          }
+        }
+      }
+    },
+    "Delete Line": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Excluir linha"
+          }
+        }
+      }
+    },
+    "Delete this line": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Excluir esta linha"
+          }
+        }
+      }
+    },
+    "Detect automatically": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Detectar automaticamente"
+          }
+        }
+      }
+    },
     "Discard": {
       "extractionState": "manual",
       "localizations": {
@@ -144,6 +342,50 @@
         }
       }
     },
+    "Duration": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Duração"
+          }
+        }
+      }
+    },
+    "Edit": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Editar"
+          }
+        }
+      }
+    },
+    "Edit Transcript": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Editar transcrição"
+          }
+        }
+      }
+    },
+    "Edit this line": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Editar esta linha"
+          }
+        }
+      }
+    },
     "Elapsed time %@": {
       "extractionState": "manual",
       "localizations": {
@@ -151,6 +393,105 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tempo decorrido %@"
+          }
+        }
+      }
+    },
+    "Find Next": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buscar próximo"
+          }
+        }
+      }
+    },
+    "Find Previous": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buscar anterior"
+          }
+        }
+      }
+    },
+    "Find in Transcript": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buscar na transcrição"
+          }
+        }
+      }
+    },
+    "Find in transcript": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buscar na transcrição"
+          }
+        }
+      }
+    },
+    "Finish in the background": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Terminar em segundo plano"
+          }
+        }
+      }
+    },
+    "Forward 15 seconds": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Avançar 15 segundos"
+          }
+        }
+      }
+    },
+    "Give this line to the next speaker": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Passar esta linha ao próximo falante"
+          }
+        }
+      }
+    },
+    "Give to Next Speaker": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Passar ao próximo falante"
+          }
+        }
+      }
+    },
+    "Give to next speaker": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Passar ao próximo falante"
           }
         }
       }
@@ -188,6 +529,17 @@
         }
       }
     },
+    "Inspector": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inspetor"
+          }
+        }
+      }
+    },
     "It records your microphone and the audio your Mac plays as two separate tracks, and saves them in your Documents folder. Everything stays on this Mac.": {
       "extractionState": "manual",
       "localizations": {
@@ -195,6 +547,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ele grava seu microfone e o áudio que o Mac reproduz em duas faixas separadas e salva na pasta Documentos. Tudo fica neste Mac."
+          }
+        }
+      }
+    },
+    "Its folder was moved or deleted.": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A pasta dela foi movida ou excluída."
+          }
+        }
+      }
+    },
+    "Keep open": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Manter aberto"
           }
         }
       }
@@ -309,6 +683,28 @@
         }
       }
     },
+    "New Recording": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nova gravação"
+          }
+        }
+      }
+    },
+    "No chapters yet.": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ainda sem capítulos."
+          }
+        }
+      }
+    },
     "No computer audio heard yet": {
       "extractionState": "manual",
       "localizations": {
@@ -327,6 +723,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Nenhuma entrada disponível para gravar. Permita o acesso ao microfone ou conecte um microfone."
+          }
+        }
+      }
+    },
+    "No meetings yet": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nenhuma reunião ainda"
           }
         }
       }
@@ -364,6 +771,28 @@
         }
       }
     },
+    "No speech was recognized in this meeting.": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nenhuma fala foi reconhecida nesta reunião."
+          }
+        }
+      }
+    },
+    "No transcript yet": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ainda sem transcrição"
+          }
+        }
+      }
+    },
     "Not recording": {
       "extractionState": "manual",
       "localizations": {
@@ -382,6 +811,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Nada foi gravado."
+          }
+        }
+      }
+    },
+    "Nothing was said": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nada foi dito"
           }
         }
       }
@@ -463,6 +903,50 @@
         }
       }
     },
+    "Play": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tocar"
+          }
+        }
+      }
+    },
+    "Play from here": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tocar a partir daqui"
+          }
+        }
+      }
+    },
+    "Playback": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reprodução"
+          }
+        }
+      }
+    },
+    "Playback could not start: %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível iniciar a reprodução: %@"
+          }
+        }
+      }
+    },
     "Quit Meeting Recorder": {
       "extractionState": "manual",
       "localizations": {
@@ -470,6 +954,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Encerrar o Meeting Recorder"
+          }
+        }
+      }
+    },
+    "Quit when done": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sair ao terminar"
           }
         }
       }
@@ -492,6 +987,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Gravando"
+          }
+        }
+      }
+    },
+    "Recording %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gravando %@"
           }
         }
       }
@@ -562,6 +1068,39 @@
         }
       }
     },
+    "Save Selection as New Meeting…": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Salvar seleção como nova reunião…"
+          }
+        }
+      }
+    },
+    "Save as New Meeting…": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Salvar como nova reunião…"
+          }
+        }
+      }
+    },
+    "Save as new meeting": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Salvar como nova reunião"
+          }
+        }
+      }
+    },
     "Saved": {
       "extractionState": "manual",
       "localizations": {
@@ -584,6 +1123,28 @@
         }
       }
     },
+    "Select a meeting": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Selecione uma reunião"
+          }
+        }
+      }
+    },
+    "Selected %@–%@": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seleção %@–%@"
+          }
+        }
+      }
+    },
     "Separate files": {
       "extractionState": "manual",
       "localizations": {
@@ -591,6 +1152,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Arquivos separados"
+          }
+        }
+      }
+    },
+    "Share": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Compartilhar"
+          }
+        }
+      }
+    },
+    "Share the transcript": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Compartilhar a transcrição"
           }
         }
       }
@@ -628,6 +1211,28 @@
         }
       }
     },
+    "Show or hide the inspector": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostrar ou ocultar o inspetor"
+          }
+        }
+      }
+    },
+    "Show the meeting in Finder": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostrar a reunião no Finder"
+          }
+        }
+      }
+    },
     "Something went wrong": {
       "extractionState": "manual",
       "localizations": {
@@ -635,6 +1240,50 @@
           "stringUnit": {
             "state": "translated",
             "value": "Algo deu errado"
+          }
+        }
+      }
+    },
+    "Something went wrong.": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Algo deu errado."
+          }
+        }
+      }
+    },
+    "Speaker": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Falante"
+          }
+        }
+      }
+    },
+    "Speakers": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Falantes"
+          }
+        }
+      }
+    },
+    "Speakers given the same name are one person.": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Falantes com o mesmo nome são a mesma pessoa."
           }
         }
       }
@@ -694,6 +1343,17 @@
         }
       }
     },
+    "Still transcribing": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ainda transcrevendo"
+          }
+        }
+      }
+    },
     "Stop": {
       "extractionState": "manual",
       "localizations": {
@@ -712,6 +1372,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Parar gravação"
+          }
+        }
+      }
+    },
+    "Stop and close": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parar e fechar"
           }
         }
       }
@@ -749,6 +1420,17 @@
         }
       }
     },
+    "Text": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Texto"
+          }
+        }
+      }
+    },
     "The Mac's audio could not be captured (error %d).": {
       "extractionState": "manual",
       "localizations": {
@@ -771,6 +1453,17 @@
         }
       }
     },
+    "The audio is already saved. The transcript is not finished yet.": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O áudio já está salvo. A transcrição ainda não terminou."
+          }
+        }
+      }
+    },
     "The audio recorded so far will be deleted. This cannot be undone.": {
       "extractionState": "manual",
       "localizations": {
@@ -778,6 +1471,39 @@
           "stringUnit": {
             "state": "translated",
             "value": "O áudio gravado até agora será apagado. Esta ação não pode ser desfeita."
+          }
+        }
+      }
+    },
+    "The copy could not be saved": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível salvar a cópia"
+          }
+        }
+      }
+    },
+    "The copy could not be saved.": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível salvar a cópia."
+          }
+        }
+      }
+    },
+    "The copy could not be saved: %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível salvar a cópia: %@"
           }
         }
       }
@@ -826,6 +1552,28 @@
         }
       }
     },
+    "The selected part is copied, with its transcript and chapters. The original meeting stays as it is.": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A parte selecionada é copiada, com a transcrição e os capítulos. A reunião original continua como está."
+          }
+        }
+      }
+    },
+    "The transcript could not be saved: %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível salvar a transcrição: %@"
+          }
+        }
+      }
+    },
     "There is no recording in progress.": {
       "extractionState": "manual",
       "localizations": {
@@ -833,6 +1581,39 @@
           "stringUnit": {
             "state": "translated",
             "value": "Não há nenhuma gravação em andamento."
+          }
+        }
+      }
+    },
+    "This meeting has no transcript.md. Use Transcribe again in the inspector.": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta reunião não tem transcript.md. Use Transcrever de novo no inspetor."
+          }
+        }
+      }
+    },
+    "This meeting is no longer there": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta reunião não está mais aqui"
+          }
+        }
+      }
+    },
+    "This meeting’s audio could not be opened: %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível abrir o áudio desta reunião: %@"
           }
         }
       }
@@ -848,6 +1629,28 @@
         }
       }
     },
+    "Time": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tempo"
+          }
+        }
+      }
+    },
+    "Today": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hoje"
+          }
+        }
+      }
+    },
     "Toggle Compact Panel": {
       "extractionState": "manual",
       "localizations": {
@@ -855,6 +1658,61 @@
           "stringUnit": {
             "state": "translated",
             "value": "Alternar painel compacto"
+          }
+        }
+      }
+    },
+    "Toggle Inspector": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alternar inspetor"
+          }
+        }
+      }
+    },
+    "Transcribe Again": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transcrever de novo"
+          }
+        }
+      }
+    },
+    "Transcribing…": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transcrevendo…"
+          }
+        }
+      }
+    },
+    "Transcript": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transcrição"
+          }
+        }
+      }
+    },
+    "Transcription is not available in this version of the app yet.": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A transcrição ainda não está disponível nesta versão do app."
           }
         }
       }
@@ -870,6 +1728,17 @@
         }
       }
     },
+    "Waveform": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Forma de onda"
+          }
+        }
+      }
+    },
     "Welcome to Meeting Recorder": {
       "extractionState": "manual",
       "localizations": {
@@ -877,6 +1746,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Bem-vindo ao Meeting Recorder"
+          }
+        }
+      }
+    },
+    "Yesterday": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ontem"
           }
         }
       }
