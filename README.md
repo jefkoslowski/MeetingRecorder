@@ -79,13 +79,25 @@ unless the build was signed with the same certificate as before.
 ### Making the disk image
 
 ```sh
-scripts/make-dmg.sh                          # build/Meeting-Recorder-<version>.dmg, signed ad hoc
-SIGN_IDENTITY="My Certificate" scripts/make-dmg.sh   # app and DMG signed with a code-signing certificate from your keychain
+scripts/make-dmg.sh      # build/Meeting-Recorder-<version>.dmg, signed ad hoc
 ```
 
-The script builds Release with the hardened runtime and no debugger entitlement, checks the signature and packs the
-app with an Applications link. It stops if the named certificate does not exist. It touches no keychain unless
-you name a certificate. A self-made certificate keeps granted permissions across updates; an ad hoc signature does not.
+An ad hoc signature changes with every build, so macOS asks for microphone and system-audio access again after each
+update. To keep those permissions, sign every release with the same self-made certificate:
+
+```sh
+scripts/release-keys.sh ~/MeetingRecorderRelease      # once: certificate, keychain and password in that folder
+SIGN_KEYCHAIN=~/MeetingRecorderRelease/release.keychain-db scripts/make-dmg.sh
+```
+
+`release-keys.sh` makes a 10-year certificate named "Meeting Recorder Release" in a keychain of its own, kept off your
+login keychain and its search list. Keep the folder outside the repository and back it up: a new certificate is a new
+identity to macOS. `make-dmg.sh` puts that keychain on the search list only while `codesign` runs and then puts the list
+back. `SIGN_IDENTITY="Name or SHA-1" scripts/make-dmg.sh` signs with a certificate already in your own keychains instead.
+
+The script builds Release with the hardened runtime and no debugger entitlement, signs the app and the disk image
+(no timestamp server, no notarization), checks the signature and packs the app with an Applications link. It stops if the
+named certificate is missing or expired. It reads no keychain unless you give `SIGN_KEYCHAIN` or `SIGN_IDENTITY`.
 
 ### From source
 
