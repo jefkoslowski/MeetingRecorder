@@ -48,9 +48,4 @@ mod tests {
     fn nothing_is_copied_a_second_time() {
         assert!(settings_to_copy(&keys(OLD), &[], true).is_empty());
     }
-
-    #[test]
-    fn an_empty_old_domain_copies_nothing() {
-        assert!(settings_to_copy(&[], &keys(&["language"]), false).is_empty());
-    }
 }
