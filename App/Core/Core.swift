@@ -258,13 +258,13 @@ enum Core {
         run { text(mc_tx_markdown(title, date, transcriptJSON)) } ?? ""
     }
 
-    struct Turn: Decodable, Sendable { var speaker: Int; var start: Double; var end: Double }
+    struct SpeakerTurn: Decodable, Sendable { var speaker: Int; var start: Double; var end: Double }
 
     /// Speaker turns numbered by first appearance, from the speaker model's raw stretches.
-    static func turns(raw: [(Int64, Int64, Int32)], speakers: Int) -> [Turn] {
+    static func turns(raw: [(Int64, Int64, Int32)], speakers: Int) -> [SpeakerTurn] {
         let text = "[" + raw.map { "[\($0.0),\($0.1),\($0.2)]" }.joined(separator: ",") + "]"
         guard let out = run({ Core.text(mc_diarize_turns(text, Int32(speakers))) }) else { return [] }
-        return (try? JSONDecoder().decode([Turn].self, from: Data(out.utf8))) ?? []
+        return (try? JSONDecoder().decode([SpeakerTurn].self, from: Data(out.utf8))) ?? []
     }
 
     /// Writes transcript.md and updates the manifest of a meeting folder; returns an error message, or nil.
