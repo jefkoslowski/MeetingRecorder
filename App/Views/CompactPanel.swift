@@ -43,7 +43,7 @@ struct CompactView: View {
         GlassEffectContainer {
             HStack(spacing: 10) {
                 if controller.isRecording {
-                    Image(nsImage: MenuBarLabel.redDot)
+                    Image(nsImage: MenuBarLabel.redDot).accessibilityHidden(true)
                     Text(controller.clock).font(.title3.monospacedDigit())
                     VStack(spacing: 3) {
                         ForEach(controller.inputNames, id: \.id) { input in

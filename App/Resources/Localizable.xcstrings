@@ -2640,6 +2640,39 @@
           }
         }
       }
+    },
+    "%@ level": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nível de %@"
+          }
+        }
+      }
+    },
+    "%lld percent": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld por cento"
+          }
+        }
+      }
+    },
+    "Adjust to move 5 seconds. Left and right arrow keys also move.": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajuste para avançar ou voltar 5 segundos. As setas para a esquerda e para a direita também movem."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

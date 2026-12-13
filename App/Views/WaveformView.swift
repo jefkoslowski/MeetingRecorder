@@ -16,6 +16,7 @@ struct MeetingWaveform: View {
     /// The chapter marker under the pointer, whose title is shown above the waveform.
     @State private var hovered: (chapter: Core.Chapter, x: CGFloat)?
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.colorSchemeContrast) private var contrast
 
     private var upper: [Float] { micPeaks.isEmpty ? mixPeaks : micPeaks }
     private var lower: [Float] { computerPeaks.isEmpty ? mixPeaks : computerPeaks }
@@ -66,8 +67,12 @@ struct MeetingWaveform: View {
                     }
             )
         }
+        .focusable()
+        .onKeyPress(.leftArrow) { onSeek(max(position - 5, 0)); return .handled }
+        .onKeyPress(.rightArrow) { onSeek(min(position + 5, duration)); return .handled }
         .accessibilityElement()
         .accessibilityLabel("Waveform")
+        .accessibilityHint("Adjust to move 5 seconds. Left and right arrow keys also move.")
         .accessibilityValue("\(Core.formatElapsed(Int(position))) of \(Core.formatElapsed(Int(duration)))")
         .accessibilityAdjustableAction { direction in
             switch direction {
@@ -95,7 +100,8 @@ struct MeetingWaveform: View {
         let mid = size.height / 2
         let barWidth: CGFloat = 2, gap: CGFloat = 1
         let columns = max(Int(size.width / (barWidth + gap)), 1)
-        let unplayed = Color.secondary.opacity(scheme == .dark ? 0.55 : 0.5)
+        let more = contrast == .increased
+        let unplayed = Color.secondary.opacity(more ? 0.95 : (scheme == .dark ? 0.55 : 0.5))
         let playedFraction = duration > 0 ? CGFloat(position / duration) : 0
         let micColumns = Core.peakColumns(upper, from: 0, to: 1, columns: columns)
         let macColumns = Core.peakColumns(lower, from: 0, to: 1, columns: columns)
@@ -107,16 +113,16 @@ struct MeetingWaveform: View {
             context.fill(Path(roundedRect: CGRect(x: x, y: mid - up, width: barWidth, height: up), cornerRadius: 1), with: .color(played ? .accentColor : unplayed))
             context.fill(Path(roundedRect: CGRect(x: x, y: mid, width: barWidth, height: down), cornerRadius: 1), with: .color(played ? .green : unplayed.opacity(0.8)))
         }
-        context.fill(Path(CGRect(x: 0, y: mid - 0.5, width: size.width, height: 1)), with: .color(.primary.opacity(0.35)))
+        context.fill(Path(CGRect(x: 0, y: mid - 0.5, width: size.width, height: 1)), with: .color(.primary.opacity(more ? 0.8 : 0.35)))
         if let selection, duration > 0 {
             let a = size.width * CGFloat(selection.lowerBound / duration), b = size.width * CGFloat(selection.upperBound / duration)
-            context.fill(Path(CGRect(x: a, y: 0, width: max(b - a, 1), height: size.height)), with: .color(.accentColor.opacity(0.22)))
+            context.fill(Path(CGRect(x: a, y: 0, width: max(b - a, 1), height: size.height)), with: .color(.accentColor.opacity(more ? 0.4 : 0.22)))
             for edge in [a, b] { context.fill(Path(CGRect(x: edge - 1, y: 0, width: 2, height: size.height)), with: .color(.accentColor)) }
         }
         if duration > 0 {
             for chapter in chapters {
                 let x = size.width * CGFloat(Double(chapter.startMs) / 1000 / duration)
-                context.fill(Path(CGRect(x: x - 0.5, y: 0, width: 1, height: size.height)), with: .color(.primary.opacity(0.25)))
+                context.fill(Path(CGRect(x: x - 0.5, y: 0, width: 1, height: size.height)), with: .color(.primary.opacity(more ? 0.7 : 0.25)))
                 var flag = Path()
                 flag.move(to: CGPoint(x: x - 4, y: 0)); flag.addLine(to: CGPoint(x: x + 4, y: 0)); flag.addLine(to: CGPoint(x: x, y: 6)); flag.closeSubpath()
                 context.fill(flag, with: .color(.orange))

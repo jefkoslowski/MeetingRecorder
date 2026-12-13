@@ -106,6 +106,8 @@ private struct TurnRow: View {
     @State private var editing = false
     @State private var draft = ""
     @FocusState private var focused: Bool
+    @FocusState private var rowFocused: Bool
+    @Environment(\.colorSchemeContrast) private var contrast
 
     private var isCurrent: Bool { model.currentTurn == turn.id }
     private var matchState: Int { model.currentMatch == turn.id ? 2 : (model.matches.contains(turn.id) ? 1 : 0) }
@@ -135,9 +137,19 @@ private struct TurnRow: View {
         }
         .padding(.horizontal, 20).padding(.vertical, 6)
         .background(background)
+        .overlay { if rowFocused { RoundedRectangle(cornerRadius: 4).stroke(Color.accentColor, lineWidth: 2).padding(.horizontal, 8) } }
         .contentShape(Rectangle())
         .onTapGesture { if !editing { model.play(from: turn) } }
         .onHover { hovering = $0 }
+        // The row is a keyboard stop so everything the pointer offers has a key: Return plays, E edits,
+        // N gives the line to the next speaker, Delete removes it.
+        .focusable(!editing)
+        .focused($rowFocused)
+        .onKeyPress(.return) { guard !editing else { return .ignored }; model.play(from: turn); return .handled }
+        .onKeyPress("e") { guard !editing else { return .ignored }; beginEditing(); return .handled }
+        .onKeyPress(.delete) { guard !editing else { return .ignored }; model.delete(turn: turn.id, undoManager: undoManager); return .handled }
+        .onKeyPress(.deleteForward) { guard !editing else { return .ignored }; model.delete(turn: turn.id, undoManager: undoManager); return .handled }
+        .onKeyPress("n") { guard !editing else { return .ignored }; model.giveToNext(turn: turn.id, undoManager: undoManager); return .handled }
         .accessibilityElement(children: .combine)
         .accessibilityLabel("\(Core.formatElapsed(turn.startMs / 1000)), \(turn.speaker): \(turn.text)")
         .accessibilityAddTraits(isCurrent ? .isSelected : [])
@@ -158,16 +170,17 @@ private struct TurnRow: View {
                 .help("Delete this line")
         }
         .labelStyle(.iconOnly).buttonStyle(.borderless).controlSize(.small)
-        .opacity(hovering && !editing ? 1 : 0)
-        .allowsHitTesting(hovering && !editing)
+        .opacity((hovering || rowFocused) && !editing ? 1 : 0)
+        .allowsHitTesting((hovering || rowFocused) && !editing)
         .accessibilityHidden(true)
     }
 
-    private var background: some ShapeStyle {
-        switch (matchState, isCurrent) {
-        case (2, _): Color.yellow.opacity(0.35)
-        case (1, _): Color.yellow.opacity(0.14)
-        case (_, true): Color.accentColor.opacity(0.18)
+    private var background: Color {
+        let more = contrast == .increased
+        return switch (matchState, isCurrent) {
+        case (2, _): Color.yellow.opacity(more ? 0.7 : 0.35)
+        case (1, _): Color.yellow.opacity(more ? 0.4 : 0.14)
+        case (_, true): Color.accentColor.opacity(more ? 0.35 : 0.18)
         default: Color.clear
         }
     }

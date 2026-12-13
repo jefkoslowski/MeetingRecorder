@@ -53,6 +53,51 @@ Requires macOS 26 or later. Microphone and system-audio permissions are asked fo
 onboarding. macOS has no public way to check the system-audio permission; if the computer-audio track
 stays digitally silent the app explains how to allow it in System Settings.
 
+## Install
+
+Requires macOS 26 or later on Apple silicon.
+
+```sh
+xcodebuild -project MeetingRecorder.xcodeproj -scheme MeetingRecorder -configuration Release -derivedDataPath build/rel build
+ditto "build/rel/Build/Products/Release/Meeting Recorder.app" "/Applications/Meeting Recorder.app"
+```
+
+Run `xcodegen generate` first on a fresh clone. The release build is signed ad hoc with the hardened runtime and
+no debugger entitlement. It is not notarized, so it is for the Mac that built it. Copying a new build over the
+old one makes macOS forget the permissions below; allow them again.
+
+## Permissions
+
+The app asks in its first-run screen, with the reason, before macOS shows its own prompt.
+
+| Permission | Why | Where to change it |
+| --- | --- | --- |
+| Microphone | Your side of the meeting | System Settings > Privacy & Security > Microphone |
+| System audio recording | The other people in a call, as its own track | System Settings > Privacy & Security > Screen & System Audio Recording |
+| Camera | Optional `webcam.mp4`, picture only | System Settings > Privacy & Security > Camera |
+| Documents folder | Meetings are saved in `~/Documents/Meetings` | System Settings > Privacy & Security > Files and Folders |
+
+The app is not sandboxed. Its only entitlements are microphone and camera access; system-audio access comes from
+the usage description alone. Nothing is sent over the network by the recorder.
+
+## Usage
+
+1. Press Command-R (Recording > Start Recording), or use the menu bar item or the compact panel (Control-Command-J).
+2. Pause with Control-Command-P, stop with Command-period. Discard asks first.
+3. The meeting appears in the sidebar. Select it to play, read and edit the transcript, and use the inspector
+   (Option-Command-I) for the name, speakers and chapters.
+4. Settings (Command-comma) holds microphones, the coding agent for chapters, and actions.
+
+Keyboard: in the transcript, Tab to a line, then Return plays from it, E edits, N gives it to the next speaker and
+Delete removes it. In the waveform, Left and Right Arrow move 5 seconds and Space plays or pauses.
+
+## Accessibility
+
+VoiceOver reads the waveform's position, each input's level while recording, every transcript line with
+actions for play, edit, give and delete, and the player controls. Everything is reachable from the keyboard.
+Reduce Motion, Reduce Transparency and Increase Contrast are followed: highlights, waveform strokes and
+the live waves get stronger when Increase Contrast is on, and the glass controls turn opaque with Reduce Transparency.
+
 ## Build
 
 The logic is a Rust core (`core/`, a static library) linked into a native Swift app, as in

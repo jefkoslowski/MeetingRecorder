@@ -6,6 +6,7 @@ struct WaveView: View {
     let history: [Double]
     var tint: Color = .accentColor
     var frozen = false
+    @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
         Canvas { context, size in
@@ -15,7 +16,7 @@ struct WaveView: View {
             for (i, v) in values.enumerated() {
                 let h = max(2, CGFloat(v) * size.height)
                 let rect = CGRect(x: CGFloat(i) * step, y: (size.height - h) / 2, width: width, height: h)
-                context.fill(Path(roundedRect: rect, cornerRadius: width / 2), with: .color(tint.opacity(frozen ? 0.4 : 0.9)))
+                context.fill(Path(roundedRect: rect, cornerRadius: width / 2), with: .color(tint.opacity(frozen ? (contrast == .increased ? 0.7 : 0.4) : 1.0)))
             }
         }
         .accessibilityHidden(true)

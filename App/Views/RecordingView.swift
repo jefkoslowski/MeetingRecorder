@@ -3,13 +3,14 @@ import SwiftUI
 struct RecordingView: View {
     @Bindable var controller: RecorderController
     @State private var confirmDiscard = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         VStack(spacing: 20) {
             VStack(spacing: 4) {
                 Text(controller.clock)
                     .font(.system(size: 64, weight: .light, design: .rounded)).monospacedDigit()
-                    .contentTransition(.numericText())
+                    .contentTransition(reduceMotion ? .identity : .numericText())
                     .accessibilityLabel(Text("Elapsed time \(controller.clock)"))
                 Label(controller.phase == .paused ? "Paused" : "Recording", systemImage: controller.phase == .paused ? "pause.circle.fill" : "record.circle.fill")
                     .foregroundStyle(controller.phase == .paused ? Color.secondary : Color.red)
@@ -26,6 +27,9 @@ struct RecordingView: View {
                                     .frame(width: 180, height: 24)
                             }
                         }
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(Text("\(input.name) level"))
+                        .accessibilityValue(controller.phase == .paused ? Text("Paused") : Text("\(Int(((controller.waves[input.id]?.last ?? 0) * 100).rounded())) percent"))
                     }
                     if controller.cameras.isEmpty == false { WebcamRow(controller: controller, showsPicker: false) }
                     if controller.phase == .recording { ForEach(controller.silentMics, id: \.self) { MicrophoneSilentHint(name: $0) } }

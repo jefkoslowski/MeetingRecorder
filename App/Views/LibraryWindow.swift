@@ -75,12 +75,19 @@ struct LibraryWindow: View {
         .onContinueUserActivity(CSSearchableItemActionType) { activity in
             if let id = activity.userInfo?[CSSearchableItemActivityIdentifier] as? String { destination = .meeting(id) }
         }
-        .alert("Save as new meeting", isPresented: $askingName) {
-            TextField("Name", text: $saveName)
-            Button("Save") { saveSelection() }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("The selected part is copied, with its transcript and chapters. The original meeting stays as it is.")
+        .sheet(isPresented: $askingName) {
+            VStack(alignment: .leading, spacing: 12) {
+                Text("Save as new meeting").font(.headline)
+                Text("The selected part is copied, with its transcript and chapters. The original meeting stays as it is.")
+                    .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                TextField("Name", text: $saveName).onSubmit { askingName = false; saveSelection() }
+                HStack {
+                    Spacer()
+                    Button("Cancel", role: .cancel) { askingName = false }.keyboardShortcut(.cancelAction)
+                    Button("Save") { askingName = false; saveSelection() }.keyboardShortcut(.defaultAction).buttonStyle(.borderedProminent)
+                }
+            }
+            .padding(20).frame(width: 380)
         }
         .alert("The copy could not be saved", isPresented: Binding(get: { saveError != nil }, set: { if !$0 { saveError = nil } })) {
             Button("OK") { saveError = nil }
