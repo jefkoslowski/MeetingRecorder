@@ -68,6 +68,7 @@ struct MeetingDetailView: View {
         }
     }
 
+    /// The window's minimum width (1080) less the widest sidebar (280) and inspector (320) leaves this much for the transcript.
     static let transcriptMinWidth: CGFloat = 480
     static let notesMinWidth: CGFloat = 220
 

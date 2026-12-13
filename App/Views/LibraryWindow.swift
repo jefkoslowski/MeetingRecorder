@@ -55,11 +55,11 @@ struct LibraryWindow: View {
     var body: some View {
         NavigationSplitView {
             Sidebar(controller: controller, library: library, destination: $destination)
-                .navigationSplitViewColumnWidth(min: 220, ideal: 260, max: 360)
+                .navigationSplitViewColumnWidth(min: 220, ideal: 260, max: 280)
         } detail: {
             detail
         }
-        .frame(minWidth: 960, minHeight: 560)
+        .frame(minWidth: 1080, minHeight: 560)
         .background(WindowHook(controller: controller))
         .focusedSceneValue(\.meetingActions, actions)
         .onChange(of: destination) { _, new in open(new) }
@@ -119,7 +119,7 @@ struct LibraryWindow: View {
                     .toolbar { toolbar(for: model) }
                     .inspector(isPresented: $inspectorShown) {
                         InspectorView(model: model) { destination = .meeting($0.path) }
-                            .inspectorColumnWidth(min: 260, ideal: 300, max: 400)
+                            .inspectorColumnWidth(min: 260, ideal: 300, max: 320)
                     }
                     .onAppear { installReturnMonitor() }
                     .onDisappear { removeReturnMonitor() }
