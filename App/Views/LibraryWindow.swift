@@ -68,6 +68,8 @@ struct LibraryWindow: View {
             if destination == .recorder, let saved { destination = .meeting(saved.path) }
         }
         .onChange(of: router.pending) { _, url in takePending(url) }
+        // Notes opened from the File menu appear beside the recorder, so the window in front shows it.
+        .onChange(of: NotesStore.shared.openCount) { if activeState == .key { destination = .recorder } }
         .onChange(of: activeState) { _, _ in takePending(router.pending) }
         .onAppear { takePending(router.pending) }
         .onContinueUserActivity(CSSearchableItemActionType) { activity in

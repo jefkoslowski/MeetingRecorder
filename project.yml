@@ -64,6 +64,7 @@ targets:
         CFBundleLocalizations: [en, pt-BR]
         NSMicrophoneUsageDescription: Meeting Recorder records your microphone so your side of the meeting is saved on this Mac.
         NSDocumentsFolderUsageDescription: Meeting Recorder saves each meeting as a folder in your Documents folder.
+        NSCameraUsageDescription: Meeting Recorder records your webcam, picture only, so a meeting can be watched as well as heard on this Mac.
         NSAudioCaptureUsageDescription: Meeting Recorder records the audio your Mac plays, such as the other people in a call, as its own track on this Mac.
         NSHumanReadableCopyright: "Based on omarchy-meeting-recorder by Jankees van Woezik (MIT)."
         UTExportedTypeDeclarations:
@@ -81,6 +82,7 @@ targets:
       path: App/Resources/MeetingRecorder.entitlements
       properties:
         com.apple.security.device.audio-input: true
+        com.apple.security.device.camera: true
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.meetingrecorder.app

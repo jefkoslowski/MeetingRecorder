@@ -45,6 +45,9 @@ struct ReadyView: View {
                 if controller.computerAudioSilent || controller.computerAudioFailure != nil { SystemAudioHint(failure: controller.computerAudioFailure) }
             }
             StartActionsSection()
+            Section("Camera") {
+                WebcamRow(controller: controller)
+            }
             if let saved = controller.lastSaved {
                 Section {
                     LabeledContent("Saved") {

@@ -18,6 +18,9 @@ final class MeetingModel {
     private(set) var unreadable = false
     var errorMessage: String?
     let player = MeetingPlayer()
+    let video = MeetingVideo()
+    /// The notes that were open as the meeting was recorded (`notes.md`); empty when there are none.
+    private(set) var notes = ""
 
     /// The turn being edited in place, so a reload from disk does not replace what is being typed.
     var editingTurn: Int?
@@ -31,6 +34,7 @@ final class MeetingModel {
 
     init(url: URL) {
         self.url = url
+        player.video = video
         player.onPosition = { [weak self] _ in self?.updateCurrentTurn() }
         reload()
     }
@@ -56,6 +60,8 @@ final class MeetingModel {
         }
         return found
     }
+    var hasVideo: Bool { info?.layout.video != nil }
+    var hasNotes: Bool { !notes.isEmpty }
     var transcriptURL: URL { url.appendingPathComponent("transcript.md") }
     var hasTranscript: Bool { FileManager.default.fileExists(atPath: transcriptURL.path) }
 
@@ -85,6 +91,9 @@ final class MeetingModel {
         if first || layoutChanged {
             player.load(opened.layout.play.map { url.appendingPathComponent($0) })
         }
+        video.load(opened.layout.video.map { url.appendingPathComponent($0) })
+        let kept = (try? String(contentsOf: url.appendingPathComponent("notes.md"), encoding: .utf8)) ?? ""
+        if kept != notes { notes = kept }
         loadPeaks(opened.layout)
     }
 

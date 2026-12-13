@@ -11,8 +11,10 @@ use crate::chapters;
 use crate::export::{self, ExportError};
 use crate::library;
 use crate::manifest;
+use crate::notes;
 use crate::transcript;
 use crate::waveform;
+use crate::webcam;
 use crate::meter::{self, WaveHistory};
 use crate::microphones;
 use crate::naming;
@@ -547,6 +549,33 @@ pub extern "C" fn mc_import_prepare(root: *const c_char, file_name: *const c_cha
         Ok(p) => cstr(serde_json::json!({ "staging": p.staging.to_string_lossy(), "folder": p.folder.to_string_lossy() }).to_string()),
         Err(e) => cstr(serde_json::json!({ "error": e }).to_string()),
     })
+}
+
+/// The paragraphs of the notes and the one with the cursor: `{"paragraphs": [[start, end]], "lit": index | null}`, offsets in UTF-16 units.
+#[no_mangle]
+pub extern "C" fn mc_notes_lit(text: *const c_char, cursor: usize) -> *mut c_char {
+    guard("mc_notes_lit", || cstr(r#"{"paragraphs":[],"lit":null}"#.into()), || cstr(serde_json::to_string(&notes::lit(&s(text), cursor)).unwrap_or_default()))
+}
+
+/// The UTF-16 offset where the next or previous paragraph starts; -1 when the notes have no paragraph.
+#[no_mangle]
+pub extern "C" fn mc_notes_jump(text: *const c_char, cursor: usize, forward: bool) -> i64 {
+    guard("mc_notes_jump", || -1, || notes::jump(&s(text), cursor, forward).map_or(-1, |o| o as i64))
+}
+
+/// The cameras from `[{"id","name","virtual_camera"}]` in the order to offer them, and the one to record: `{"cameras": [...], "pick": id | null}`.
+#[no_mangle]
+pub extern "C" fn mc_webcam_choose(cameras_json: *const c_char, saved: *const c_char) -> *mut c_char {
+    guard("mc_webcam_choose", || cstr(r#"{"cameras":[],"pick":null}"#.into()), || {
+        let cameras: Vec<webcam::Camera> = serde_json::from_str(&s(cameras_json)).unwrap_or_default();
+        cstr(serde_json::json!({ "cameras": webcam::sorted(&cameras), "pick": webcam::pick(&cameras, &s(saved)) }).to_string())
+    })
+}
+
+/// Lists a finished camera part (a file in the session folder) with where it sits on the audio's clock; false when the list could not be written.
+#[no_mangle]
+pub extern "C" fn mc_webcam_add_part(session_dir: *const c_char, file: *const c_char, start: f64, end: f64) -> bool {
+    guard("mc_webcam_add_part", || false, || webcam::add_part(&path(session_dir), webcam::Part { file: s(file), start, end }).is_ok())
 }
 
 #[cfg(test)]

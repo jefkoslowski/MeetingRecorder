@@ -12,6 +12,17 @@
         }
       }
     },
+    "%@ (virtual)": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ (virtual)"
+          }
+        }
+      }
+    },
     "%@ / %@": {
       "extractionState": "manual",
       "localizations": {
@@ -45,6 +56,17 @@
         }
       }
     },
+    "%lld / %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld / %2$lld"
+          }
+        }
+      }
+    },
     "A recording is already in progress.": {
       "extractionState": "manual",
       "localizations": {
@@ -63,6 +85,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Permitir"
+          }
+        }
+      }
+    },
+    "Allow Meeting Recorder to use the camera, or recordings will have no picture.": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Permita que o Meeting Recorder use a câmera, ou as gravações ficarão sem imagem."
           }
         }
       }
@@ -122,6 +155,39 @@
         }
       }
     },
+    "Camera": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Câmera"
+          }
+        }
+      }
+    },
+    "Camera access is off, so recordings have no picture. Turn on Meeting Recorder under System Settings › Privacy & Security › Camera.": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O acesso à câmera está desligado, então as gravações ficam sem imagem. Ative o Meeting Recorder em Ajustes do Sistema › Privacidade e Segurança › Câmera."
+          }
+        }
+      }
+    },
+    "Camera preview": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prévia da câmera"
+          }
+        }
+      }
+    },
     "Cancel": {
       "extractionState": "manual",
       "localizations": {
@@ -177,6 +243,17 @@
         }
       }
     },
+    "Choose the notes to read from while recording.": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escolha as notas para ler durante a gravação."
+          }
+        }
+      }
+    },
     "Clear selection": {
       "extractionState": "manual",
       "localizations": {
@@ -184,6 +261,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Limpar seleção"
+          }
+        }
+      }
+    },
+    "Close the Meeting Notes": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fechar as notas da reunião"
+          }
+        }
+      }
+    },
+    "Close the meeting notes": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fechar as notas da reunião"
           }
         }
       }
@@ -628,6 +727,17 @@
         }
       }
     },
+    "Meeting Notes": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notas da reunião"
+          }
+        }
+      }
+    },
     "Meeting Recorder": {
       "extractionState": "manual",
       "localizations": {
@@ -635,6 +745,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Meeting Recorder"
+          }
+        }
+      }
+    },
+    "Meeting notes": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notas da reunião"
           }
         }
       }
@@ -683,6 +804,17 @@
         }
       }
     },
+    "New Meeting Notes": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Novas notas da reunião"
+          }
+        }
+      }
+    },
     "New Recording": {
       "extractionState": "manual",
       "localizations": {
@@ -690,6 +822,39 @@
           "stringUnit": {
             "state": "translated",
             "value": "Nova gravação"
+          }
+        }
+      }
+    },
+    "Next Paragraph": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Próximo parágrafo"
+          }
+        }
+      }
+    },
+    "Next paragraph (⌘])": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Próximo parágrafo (⌘])"
+          }
+        }
+      }
+    },
+    "No camera found.": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nenhuma câmera encontrada."
           }
         }
       }
@@ -837,6 +1002,17 @@
         }
       }
     },
+    "Open Meeting Notes…": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abrir notas da reunião…"
+          }
+        }
+      }
+    },
     "Open System Settings": {
       "extractionState": "manual",
       "localizations": {
@@ -844,6 +1020,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Abrir Ajustes do Sistema"
+          }
+        }
+      }
+    },
+    "Open meeting notes beside the recorder": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abrir as notas da reunião ao lado do gravador"
+          }
+        }
+      }
+    },
+    "Paragraph %lld of %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parágrafo %1$lld de %2$lld"
           }
         }
       }
@@ -943,6 +1141,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Não foi possível iniciar a reprodução: %@"
+          }
+        }
+      }
+    },
+    "Previous Paragraph": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parágrafo anterior"
+          }
+        }
+      }
+    },
+    "Previous paragraph (⌘[)": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parágrafo anterior (⌘[)"
           }
         }
       }
@@ -1475,6 +1695,17 @@
         }
       }
     },
+    "The camera could not be recorded: %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível gravar a câmera: %@"
+          }
+        }
+      }
+    },
     "The copy could not be saved": {
       "extractionState": "manual",
       "localizations": {
@@ -1541,6 +1772,39 @@
         }
       }
     },
+    "The notes could not be created: %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível criar as notas: %@"
+          }
+        }
+      }
+    },
+    "The notes could not be opened: %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível abrir as notas: %@"
+          }
+        }
+      }
+    },
+    "The notes could not be saved: %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível salvar as notas: %@"
+          }
+        }
+      }
+    },
     "The recording could not be started: %@.": {
       "extractionState": "manual",
       "localizations": {
@@ -1581,6 +1845,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Não há nenhuma gravação em andamento."
+          }
+        }
+      }
+    },
+    "This camera could not be opened. Another app may be using it.": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível abrir esta câmera. Outro app pode estar usando."
           }
         }
       }
@@ -1739,6 +2014,28 @@
         }
       }
     },
+    "Webcam": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Webcam"
+          }
+        }
+      }
+    },
+    "Webcam video": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vídeo da webcam"
+          }
+        }
+      }
+    },
     "Welcome to Meeting Recorder": {
       "extractionState": "manual",
       "localizations": {
@@ -1757,6 +2054,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ontem"
+          }
+        }
+      }
+    },
+    "Your camera is not being recorded": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sua câmera não está sendo gravada"
           }
         }
       }

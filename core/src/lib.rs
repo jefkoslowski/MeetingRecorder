@@ -13,6 +13,7 @@ pub mod library;
 pub mod manifest;
 pub mod meter;
 pub mod microphones;
+pub mod notes;
 pub mod naming;
 pub mod session;
 pub mod speech_level;
@@ -20,6 +21,7 @@ pub mod timeline;
 pub mod track;
 pub mod transcript;
 pub mod waveform;
+pub mod webcam;
 
 #[cfg(test)]
 pub(crate) mod testutil;

@@ -44,6 +44,8 @@
 	<string>26.0</string>
 	<key>NSAudioCaptureUsageDescription</key>
 	<string>Meeting Recorder records the audio your Mac plays, such as the other people in a call, as its own track on this Mac.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Meeting Recorder records your webcam, picture only, so a meeting can be watched as well as heard on this Mac.</string>
 	<key>NSDocumentsFolderUsageDescription</key>
 	<string>Meeting Recorder saves each meeting as a folder in your Documents folder.</string>
 	<key>NSHumanReadableCopyright</key>

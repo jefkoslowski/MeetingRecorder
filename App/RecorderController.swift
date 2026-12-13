@@ -1,4 +1,5 @@
 import AVFoundation
+import AudioEncoder
 import CoreAudio
 import AppKit
 import Foundation
@@ -42,6 +43,21 @@ final class RecorderController {
     private var micChoice: [String]? { didSet { Self.defaults.set(micChoice, forKey: "mics") } }
     private(set) var phase: Phase = .idle
 
+    // Webcam
+    /// The camera toggle, remembered between launches.
+    private(set) var webcamOn = false
+    /// The camera the user picked; kept when it is unplugged so it comes back when plugged in again.
+    private var cameraChoice = "" { didSet { Self.defaults.set(cameraChoice, forKey: "webcamCamera") } }
+    private(set) var cameras: [Core.Camera] = []
+    /// The camera that is recorded: the picked one when present, else the first real camera.
+    private(set) var cameraPick: String?
+    private(set) var cameraPermission: AVAuthorizationStatus = .notDetermined
+    /// True while the camera session runs, for the live preview.
+    private(set) var cameraShowing = false
+    private(set) var cameraFailure: String?
+    let camera = WebcamCapture()
+    private var cameraInUse: String?
+
     // Live state
     private(set) var elapsed = 0
     private(set) var waves: [String: [Double]] = [:]
@@ -66,6 +82,15 @@ final class RecorderController {
     private var tap: SystemAudioTap?
     private var sinks: [TrackSink] = []
     private var session: Core.SessionRecord?
+    private var sessionDirectory: URL?
+    /// A recording or resume with the camera on starts its audio once the camera's first frame is in.
+    private var audioPending = false
+    private var resuming = false
+    private var pendingStart: Task<Void, Never>?
+    private var partNumber = 0
+    private var currentPart: String?
+    /// Parts being closed in the background; a save waits for them.
+    private var closingParts: [Task<Void, Never>] = []
     private let sessionsRoot: URL
     private var startUptime = 0.0
     private var pausedTotal = 0.0
@@ -90,6 +115,15 @@ final class RecorderController {
         language = Self.defaults.string(forKey: "language") ?? "auto"
         micChoice = Self.defaults.stringArray(forKey: "mics")
         computerAudioOn = Self.defaults.object(forKey: "computerAudio") as? Bool ?? true
+        webcamOn = Self.defaults.bool(forKey: "webcam")
+        cameraChoice = Self.defaults.string(forKey: "webcamCamera") ?? ""
+        cameraPermission = AVCaptureDevice.authorizationStatus(for: .video)
+        for name in [AVCaptureDevice.wasConnectedNotification, AVCaptureDevice.wasDisconnectedNotification] {
+            NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.camerasChanged() }
+            }
+        }
+        refreshCameras()
         refreshDevices()
         refreshOrphans()
     }
@@ -141,10 +175,115 @@ final class RecorderController {
 
     /// Re-reads the microphone access and, when it changed while idle, restarts the inputs so a newly allowed one is captured.
     func refreshMicrophonePermission() {
+        let camera = AVCaptureDevice.authorizationStatus(for: .video)
+        if camera != cameraPermission { cameraPermission = camera; syncCamera() }
         let status = AVCaptureDevice.authorizationStatus(for: .audio)
         guard status != micPermission else { return }
         micPermission = status
         if monitoring { restartMonitoring() }
+    }
+
+    // MARK: Webcam
+
+    private var cameraWanted: Bool { webcamOn && cameraPermission == .authorized && cameraPick != nil }
+
+    var selectedCamera: String {
+        get { cameraPick ?? "" }
+        set {
+            guard !isRecording else { return }
+            cameraChoice = newValue
+            refreshCameras()
+            syncCamera()
+        }
+    }
+
+    private func refreshCameras() {
+        let found = Core.chooseCamera(from: WebcamCapture.cameras(), saved: cameraChoice)
+        cameras = found.cameras
+        cameraPick = found.pick
+    }
+
+    private func camerasChanged() {
+        refreshCameras()
+        if !isRecording { syncCamera() }
+    }
+
+    /// Runs the camera session while it is wanted and something shows or records it; lets go of the camera otherwise, so its light goes out.
+    private func syncCamera() {
+        let run = cameraWanted && (monitoring || isRecording)
+        if run, let pick = cameraPick {
+            if cameraInUse != pick {
+                cameraFailure = camera.use(cameraID: pick) ? nil : String(localized: "This camera could not be opened. Another app may be using it.")
+                cameraInUse = cameraFailure == nil ? pick : nil
+            }
+            if cameraInUse != nil { camera.start() }
+        } else {
+            camera.stop()
+        }
+        cameraShowing = run && cameraInUse != nil
+    }
+
+    func setWebcam(_ on: Bool) {
+        if on, cameraPermission == .notDetermined {
+            Task {
+                _ = await AVCaptureDevice.requestAccess(for: .video)
+                cameraPermission = AVCaptureDevice.authorizationStatus(for: .video)
+                applyWebcam(true)
+            }
+            return
+        }
+        applyWebcam(on)
+    }
+
+    func requestCamera() {
+        Task {
+            _ = await AVCaptureDevice.requestAccess(for: .video)
+            cameraPermission = AVCaptureDevice.authorizationStatus(for: .video)
+            syncCamera()
+        }
+    }
+
+    /// Turning the camera off or on during a recording ends or starts a part; the time off is filled with black.
+    private func applyWebcam(_ on: Bool) {
+        webcamOn = on
+        Self.defaults.set(on, forKey: "webcam")
+        refreshCameras()
+        if isRecording {
+            if on {
+                syncCamera()
+                if phase == .recording { startPart() }
+            } else {
+                // Before the audio has begun there is nothing to place the picture against.
+                if audioPending { camera.cancelPart(); currentPart = nil } else { endPart() }
+                syncCamera()
+            }
+        } else {
+            syncCamera()
+        }
+    }
+
+    private func startPart() {
+        guard let dir = sessionDirectory, cameraWanted, currentPart == nil else { return }
+        let file = String(format: "webcam-%03d.mp4", partNumber)
+        do {
+            try camera.beginPart(file: dir.appendingPathComponent(file))
+            currentPart = file
+            partNumber += 1
+        } catch {
+            cameraFailure = String(localized: "The camera could not be recorded: \(error.localizedDescription)")
+        }
+    }
+
+    /// Closes the running part and lists it with where it sits on the audio's clock: the recorded time without the pauses.
+    private func endPart() {
+        guard let dir = sessionDirectory, let file = currentPart else { return }
+        currentPart = nil
+        let (began, skipped) = (startUptime, pausedTotal)
+        closingParts.append(Task {
+            guard let part = await camera.endPart() else { return }
+            let start = max(0, part.first - began - skipped)
+            Core.addWebcamPart(sessionDirectory: dir, file: file, start: start, end: start + part.length)
+        })
     }
 
     /// Starts the inputs so the waves move before recording; nothing is written.
@@ -171,6 +310,8 @@ final class RecorderController {
         waveRings = Dictionary(uniqueKeysWithValues: sinks.map { ($0.id, Core.Wave()) })
         waves = Dictionary(uniqueKeysWithValues: sinks.map { ($0.id, [Double](repeating: 0, count: Core.Wave.capacity)) })
         startTimers()
+        refreshCameras()
+        syncCamera()
         stopObserving = AudioDevices.observe([kAudioHardwarePropertyDevices, kAudioHardwarePropertyDefaultInputDevice]) { [weak self] in
             Task { @MainActor in self?.devicesChanged() }
         }
@@ -186,6 +327,7 @@ final class RecorderController {
         sinks = []; inputNames = []; waves = [:]; waveRings = [:]
         stopTimers()
         stopObserving?(); stopObserving = nil
+        syncCamera()
     }
 
     func restartMonitoring() {
@@ -245,7 +387,7 @@ final class RecorderController {
                 waves[sink.id] = ring.values
             }
         }
-        if isRecording {
+        if isRecording && !audioPending {
             let now = Core.now
             let paused = pausedAt.map { now - $0 } ?? 0
             elapsed = Int(now - startUptime - pausedTotal - paused)
@@ -286,16 +428,42 @@ final class RecorderController {
             releaseInputsIfIdle()
             throw RecorderError.cannotStart(String(localized: "its folder could not be created"))
         }
-        for (sink, info) in zip(chosen, record.tracks) where !sink.track.begin(file: dir.appendingPathComponent(info.file)) {
-            chosen.forEach { $0.track.end() }
+        session = record
+        sessionDirectory = dir
+        partNumber = 0; currentPart = nil; closingParts = []
+        NotesStore.shared.keepCopy(in: dir)
+        lastSaved = nil
+        elapsed = 0; pausedTotal = 0; pausedAt = nil
+        phase = .recording
+        guard cameraWanted else { return try beginAudio() }
+        syncCamera()
+        startPart()
+        // With the camera already running its first frame is moments away; a cold camera is waited for.
+        if Core.now - camera.newestFrame < 1 { return try beginAudio() }
+        audioPending = true
+        pendingStart = Task {
+            _ = await camera.firstFrame(limit: 3)
+            guard audioPending else { return }
+            audioPending = false
+            do { try beginAudio() } catch {
+                errorMessage = error.localizedDescription
+                discard()
+            }
+        }
+    }
+
+    /// Starts writing the tracks; the audio's clock begins here.
+    private func beginAudio() throws {
+        guard let record = session, let dir = sessionDirectory else { return }
+        for (sink, info) in zip(sinks, record.tracks) where !sink.track.begin(file: dir.appendingPathComponent(info.file)) {
+            sinks.forEach { $0.track.end() }
             Core.removeSession(root: sessionsRoot, id: record.id)
+            camera.cancelPart()
+            session = nil; sessionDirectory = nil; phase = .idle
             releaseInputsIfIdle()
             throw RecorderError.cannotStart(String(localized: "its file could not be created"))
         }
-        session = record
-        startUptime = Core.now; pausedTotal = 0; pausedAt = nil; elapsed = 0
-        phase = .recording
-        lastSaved = nil
+        startUptime = Core.now
     }
 
     private func micNumber(_ sink: TrackSink) -> Int {
@@ -305,23 +473,50 @@ final class RecorderController {
     func pauseOrResume() throws {
         switch phase {
         case .recording:
+            guard !audioPending else { return }
             pausedAt = Core.now; phase = .paused
             sinks.forEach { $0.track.setPaused(true) }
+            // A pause ends the picture's part where the audio stops.
+            endPart()
         case .paused:
-            if let pausedAt { pausedTotal += Core.now - pausedAt }
-            pausedAt = nil; phase = .recording
-            sinks.forEach { $0.track.setPaused(false) }
+            guard !resuming else { return }
+            guard cameraWanted else { return finishResume() }
+            // The camera comes back first, so the audio can wait for its first frame.
+            startPart()
+            resuming = true
+            pendingStart = Task {
+                _ = await camera.firstFrame(limit: 3)
+                resuming = false
+                finishResume()
+            }
         default: throw RecorderError.notRecording
         }
     }
 
+    private func finishResume() {
+        guard phase == .paused else { return }
+        if let pausedAt { pausedTotal += Core.now - pausedAt }
+        pausedAt = nil; phase = .recording
+        sinks.forEach { $0.track.setPaused(false) }
+    }
+
     func stopRecording() throws {
         guard isRecording, let record = session else { throw RecorderError.notRecording }
+        if audioPending { discard(); return }
+        pendingStart?.cancel(); resuming = false
         phase = .saving
         sinks.forEach { $0.track.end() }
         session = nil
+        if let dir = sessionDirectory { NotesStore.shared.keepCopy(in: dir) }
+        endPart()
+        sessionDirectory = nil
+        let closing = closingParts
+        closingParts = []
         releaseInputsIfIdle()
-        Task { await save(record, clearTitle: true) }
+        Task {
+            for part in closing { await part.value }
+            await save(record, clearTitle: true)
+        }
     }
 
     private func save(_ record: Core.SessionRecord, clearTitle: Bool) async {
@@ -330,7 +525,7 @@ final class RecorderController {
         do {
             let folder = try await Task.detached(priority: .userInitiated) {
                 try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-                return try Core.export(record: record, sessionDirectory: dir, meetingsRoot: root)
+                return try await Core.export(record: record, sessionDirectory: dir, meetingsRoot: root)
             }.value
             Core.removeSession(root: sessionsRoot, id: record.id)
             lastSaved = folder
@@ -348,7 +543,10 @@ final class RecorderController {
 
     func discard() {
         guard isRecording, let record = session else { return }
+        pendingStart?.cancel(); audioPending = false; resuming = false
         sinks.forEach { $0.track.end() }
+        camera.cancelPart()
+        currentPart = nil; sessionDirectory = nil; closingParts = []
         session = nil
         Core.removeSession(root: sessionsRoot, id: record.id)
         phase = .idle; elapsed = 0

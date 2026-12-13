@@ -50,6 +50,16 @@
           }
         }
       }
+    },
+    "NSCameraUsageDescription": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O Meeting Recorder grava sua webcam, só a imagem, para que uma reunião possa ser assistida e ouvida neste Mac."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

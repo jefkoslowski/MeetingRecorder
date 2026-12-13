@@ -9,9 +9,11 @@ use crate::format::{Format, CHUNK_FRAMES, RATE};
 use crate::gain_share::GainSharer;
 use crate::manifest::{self, Manifest};
 use crate::naming;
+use crate::notes;
 use crate::session::{SessionRecord, TrackKind};
 use crate::speech_level::{self, Analyzer};
 use crate::track::{frame_count, RawTrackReader, RawTrackWriter};
+use crate::webcam;
 use serde::Serialize;
 use std::path::{Path, PathBuf};
 
@@ -55,6 +57,8 @@ pub struct Plan {
     pub staging: PathBuf,
     pub work_dir: PathBuf,
     pub jobs: Vec<Job>,
+    /// How the swift side makes `webcam.mp4` in the staging folder, when a camera was recorded.
+    pub webcam: Option<webcam::Plan>,
 }
 
 fn unique_folder(root: &Path, record: &SessionRecord, utc_offset_secs: i64) -> PathBuf {
@@ -241,7 +245,13 @@ fn plan(record: &SessionRecord, session_dir: &Path, meetings_root: &Path, utc_of
         m.speakers[0] = you.to_owned();
     }
     manifest::write(&staging, &m)?;
-    Ok(Plan { folder: wanted, staging, work_dir: work, jobs })
+    // The notes that were open as the recording stopped, kept with the meeting.
+    let notes = session_dir.join(notes::NOTES_FILE);
+    if notes.is_file() {
+        std::fs::copy(&notes, staging.join(notes::NOTES_FILE))?;
+    }
+    let webcam = webcam::plan(session_dir, &staging, length as f64 / RATE as f64);
+    Ok(Plan { folder: wanted, staging, work_dir: work, jobs, webcam })
 }
 
 /// Renames the encoded staging folder to the meeting's name (another number is added when that
@@ -399,6 +409,29 @@ mod tests {
         let plan = prepare(&rec, &dir, &s.dir("m"), 0).unwrap();
         let (_, m) = crate::manifest::open(&plan.staging, 0).unwrap();
         assert_eq!(m.speakers, ["Jef", "Remote"]);
+    }
+
+    #[test]
+    fn notes_open_at_the_stop_are_kept_in_the_meeting_and_a_recording_without_them_has_none() {
+        let s = Scratch::new();
+        let (rec, dir) = make(&s.dir("s"), Format::Mono, 2, 1, 8);
+        let plain = prepare(&rec, &dir, &s.dir("m"), 0).unwrap();
+        assert!(!plain.staging.join("notes.md").exists() && plain.webcam.is_none());
+        std::fs::write(dir.join("notes.md"), "Primeiro.\n\nSegundo.").unwrap();
+        let plan = prepare(&rec, &dir, &s.dir("m2"), 0).unwrap();
+        assert_eq!(std::fs::read_to_string(plan.staging.join("notes.md")).unwrap(), "Primeiro.\n\nSegundo.");
+    }
+
+    #[test]
+    fn a_recorded_camera_is_planned_into_the_staging_folder_as_long_as_the_audio() {
+        let s = Scratch::new();
+        let (rec, dir) = make(&s.dir("s"), Format::Mono, 3, 1, 9);
+        std::fs::write(dir.join("webcam-000.mp4"), b"x").unwrap();
+        webcam::add_part(&dir, webcam::Part { file: "webcam-000.mp4".into(), start: 1.0, end: 2.0 }).unwrap();
+        let plan = prepare(&rec, &dir, &s.dir("m"), 0).unwrap();
+        let camera = plan.webcam.unwrap();
+        assert_eq!((camera.total, camera.joined_up), (3.0, false));
+        assert_eq!(camera.out, plan.staging.join("webcam.mp4"));
     }
 
     #[test]

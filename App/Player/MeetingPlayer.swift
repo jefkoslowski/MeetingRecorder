@@ -12,6 +12,8 @@ final class MeetingPlayer {
     private(set) var duration: Double = 0
     private(set) var isPlaying = false
     private(set) var failure: String?
+    /// The picture that plays with the audio, when the meeting has a webcam.mp4.
+    @ObservationIgnored var video: MeetingVideo?
 
     private let engine = AVAudioEngine()
     private var nodes: [AVAudioPlayerNode] = []
@@ -37,6 +39,7 @@ final class MeetingPlayer {
         stopEngine()
         nodes.forEach { engine.detach($0) }
         nodes = []; files = []; position = 0; duration = 0; failure = nil
+        video?.seek(to: 0)
         for url in urls {
             do {
                 let file = try AVAudioFile(forReading: url)
@@ -69,7 +72,7 @@ final class MeetingPlayer {
     func seek(to seconds: Double) {
         let target = min(max(seconds, 0), duration)
         position = target
-        if isPlaying { start(at: target) }
+        if isPlaying { start(at: target) } else { video?.seek(to: target) }
     }
 
     func skip(by seconds: Double) { seek(to: position + seconds) }
@@ -97,6 +100,8 @@ final class MeetingPlayer {
         // One start time for every node keeps the files in step.
         let when = AVAudioTime(hostTime: mach_absolute_time() + AVAudioTime.hostTime(forSeconds: 0.05))
         nodes.forEach { $0.play(at: when) }
+        // The picture starts on the same host time as the audio nodes, so the two stay in step.
+        video?.start(at: seconds, hostTime: when.hostTime)
         base = seconds
         isPlaying = true
         startTicker()
@@ -133,6 +138,7 @@ final class MeetingPlayer {
         engine.pause()
         ticker?.invalidate(); ticker = nil
         isPlaying = false
+        video?.pause(at: position)
     }
 
     /// The output device changed (headphones plugged in): the engine stopped itself; carry on from where it was.

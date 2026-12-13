@@ -9,12 +9,27 @@ struct RecorderPane: View {
 
     private var isFront: Bool { active == .key }
 
+    private let notes = NotesStore.shared
+
     var body: some View {
-        Group {
-            switch controller.phase {
-            case .idle: ReadyView(controller: controller)
-            case .recording, .paused: RecordingView(controller: controller)
-            case .saving: ProgressView("Saving…").controlSize(.large).frame(maxWidth: .infinity, maxHeight: .infinity)
+        HStack(spacing: 0) {
+            Group {
+                switch controller.phase {
+                case .idle: ReadyView(controller: controller)
+                case .recording, .paused: RecordingView(controller: controller)
+                case .saving: ProgressView("Saving…").controlSize(.large).frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
+            }
+            .frame(minWidth: 380)
+            if notes.isOpen {
+                Divider()
+                NotesPanel(store: notes).frame(minWidth: 280, idealWidth: 400, maxWidth: 560)
+            }
+        }
+        .toolbar {
+            ToolbarItem {
+                Button { notes.toggle() } label: { Label("Meeting Notes", systemImage: notes.isOpen ? "note.text.badge.plus" : "note.text") }
+                    .help(notes.isOpen ? "Close the meeting notes" : "Open meeting notes beside the recorder")
             }
         }
         .navigationTitle("New Recording")

@@ -21,7 +21,7 @@ enum MeetingTrimmer {
                 try FileManager.default.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
                 let from = Double(plan.startUs) / 1_000_000, length = Double(plan.durationUs) / 1_000_000
                 if file.hasSuffix(".mp4") {
-                    try await cutVideo(source, to: target, from: from, length: length)
+                    try await VideoTools.cut(source, to: target, from: from, length: length)
                 } else {
                     try await Task.detached { _ = try AudioEncoder.cut(input: source, output: target, start: from, duration: length) }.value
                 }
@@ -35,13 +35,5 @@ enum MeetingTrimmer {
             return .failure(Core.MeetingError(message: String(localized: "The copy could not be saved.")))
         }
         return .success(done)
-    }
-
-    /// Passthrough keeps the picture as recorded; the MP4's edit list makes it start on the selected frame.
-    private static func cutVideo(_ source: URL, to target: URL, from: Double, length: Double) async throws {
-        let asset = AVURLAsset(url: source)
-        guard let session = AVAssetExportSession(asset: asset, presetName: AVAssetExportPresetPassthrough) else { throw CocoaError(.fileWriteUnknown) }
-        session.timeRange = CMTimeRange(start: CMTime(seconds: from, preferredTimescale: 48_000), duration: CMTime(seconds: length, preferredTimescale: 48_000))
-        try await session.export(to: target, as: .mp4)
     }
 }

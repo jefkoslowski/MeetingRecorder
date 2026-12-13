@@ -104,3 +104,11 @@ char *mc_actions_shortcuts(void);
 char *mc_actions_fingerprint(const char *dir);
 // Starts an import: {"staging","folder"} or {"error": message}; put audio.m4a in staging, then mc_export_finish.
 char *mc_import_prepare(const char *root, const char *file_name, int64_t now, int64_t duration_secs, int64_t utc_offset_secs);
+// The paragraphs of the notes and the one with the cursor: {"paragraphs": [[start, end]], "lit": index | null}, in UTF-16 units.
+char *mc_notes_lit(const char *text, size_t cursor);
+// The UTF-16 offset where the next or previous paragraph starts; -1 when there is none.
+int64_t mc_notes_jump(const char *text, size_t cursor, bool forward);
+// Orders the cameras ([{"id","name","virtual_camera"}]) and picks the one to record: {"cameras": [...], "pick": id | null}.
+char *mc_webcam_choose(const char *cameras_json, const char *saved);
+// Lists a finished camera part of a session with its place on the audio's clock.
+bool mc_webcam_add_part(const char *session_dir, const char *file, double start, double end);

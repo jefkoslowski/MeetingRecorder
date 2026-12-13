@@ -20,7 +20,17 @@ struct MeetingDetailView: View {
                         ActionResultStrip(result: result) { ActionsStore.shared.dismiss(model.url) }
                         Divider()
                     }
-                    TranscriptView(model: model)
+                    HStack(spacing: 0) {
+                        TranscriptView(model: model)
+                            .overlay(alignment: .bottomTrailing) {
+                                if model.hasVideo { VideoCorner(video: model.video) }
+                            }
+                        if model.hasNotes {
+                            Divider()
+                            MeetingNotesPane(notes: model.notes)
+                                .frame(minWidth: 220, idealWidth: 300, maxWidth: 380)
+                        }
+                    }
                 }
             }
         }
@@ -118,5 +128,35 @@ struct ActionResultStrip: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(.bar)
         .accessibilityElement(children: .contain)
+    }
+}
+
+/// The webcam picture, small in a corner of the transcript. It follows the player; it has no controls of its own.
+private struct VideoCorner: View {
+    let video: MeetingVideo
+
+    var body: some View {
+        VideoSurface(player: video.player)
+            .frame(width: 224, height: 126)
+            .clipShape(.rect(cornerRadius: 12))
+            .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(.separator))
+            .shadow(color: .black.opacity(0.25), radius: 8, y: 2)
+            .padding(16)
+            .accessibilityLabel(Text("Webcam video"))
+    }
+}
+
+/// The notes kept with the meeting, read beside the transcript.
+private struct MeetingNotesPane: View {
+    let notes: String
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Text("Meeting notes").font(.caption).foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 20).padding(.vertical, 6)
+            Divider()
+            NotesTextView(mode: .reading(notes))
+        }
     }
 }

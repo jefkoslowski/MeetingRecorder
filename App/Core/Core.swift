@@ -35,7 +35,9 @@ enum Core {
         var staging: String
         var workDir: String
         var jobs: [Job]
-        enum CodingKeys: String, CodingKey { case folder, staging, workDir = "work_dir", jobs }
+        /// How `webcam.mp4` is made in the staging folder; nil when no camera was recorded.
+        var webcam: VideoPlan?
+        enum CodingKeys: String, CodingKey { case folder, staging, workDir = "work_dir", jobs, webcam }
         struct Job: Decodable, Sendable {
             var input: String, output: String, channels: Int, codec: EncodeJob.Codec, bitrate: Int
         }
@@ -158,7 +160,7 @@ enum Core {
 
     /// Plans the export in the core, encodes each job with Apple's encoders, and returns the meeting folder, built under a hidden name and renamed only when complete.
     /// The session folder is left in place; the caller removes it after this returns.
-    static func export(record: SessionRecord, sessionDirectory: URL, meetingsRoot: URL) throws -> URL {
+    static func export(record: SessionRecord, sessionDirectory: URL, meetingsRoot: URL) async throws -> URL {
         let json = try JSONEncoder().encode(record)
         let offset = Int64(TimeZone.current.secondsFromGMT(for: Date(timeIntervalSince1970: TimeInterval(record.startedAt))))
         let answer = run {
@@ -172,6 +174,10 @@ enum Core {
         do {
             for job in plan.jobs {
                 try AudioEncoder.encode(EncodeJob(input: job.input, output: job.output, channels: job.channels, codec: job.codec, bitrate: job.bitrate))
+            }
+            // A picture that cannot be made costs the meeting its video, never its audio.
+            if let webcam = plan.webcam {
+                do { try await VideoTools.join(webcam) } catch { try? FileManager.default.removeItem(atPath: webcam.out) }
             }
         } catch {
             try? FileManager.default.removeItem(atPath: plan.staging)
@@ -472,5 +478,53 @@ extension Core {
 
     static func finishImport(_ plan: ImportPlan) -> URL? {
         run { text(mc_export_finish(plan.staging, plan.folder)) }.map { URL(fileURLWithPath: $0, isDirectory: true) }
+    }
+}
+
+// MARK: - Webcam and meeting notes (core/src/webcam.rs, notes.rs)
+
+extension Core {
+    struct Camera: Codable, Equatable, Sendable, Identifiable, Hashable {
+        var id: String
+        var name: String
+        /// Made by software, such as a virtual camera app, not by hardware.
+        var virtualCamera = false
+        enum CodingKeys: String, CodingKey { case id, name, virtualCamera = "virtual_camera" }
+    }
+
+    /// The cameras in the order to offer them, and the one to record: the saved one when it is present, else the first real camera.
+    static func chooseCamera(from cameras: [Camera], saved: String) -> (cameras: [Camera], pick: String?) {
+        struct Answer: Decodable { var cameras: [Camera]; var pick: String? }
+        guard let json = try? JSONEncoder().encode(cameras),
+              let out = run({ text(mc_webcam_choose(String(decoding: json, as: UTF8.self), saved)) }),
+              let answer = try? JSONDecoder().decode(Answer.self, from: Data(out.utf8))
+        else { return (cameras, nil) }
+        return (answer.cameras, answer.pick)
+    }
+
+    /// Lists a finished camera part of a recording with where it sits on the audio's clock, in seconds.
+    @discardableResult
+    static func addWebcamPart(sessionDirectory: URL, file: String, start: Double, end: Double) -> Bool {
+        run { mc_webcam_add_part(sessionDirectory.path, file, start, end) }
+    }
+
+    /// The paragraphs of the notes, in UTF-16 units, and the one with the cursor.
+    struct NotesState: Decodable, Sendable {
+        var paragraphs: [[Int]]
+        var lit: Int?
+        func range(_ index: Int) -> NSRange? {
+            guard paragraphs.indices.contains(index), paragraphs[index].count == 2 else { return nil }
+            return NSRange(location: paragraphs[index][0], length: paragraphs[index][1] - paragraphs[index][0])
+        }
+    }
+
+    static func notesLit(_ text: String, cursor: Int) -> NotesState {
+        run { Self.text(mc_notes_lit(text, max(cursor, 0))) }.flatMap { try? JSONDecoder().decode(NotesState.self, from: Data($0.utf8)) } ?? NotesState(paragraphs: [], lit: nil)
+    }
+
+    /// Where the next or previous paragraph starts, in UTF-16 units; nil when the notes have none.
+    static func notesJump(_ text: String, cursor: Int, forward: Bool) -> Int? {
+        let at = run { mc_notes_jump(text, max(cursor, 0), forward) }
+        return at < 0 ? nil : Int(at)
     }
 }
