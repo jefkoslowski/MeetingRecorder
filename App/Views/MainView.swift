@@ -44,7 +44,7 @@ private struct IdlePane: View {
                 Text("Choose a meeting in the sidebar, or record a new one. You can also drop audio here to import it.")
             } actions: {
                 Button { controller.start() } label: { Label("Record", systemImage: "record.circle") }
-                    .buttonStyle(.borderedProminent).tint(.red).controlSize(.large)
+                    .buttonStyle(.bordered).controlSize(.large)
                 if !store.startActions.isEmpty {
                     Menu("Actions") {
                         ForEach(store.startActions) { action in
@@ -78,6 +78,12 @@ struct RecorderPresentations: ViewModifier {
 
     private var isFront: Bool { active == .key }
 
+    /// A failure with no meeting folder to show it on: the import could not even start.
+    private var importFailure: String? {
+        guard transcription.folder == nil, case .failed(let message) = transcription.state else { return nil }
+        return message
+    }
+
     func body(content: Content) -> some View {
         content
             .overlay { if dropTargeted { DropHint() } }
@@ -90,13 +96,21 @@ struct RecorderPresentations: ViewModifier {
                 return true
             } isTargeted: { dropTargeted = $0 }
             .onChange(of: transcription.pendingImports) { nextImport() }
+            .onChange(of: controller.isRecording) { _, recording in if !recording { discard.asking = false } }
             .sheet(item: $importing) { url in
                 ImportSheet(url: url) { language, speakers in
                     importing = nil
                     transcription.importFile(url, language: language, speakers: speakers)
                 } onCancel: { importing = nil; nextImport() }
             }
-            .sheet(isPresented: $showOnboarding) { OnboardingView(controller: controller) }
+            // An import has no meeting page until its folder exists, so its progress, and its failure, show here.
+            .sheet(isPresented: Binding(get: { isFront && transcription.isRunning && transcription.folder == nil }, set: { _ in })) {
+                ImportProgress(service: transcription)
+            }
+            .alert("The audio could not be imported", isPresented: Binding(get: { isFront && importFailure != nil }, set: { if !$0 { transcription.dismiss() } })) {
+                Button("OK") { transcription.dismiss() }
+            } message: { Text(importFailure ?? "") }
+            .sheet(isPresented: $showOnboarding, onDismiss: { controller.releaseInputsIfIdle() }) { OnboardingView(controller: controller) }
             .onAppear { if !controller.onboardingDone { showOnboarding = true } }
             .alert("Something went wrong", isPresented: Binding(get: { controller.errorMessage != nil && isFront }, set: { if !$0 { controller.errorMessage = nil } })) {
                 Button("OK") { controller.errorMessage = nil }
@@ -113,7 +127,7 @@ struct RecorderPresentations: ViewModifier {
             } message: { record in
                 Text("“\(record.title)” was interrupted after \(Core.formatElapsed(controller.duration(of: record))). Save what was recorded?")
             }
-            .alert("Discard this recording?", isPresented: Binding(get: { discard.asking && isFront }, set: { if !$0 { discard.asking = false } })) {
+            .alert("Discard this recording?", isPresented: Binding(get: { discard.asking && controller.isRecording && isFront }, set: { if !$0 { discard.asking = false } })) {
                 Button("Discard", role: .destructive) { controller.discard() }
                 Button("Cancel", role: .cancel) {}
             } message: {
@@ -135,6 +149,27 @@ struct RecorderPresentations: ViewModifier {
 }
 
 extension URL: @retroactive Identifiable { public var id: String { absoluteString } }
+
+private struct ImportProgress: View {
+    var service: TranscriptionService
+
+    var body: some View {
+        VStack(spacing: 16) {
+            Text("Importing audio").font(.headline)
+            VStack(spacing: 8) {
+                Text(service.stage).foregroundStyle(.secondary)
+                if let progress = service.progress {
+                    ProgressView(value: progress)
+                } else {
+                    ProgressView().progressViewStyle(.linear)
+                }
+            }
+            Button("Cancel", role: .cancel) { service.cancel() }.keyboardShortcut(.cancelAction)
+        }
+        .padding(24).frame(width: 340)
+        .interactiveDismissDisabled()
+    }
+}
 
 private struct DropHint: View {
     var body: some View {

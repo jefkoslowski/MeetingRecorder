@@ -82,8 +82,6 @@ struct RecordButton: View {
     private func fixMicrophone() async {
         if controller.micPermission == .notDetermined {
             await controller.requestMicrophone()
-            // Asking starts the inputs; nothing records yet, so let go of them again.
-            controller.releaseInputsIfIdle()
         } else {
             NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone")!)
         }

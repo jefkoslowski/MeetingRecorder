@@ -2,11 +2,10 @@ import AVFoundation
 import AppKit
 import SwiftUI
 
-/// The camera toggle with a small live preview, and the choice of camera. The toggle also works during a recording,
-/// where the picture is added or left black from that moment; the camera itself can only be changed beforehand.
+/// The camera toggle with a small live preview, in the recording view. The toggle works during a recording, where the
+/// picture is added or left black from that moment; the camera itself is chosen beforehand, in the Record options.
 struct WebcamRow: View {
     @Bindable var controller: RecorderController
-    var showsPicker = true
 
     var body: some View {
         HStack(spacing: 12) {
@@ -20,18 +19,6 @@ struct WebcamRow: View {
                     .frame(width: 80, height: 45)
                     .clipShape(.rect(cornerRadius: 6))
                     .accessibilityLabel(Text("Camera preview"))
-            }
-        }
-        if showsPicker {
-            if controller.cameras.isEmpty {
-                Text("No camera found.").foregroundStyle(.secondary)
-            } else {
-                Picker("Camera", selection: $controller.selectedCamera) {
-                    ForEach(controller.cameras) { camera in
-                        Text(camera.virtualCamera ? String(localized: "\(camera.name) (virtual)") : camera.name).tag(camera.id)
-                    }
-                }
-                .disabled(controller.isRecording)
             }
         }
         if controller.webcamOn && controller.cameraPermission != .authorized && !controller.cameras.isEmpty {

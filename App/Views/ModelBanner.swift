@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// On the start view: the speech model the chosen engine needs, with its download and progress, until it is there.
+/// In the recording view: the speech model the chosen engine needs, with its download and progress, until it is there.
 struct ModelBanner: View {
     var language: String
     private let models = ModelManager.shared

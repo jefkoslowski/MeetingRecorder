@@ -60,3 +60,14 @@ struct MicrophoneSilentHint: View {
         }
     }
 }
+
+/// Shown once microphone access is on but the recording began without it: it cannot be added to a recording in progress.
+struct MicrophoneLateHint: View {
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Label("This recording has no microphone", systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
+            Text("Microphone access is on now, but this recording started without it, so your voice is not in it. Stop, then start a new recording to include your voice.")
+                .font(.callout).foregroundStyle(.secondary)
+        }
+    }
+}

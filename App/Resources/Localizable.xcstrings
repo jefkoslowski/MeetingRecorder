@@ -1,17 +1,6 @@
 {
   "sourceLanguage": "en",
   "strings": {
-    "%@  %@": {
-      "extractionState": "manual",
-      "localizations": {
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@  %@"
-          }
-        }
-      }
-    },
     "%@ (selected)": {
       "extractionState": "manual",
       "localizations": {
@@ -481,17 +470,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Não foi possível criar os capítulos: %@"
-          }
-        }
-      }
-    },
-    "Choose a meeting in the sidebar, or start a new recording.": {
-      "extractionState": "manual",
-      "localizations": {
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Escolha uma reunião na barra lateral ou comece uma nova gravação."
           }
         }
       }
@@ -1233,17 +1211,6 @@
         }
       }
     },
-    "Keep working in the background": {
-      "extractionState": "manual",
-      "localizations": {
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Continuar em segundo plano"
-          }
-        }
-      }
-    },
     "Language": {
       "extractionState": "manual",
       "localizations": {
@@ -1493,17 +1460,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Novas notas da reunião"
-          }
-        }
-      }
-    },
-    "New Recording": {
-      "extractionState": "manual",
-      "localizations": {
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nova gravação"
           }
         }
       }
@@ -2036,17 +1992,6 @@
         }
       }
     },
-    "Recognised lines appear here as they are heard.": {
-      "extractionState": "manual",
-      "localizations": {
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "As linhas reconhecidas aparecem aqui conforme são ouvidas."
-          }
-        }
-      }
-    },
     "Recording": {
       "extractionState": "manual",
       "localizations": {
@@ -2285,17 +2230,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Script"
-          }
-        }
-      }
-    },
-    "Select a meeting": {
-      "extractionState": "manual",
-      "localizations": {
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Selecione uma reunião"
           }
         }
       }
@@ -3180,17 +3114,6 @@
         }
       }
     },
-    "Transcribe again": {
-      "extractionState": "manual",
-      "localizations": {
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Transcrever de novo"
-          }
-        }
-      }
-    },
     "Transcribe File": {
       "extractionState": "manual",
       "localizations": {
@@ -3224,17 +3147,6 @@
         }
       }
     },
-    "Transcribing “%@”": {
-      "extractionState": "manual",
-      "localizations": {
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Transcrevendo “%@”"
-          }
-        }
-      }
-    },
     "Transcribing…": {
       "extractionState": "manual",
       "localizations": {
@@ -3253,17 +3165,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Transcrição"
-          }
-        }
-      }
-    },
-    "Transcript saved": {
-      "extractionState": "manual",
-      "localizations": {
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Transcrição salva"
           }
         }
       }
@@ -3730,17 +3631,6 @@
         }
       }
     },
-    "Start a recording (⌘R). The arrow chooses the inputs, format and language.": {
-      "extractionState": "manual",
-      "localizations": {
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Iniciar uma gravação (⌘R). A seta escolhe as entradas, o formato e o idioma."
-          }
-        }
-      }
-    },
     "Write what you want to cover, or open notes you already have. They stay beside you while you record.": {
       "extractionState": "manual",
       "localizations": {
@@ -3759,6 +3649,72 @@
           "stringUnit": {
             "state": "translated",
             "value": "As transcrições são feitas neste Mac. O modelo é baixado uma única vez, cerca de %@."
+          }
+        }
+      }
+    },
+    "Start a recording (⌘R)": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Iniciar uma gravação (⌘R)"
+          }
+        }
+      }
+    },
+    "Recording options": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opções de gravação"
+          }
+        }
+      }
+    },
+    "Choose the inputs, audio format and language": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escolher as entradas, o formato de áudio e o idioma"
+          }
+        }
+      }
+    },
+    "This recording has no microphone": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta gravação está sem microfone"
+          }
+        }
+      }
+    },
+    "Microphone access is on now, but this recording started without it, so your voice is not in it. Stop, then start a new recording to include your voice.": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O acesso ao microfone está ativo agora, mas esta gravação começou sem ele, então sua voz não está nela. Pare e comece uma nova gravação para incluir sua voz."
+          }
+        }
+      }
+    },
+    "The audio could not be imported": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível importar o áudio"
           }
         }
       }

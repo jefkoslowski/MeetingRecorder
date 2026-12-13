@@ -71,11 +71,13 @@ struct LibraryWindow: View {
         .modifier(RecorderPresentations(controller: controller))
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) { RecordButton(controller: controller) }
+            // Apart from the page's own controls, so the glass does not join Record's options to Share or the notes button.
+            ToolbarSpacer(.fixed, placement: .primaryAction)
         }
         // A recording opens in the window in front; Stop then selects the new meeting, and a Discard returns to the empty detail.
         .onChange(of: controller.phase) { old, new in
             if old == .idle, new == .recording, activeState == .key || destination == nil { destination = .recorder }
-            if new == .idle, destination == .recorder { followSave(); if destination == .recorder, !NotesStore.shared.isOpen { destination = nil } }
+            if new == .idle, destination == .recorder { followSave(); if destination == .recorder { destination = nil } }
         }
         .onChange(of: controller.lastSaved) { followSave() }
         // An imported file gets its own meeting page, where the transcription shows.
@@ -84,9 +86,13 @@ struct LibraryWindow: View {
         }
         .onChange(of: router.pending) { _, url in takePending(url) }
         // Notes opened from the File menu appear beside the recorder, so the window in front shows it.
-        .onChange(of: NotesStore.shared.openCount) { if activeState == .key { destination = .recorder } }
+        .onChange(of: NotesStore.shared.openCount) { if activeState == .key { destination = controller.phase == .idle ? nil : .recorder } }
         .onChange(of: activeState) { _, _ in takePending(router.pending) }
-        .onAppear { followedSave = controller.lastSaved; takePending(router.pending) }
+        .onAppear {
+            followedSave = controller.lastSaved
+            if controller.phase != .idle, destination == nil { destination = .recorder }
+            takePending(router.pending)
+        }
         .onContinueUserActivity(CSSearchableItemActionType) { activity in
             if let id = activity.userInfo?[CSSearchableItemActivityIdentifier] as? String { destination = .meeting(id) }
         }
@@ -158,12 +164,10 @@ struct LibraryWindow: View {
     /// Share, Actions and the inspector: items that cannot act now are disabled, never removed, so the bar keeps its shape.
     @ToolbarContentBuilder
     private func toolbar(for model: MeetingModel) -> some ToolbarContent {
-        ToolbarItem {
+        ToolbarItemGroup {
             ShareLink(item: model.transcriptURL) { Label("Share", systemImage: "square.and.arrow.up") }
                 .help("Share the transcript")
                 .disabled(!model.hasTranscript)
-        }
-        ToolbarItem {
             ActionsMenu(model: model)
         }
         ToolbarItem {
@@ -291,7 +295,12 @@ private struct Sidebar: View {
                         default: Text("Recording \(controller.clock)").monospacedDigit()
                         }
                     } icon: {
-                        Image(systemName: controller.phase == .paused ? "pause.circle.fill" : "record.circle.fill").foregroundStyle(controller.phase == .paused ? Color.secondary : Color.red)
+                        switch controller.phase {
+                        case .saving: Image(systemName: "arrow.down.circle.fill").foregroundStyle(.secondary)
+                        case .paused: Image(systemName: "pause.circle.fill").foregroundStyle(.secondary)
+                        // Red on the selection's accent color is hard to see; the selected row keeps the system's own color.
+                        default: Image(systemName: "record.circle.fill").foregroundStyle(destination == .recorder ? AnyShapeStyle(.primary) : AnyShapeStyle(.red))
+                        }
                     }
                     .tag(Destination.recorder)
                 }

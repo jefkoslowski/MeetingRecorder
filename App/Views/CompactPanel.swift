@@ -30,7 +30,7 @@ final class CompactPanelController {
                 p.setContentSize(Self.size)
                 p.setFrameAutosaveName("CompactPanel")
                 if !p.setFrameUsingName("CompactPanel") { p.center() }
-                // An earlier version of the panel was taller and resizable; keep the saved position, not its size.
+                // The saved frame also holds a size; the capsule's size is fixed, so only the position is kept.
                 p.setContentSize(Self.size)
                 panel = p
             }

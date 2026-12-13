@@ -54,10 +54,10 @@ struct RecordingView: View {
         }
     }
 
-    /// Saving has let go of the inputs, so there is nothing to meter then.
+    /// Saving has let go of the inputs, so there is nothing to meter or toggle then.
     @ViewBuilder
     private var meters: some View {
-        if !controller.inputNames.isEmpty || controller.webcamOn { meterBox }
+        if !saving, !controller.inputNames.isEmpty || !controller.cameras.isEmpty { meterBox }
     }
 
     private var meterBox: some View {
@@ -79,9 +79,9 @@ struct RecordingView: View {
                     .accessibilityLabel(Text("\(input.name) level"))
                     .accessibilityValue(paused ? Text("Paused") : Text("\(Int(((controller.waves[input.id]?.last ?? 0) * 100).rounded())) percent"))
                 }
-                if controller.webcamOn {
+                if !controller.cameras.isEmpty {
                     if !inputs.isEmpty { Divider() }
-                    WebcamRow(controller: controller, showsPicker: false).padding(.vertical, 8)
+                    WebcamRow(controller: controller).padding(.vertical, 8)
                 }
             }
             .padding(.horizontal, 4)
@@ -95,6 +95,9 @@ struct RecordingView: View {
             VStack(spacing: 12) {
                 if !controller.chosenMics.isEmpty && controller.micPermission != .authorized {
                     Banner { MicrophoneHint(asked: controller.micPermission != .notDetermined) { Task { await controller.requestMicrophone() } } }
+                } else if !controller.chosenMics.isEmpty && !controller.inputNames.contains(where: { $0.id != "computer" }) {
+                    // Access came after the recording began, and a recording in progress cannot add an input.
+                    Banner { MicrophoneLateHint() }
                 }
                 if paused == false {
                     ForEach(controller.silentMics, id: \.self) { name in Banner { MicrophoneSilentHint(name: name) } }
