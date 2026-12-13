@@ -342,6 +342,17 @@
         }
       }
     },
+    "Audio": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Áudio"
+          }
+        }
+      }
+    },
     "Audio format": {
       "extractionState": "manual",
       "localizations": {
@@ -679,6 +690,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Copiar transcrição"
+          }
+        }
+      }
+    },
+    "Copy, reveal or run an action on this meeting": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copiar, mostrar ou executar uma ação nesta reunião"
           }
         }
       }
@@ -1629,6 +1651,17 @@
         }
       }
     },
+    "No notes were kept with this meeting.": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nenhuma nota foi guardada com esta reunião."
+          }
+        }
+      }
+    },
     "No output device is available.": {
       "extractionState": "manual",
       "localizations": {
@@ -2197,17 +2230,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Executar após cada transcrição"
-          }
-        }
-      }
-    },
-    "Run an action on this meeting": {
-      "extractionState": "manual",
-      "localizations": {
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Executar uma ação nesta reunião"
           }
         }
       }
@@ -3037,6 +3059,17 @@
         }
       }
     },
+    "The transcription failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A transcrição falhou"
+          }
+        }
+      }
+    },
     "The transcription was cancelled.": {
       "extractionState": "manual",
       "localizations": {
@@ -3099,17 +3132,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Esta reunião não tem áudio para transcrever."
-          }
-        }
-      }
-    },
-    "This meeting has no transcript.md. Use Transcribe again in the inspector.": {
-      "extractionState": "manual",
-      "localizations": {
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Esta reunião não tem transcript.md. Use Transcrever de novo no inspetor."
           }
         }
       }
@@ -3191,6 +3213,17 @@
         }
       }
     },
+    "Transcribe": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transcrever"
+          }
+        }
+      }
+    },
     "Transcribe Again": {
       "extractionState": "manual",
       "localizations": {
@@ -3220,6 +3253,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Transcrever arquivo"
+          }
+        }
+      }
+    },
+    "Transcribe this meeting to read and search what was said.": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transcreva esta reunião para ler e pesquisar o que foi dito."
           }
         }
       }
@@ -3324,6 +3368,17 @@
       }
     },
     "Try again": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tentar de novo"
+          }
+        }
+      }
+    },
+    "Try Again": {
       "extractionState": "manual",
       "localizations": {
         "pt-BR": {

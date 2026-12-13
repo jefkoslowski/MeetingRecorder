@@ -11,21 +11,25 @@ struct ImportSheet: View {
     private let settings = TranscriptionSettings.shared
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            Text("Import audio").font(.title2.bold())
-            Label(url.lastPathComponent, systemImage: "waveform").lineLimit(1).truncationMode(.middle)
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Import audio").font(.headline)
             Form {
-                Picker("Language", selection: $language) {
-                    ForEach(settings.languages) { Text($0.code == "auto" ? String(localized: "Auto-detect") : Self.name($0)).tag($0.code) }
-                }
-                Picker("Speakers", selection: $speakers) {
-                    Text("Automatic").tag(0)
-                    ForEach(1...8, id: \.self) { Text("\($0)").tag($0) }
+                Section {
+                    LabeledContent("File") {
+                        Text(url.lastPathComponent).lineLimit(1).truncationMode(.middle).foregroundStyle(.secondary)
+                    }
+                    Picker("Language", selection: $language) {
+                        ForEach(settings.languages) { Text($0.code == "auto" ? String(localized: "Auto-detect") : Self.name($0)).tag($0.code) }
+                    }
+                    Picker("Speakers", selection: $speakers) {
+                        Text("Automatic").tag(0)
+                        ForEach(1...8, id: \.self) { Text("\($0)").tag($0) }
+                    }
+                } footer: {
+                    Text("The file is copied into a new meeting in your Meetings folder and transcribed on this Mac. Voices are told apart and labelled Speaker 1, Speaker 2, and so on.")
                 }
             }
-            .formStyle(.grouped)
-            Text("The file is copied into a new meeting in your Meetings folder and transcribed on this Mac. Voices are told apart and labelled Speaker 1, Speaker 2, and so on.")
-                .font(.callout).foregroundStyle(.secondary)
+            .formStyle(.grouped).scrollDisabled(true).scrollContentBackground(.hidden)
             HStack {
                 Spacer()
                 Button("Cancel", role: .cancel, action: onCancel).keyboardShortcut(.cancelAction)

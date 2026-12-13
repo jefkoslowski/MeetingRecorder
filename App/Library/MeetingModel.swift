@@ -21,6 +21,7 @@ final class MeetingModel {
     let video = MeetingVideo()
     /// The notes that were open as the meeting was recorded (`notes.md`); empty when there are none.
     private(set) var notes = ""
+    private(set) var hasNotesFile = false
 
     /// The turn being edited in place, so a reload from disk does not replace what is being typed.
     var editingTurn: Int?
@@ -61,7 +62,8 @@ final class MeetingModel {
         return found
     }
     var hasVideo: Bool { info?.layout.video != nil }
-    var hasNotes: Bool { !notes.isEmpty }
+    /// A meeting recorded with notes open keeps `notes.md`, even while it is empty.
+    var hasNotes: Bool { hasNotesFile }
     var transcriptURL: URL { url.appendingPathComponent("transcript.md") }
     var hasTranscript: Bool { FileManager.default.fileExists(atPath: transcriptURL.path) }
 
@@ -92,8 +94,11 @@ final class MeetingModel {
             player.load(opened.layout.play.map { url.appendingPathComponent($0) })
         }
         video.load(opened.layout.video.map { url.appendingPathComponent($0) })
-        let kept = (try? String(contentsOf: url.appendingPathComponent("notes.md"), encoding: .utf8)) ?? ""
+        let notesFile = url.appendingPathComponent("notes.md")
+        let kept = (try? String(contentsOf: notesFile, encoding: .utf8)) ?? ""
         if kept != notes { notes = kept }
+        let exists = FileManager.default.fileExists(atPath: notesFile.path)
+        if exists != hasNotesFile { hasNotesFile = exists }
         loadPeaks(opened.layout)
     }
 

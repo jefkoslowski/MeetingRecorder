@@ -3,6 +3,7 @@ import SwiftUI
 /// The meeting in the detail column: the player on top, the transcript below.
 struct MeetingDetailView: View {
     @Bindable var model: MeetingModel
+    private let service = TranscriptionService.shared
     @Binding var inspectorShown: Bool
     @Binding var selection: ClosedRange<Double>?
     let onSaveSelection: () -> Void
@@ -20,23 +21,55 @@ struct MeetingDetailView: View {
                         ActionResultStrip(result: result) { ActionsStore.shared.dismiss(model.url) }
                         Divider()
                     }
-                    HStack(spacing: 0) {
-                        TranscriptView(model: model)
-                            .overlay(alignment: .bottomTrailing) {
-                                if model.hasVideo { VideoCorner(video: model.video) }
-                            }
-                        if model.hasNotes {
-                            Divider()
-                            MeetingNotesPane(notes: model.notes)
-                                .frame(minWidth: 220, idealWidth: 300, maxWidth: 380)
-                        }
-                    }
+                    content(busy: service.isTranscribing(model.url) || service.failure(of: model.url) != nil)
                 }
             }
         }
         .navigationTitle(model.title)
         .navigationSubtitle(subtitle)
     }
+
+    /// The transcript, the progress of a transcription in its place, or the notes kept with the meeting beside or below it.
+    private func content(busy: Bool) -> some View {
+        GeometryReader { geometry in
+            // Notes beside the transcript only when the transcript keeps its minimum column; otherwise they go below it.
+            let beside = geometry.size.width >= Self.transcriptMinWidth + Self.notesMinWidth + 1
+            let layout = beside ? AnyLayout(HStackLayout(spacing: 0)) : AnyLayout(VStackLayout(spacing: 0))
+            layout {
+                main(busy: busy)
+                    .frame(minWidth: Self.transcriptMinWidth, maxWidth: .infinity, maxHeight: .infinity)
+                    .layoutPriority(1)
+                if model.hasNotes {
+                    Divider()
+                    MeetingNotesPane(notes: model.notes)
+                        .frame(minWidth: beside ? Self.notesMinWidth : nil, idealWidth: beside ? 300 : nil, maxWidth: beside ? 380 : .infinity,
+                               minHeight: beside ? nil : 90, idealHeight: beside ? nil : 130, maxHeight: beside ? .infinity : 180)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func main(busy: Bool) -> some View {
+        if busy {
+            MeetingTranscribingView(service: service, meeting: model.url, language: model.info?.manifest.language ?? "auto")
+        } else {
+            TranscriptView(model: model)
+                .overlay(alignment: .bottomTrailing) {
+                    if model.hasVideo { VideoCorner(video: model.video) }
+                }
+                .onChange(of: service.state) { _, state in
+                    // The transcript is read from the folder; the progress view is not left on the recorder page as well.
+                    if state == .finished, service.isSameFolder(model.url) {
+                        service.dismiss()
+                        model.reload()
+                    }
+                }
+        }
+    }
+
+    static let transcriptMinWidth: CGFloat = 480
+    static let notesMinWidth: CGFloat = 220
 
     private var subtitle: String {
         guard let m = model.info?.manifest else { return "" }
@@ -50,38 +83,44 @@ private struct PlayerHeader: View {
     @Binding var selection: ClosedRange<Double>?
     let onSaveSelection: () -> Void
 
+    private static let waveformHeight: CGFloat = 84
+    /// Microphone and computer audio kept apart give two lanes; a single file (a mix, or an import) gives one.
+    private var twoLanes: Bool { model.info?.layout.mic != nil && model.info?.layout.computer != nil }
+
     var body: some View {
         let player = model.player
         VStack(spacing: 10) {
-            VStack(spacing: 2) {
-                laneLabel("Microphone")
+            HStack(alignment: .top, spacing: 12) {
+                lanes
                 MeetingWaveform(
                     micPeaks: model.micPeaks, computerPeaks: model.computerPeaks, mixPeaks: model.mixPeaks,
-                    duration: player.duration, position: player.position, chapters: model.chapters, selection: $selection,
+                    duration: player.duration, position: player.position, chapters: model.chapters, twoLanes: twoLanes, selection: $selection,
                     onSeek: { player.seek(to: $0) }
                 )
-                .frame(height: 84)
-                laneLabel("Computer audio")
+                .frame(height: Self.waveformHeight)
             }
-            HStack(spacing: 14) {
-                Button { player.skip(by: -15) } label: { Label("Back 15 seconds", systemImage: "gobackward.15") }
+            HStack(spacing: 18) {
+                Button { player.skip(by: -15) } label: { Label("Back 15 seconds", systemImage: "gobackward.15").font(.title2) }
+                    .help("Back 15 seconds")
                 Button { player.toggle() } label: {
                     Label(player.isPlaying ? "Pause" : "Play", systemImage: player.isPlaying ? "pause.fill" : "play.fill").frame(width: 28)
                 }
                 .buttonStyle(.borderedProminent).controlSize(.large).buttonBorderShape(.circle)
-                Button { player.skip(by: 15) } label: { Label("Forward 15 seconds", systemImage: "goforward.15") }
+                Button { player.skip(by: 15) } label: { Label("Forward 15 seconds", systemImage: "goforward.15").font(.title2) }
+                    .help("Forward 15 seconds")
                 Text("\(Core.formatElapsed(Int(player.position))) / \(Core.formatElapsed(Int(player.duration)))")
-                    .font(.callout.monospacedDigit()).foregroundStyle(.secondary)
+                    .font(.body.monospacedDigit()).foregroundStyle(.secondary)
                 Spacer()
                 if let range = selection {
                     Text("Selected \(Core.formatElapsed(Int(range.lowerBound)))–\(Core.formatElapsed(Int(range.upperBound)))")
                         .font(.callout.monospacedDigit()).foregroundStyle(.secondary)
                     Button("Save as New Meeting…", action: onSaveSelection).buttonStyle(.bordered).labelStyle(.titleOnly)
                     Button { selection = nil } label: { Label("Clear selection", systemImage: "xmark.circle.fill") }
-                        .buttonStyle(.borderless)
+                        .buttonStyle(.borderless).font(.title3)
                 }
             }
-            .labelStyle(.iconOnly).buttonStyle(.borderless)
+            .labelStyle(.iconOnly)
+            .buttonStyle(.borderless)
             if let failure = player.failure {
                 Text(failure).font(.callout).foregroundStyle(.red).frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -90,8 +129,37 @@ private struct PlayerHeader: View {
         .background(.bar)
     }
 
-    private func laneLabel(_ text: LocalizedStringKey) -> some View {
-        Text(text).font(.caption2).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading).accessibilityHidden(true)
+    private static let laneColumn: CGFloat = 132
+
+    /// Each lane named beside it, in the color it is drawn in.
+    private var lanes: some View {
+        VStack(spacing: 0) {
+            if twoLanes {
+                laneLabel("Microphone", symbol: "mic.fill", color: .accentColor)
+                laneLabel("Computer audio", symbol: "desktopcomputer", color: .orange)
+            } else {
+                laneLabel("Audio", symbol: "waveform", color: .accentColor)
+            }
+        }
+        .frame(width: Self.laneColumn, height: Self.waveformHeight)
+        .accessibilityHidden(true)
+    }
+
+    private func laneLabel(_ text: LocalizedStringKey, symbol: String, color: Color) -> some View {
+        Label(text, systemImage: symbol)
+            .font(.callout).foregroundStyle(color)
+            .labelStyle(LaneLabelStyle())
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+    }
+}
+
+/// An icon in a fixed-width slot, so the names line up whichever symbol they have.
+private struct LaneLabelStyle: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 6) {
+            configuration.icon.frame(width: 18)
+            configuration.title.lineLimit(1)
+        }
     }
 }
 
@@ -152,11 +220,16 @@ private struct MeetingNotesPane: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            Text("Meeting notes").font(.caption).foregroundStyle(.secondary)
+            Text("Meeting notes").font(.headline)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 20).padding(.vertical, 6)
+                .padding(.horizontal, 16).padding(.vertical, 8)
             Divider()
-            NotesTextView(mode: .reading(notes))
+            if notes.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                Text("No notes were kept with this meeting.").foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                NotesTextView(mode: .reading(notes))
+            }
         }
     }
 }

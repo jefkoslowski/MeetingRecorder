@@ -26,6 +26,8 @@ struct NotesTextView: NSViewRepresentable {
         } else if case .reading(let text) = mode {
             // Before the text is set: setting it moves the selection, which would light a paragraph.
             scroll.lights = false
+            // A meeting's copy is read beside the transcript, in the size of body text.
+            scroll.text.font = .preferredFont(forTextStyle: .body)
             scroll.text.isEditable = false
             scroll.text.string = text
         }

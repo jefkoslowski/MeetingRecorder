@@ -2,36 +2,45 @@ import AppKit
 import SwiftUI
 
 /// The transcript as columns (time, speaker, text). A click plays from a line; a line under the pointer
-/// offers edit in place, give to the next speaker and delete, and every change can be undone.
+/// offers edit in place, give to the next speaker and delete in an overlay that takes no width, and every change can be undone.
 struct TranscriptView: View {
     @Bindable var model: MeetingModel
     @Environment(\.undoManager) private var undoManager
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    private let service = TranscriptionService.shared
 
     var body: some View {
-        VStack(spacing: 0) {
-            HStack(alignment: .firstTextBaseline, spacing: 12) {
-                Text("Time").frame(width: TurnRow.timeWidth, alignment: .trailing)
-                Text("Speaker").frame(width: TurnRow.speakerWidth, alignment: .leading)
-                Text("Text").frame(maxWidth: .infinity, alignment: .leading)
-            }
-            .font(.caption).foregroundStyle(.secondary)
-            .padding(.horizontal, 20).padding(.vertical, 6)
-            .accessibilityHidden(true)
-            Divider()
-            if model.turns.isEmpty {
-                empty
-            } else {
+        if model.turns.isEmpty {
+            empty
+        } else {
+            VStack(spacing: 0) {
+                HStack(alignment: .firstTextBaseline, spacing: TurnRow.gap) {
+                    Text("Time").frame(width: TurnRow.timeWidth, alignment: .trailing)
+                    Text("Speaker").frame(width: TurnRow.speakerWidth, alignment: .leading)
+                    Text("Text").frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .font(.caption).foregroundStyle(.secondary)
+                .padding(.horizontal, TurnRow.margin).padding(.vertical, 6)
+                .accessibilityHidden(true)
+                Divider()
                 list
             }
         }
     }
 
+    /// Without a transcript the page offers the one thing to do; a transcript that exists but is empty offers to make it again.
     private var empty: some View {
-        ContentUnavailableView {
-            Label(model.hasTranscript ? "Nothing was said" : "No transcript yet", systemImage: "text.alignleft")
+        let again = model.hasTranscript
+        return ContentUnavailableView {
+            Label(again ? "Nothing was said" : "No transcript yet", systemImage: "text.alignleft")
         } description: {
-            Text(model.hasTranscript ? "No speech was recognized in this meeting." : "This meeting has no transcript.md. Use Transcribe again in the inspector.")
+            Text(again ? "No speech was recognized in this meeting." : "Transcribe this meeting to read and search what was said.")
+        } actions: {
+            Button(again ? "Transcribe Again" : "Transcribe") {
+                service.transcribe(folder: model.url, language: model.info?.manifest.language ?? "auto")
+            }
+            .buttonStyle(.borderedProminent).controlSize(.large)
+            .disabled(service.isRunning || model.info?.layout.play.isEmpty != false)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
@@ -77,14 +86,14 @@ private struct ChapterHeading: View {
 
     var body: some View {
         Button(action: play) {
-            HStack(alignment: .firstTextBaseline, spacing: 12) {
+            HStack(alignment: .firstTextBaseline, spacing: TurnRow.gap) {
                 Text(Core.formatElapsed(chapter.startMs / 1000))
                     .font(.callout.monospacedDigit()).foregroundStyle(.secondary)
                     .frame(width: TurnRow.timeWidth, alignment: .trailing)
                 Text(chapter.title).font(.headline)
                 Spacer(minLength: 0)
             }
-            .padding(.horizontal, 20).padding(.top, 14).padding(.bottom, 4)
+            .padding(.horizontal, TurnRow.margin).padding(.top, 14).padding(.bottom, 4)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -95,8 +104,12 @@ private struct ChapterHeading: View {
 }
 
 private struct TurnRow: View {
-    static let timeWidth: CGFloat = 64
-    static let speakerWidth: CGFloat = 120
+    static let timeWidth: CGFloat = 56
+    static let speakerWidth: CGFloat = 88
+    static let gap: CGFloat = 12
+    static let margin: CGFloat = 16
+    /// The text column never gets narrower: about 40 characters of body text, so a word is never cut mid-word.
+    static let textMinWidth: CGFloat = 280
 
     let model: MeetingModel
     let turn: Core.Turn
@@ -113,7 +126,7 @@ private struct TurnRow: View {
     private var matchState: Int { model.currentMatch == turn.id ? 2 : (model.matches.contains(turn.id) ? 1 : 0) }
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 12) {
+        HStack(alignment: .firstTextBaseline, spacing: Self.gap) {
             Text(Core.formatElapsed(turn.startMs / 1000))
                 .font(.callout.monospacedDigit()).foregroundStyle(.secondary)
                 .frame(width: Self.timeWidth, alignment: .trailing)
@@ -132,10 +145,11 @@ private struct TurnRow: View {
                     Text(Self.highlighted(turn.text, query: model.findQuery)).textSelection(.enabled)
                 }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            actions
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(minWidth: Self.textMinWidth, maxWidth: .infinity, alignment: .leading)
         }
-        .padding(.horizontal, 20).padding(.vertical, 6)
+        .overlay(alignment: .topTrailing) { actions }
+        .padding(.horizontal, Self.margin).padding(.vertical, 6)
         .background(background)
         .overlay { if rowFocused { RoundedRectangle(cornerRadius: 4).stroke(Color.accentColor, lineWidth: 2).padding(.horizontal, 8) } }
         .contentShape(Rectangle())
@@ -159,7 +173,7 @@ private struct TurnRow: View {
         .accessibilityAction(named: "Delete") { model.delete(turn: turn.id, undoManager: undoManager) }
     }
 
-    /// Always laid out, so the text does not reflow when the pointer arrives.
+    /// Drawn over the row's top corner, so the text never reflows or loses width when the pointer arrives.
     private var actions: some View {
         HStack(spacing: 2) {
             Button { beginEditing() } label: { Label("Edit", systemImage: "pencil") }
@@ -170,6 +184,10 @@ private struct TurnRow: View {
                 .help("Delete this line")
         }
         .labelStyle(.iconOnly).buttonStyle(.borderless).controlSize(.small)
+        .padding(.horizontal, 8).padding(.vertical, 3)
+        .background(.regularMaterial, in: Capsule())
+        .overlay(Capsule().strokeBorder(.separator))
+        .padding(.trailing, Self.margin - 4).padding(.top, 2)
         .opacity((hovering || rowFocused) && !editing ? 1 : 0)
         .allowsHitTesting((hovering || rowFocused) && !editing)
         .accessibilityHidden(true)
@@ -185,9 +203,10 @@ private struct TurnRow: View {
         }
     }
 
+    /// Your own side is the accent color, as the microphone lane is; everyone else is orange, as the computer lane is.
     private var speakerColor: Color {
-        let palette: [Color] = [.accentColor, .orange, .green, .purple, .pink, .teal]
-        return palette[(model.people.firstIndex(of: turn.speaker) ?? 0) % palette.count]
+        let you = model.info?.manifest.imported == nil && turn.speaker == model.people.first
+        return you ? .accentColor : .orange
     }
 
     private func beginEditing() {
