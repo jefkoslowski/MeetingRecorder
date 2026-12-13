@@ -2,6 +2,9 @@ import SwiftUI
 
 struct ReadyView: View {
     @Bindable var controller: RecorderController
+    private let settings = TranscriptionSettings.shared
+    private let models = ModelManager.shared
+    private let transcription = TranscriptionService.shared
 
     var body: some View {
         Form {
@@ -13,7 +16,18 @@ struct ReadyView: View {
                     Text("Separate files").tag(Core.Format.separate)
                 }
                 Picker("Language", selection: $controller.language) {
-                    ForEach(Core.languages, id: \.self) { code in Text(Self.languageName(code)).tag(code) }
+                    ForEach(settings.languages) { language in Text(Self.languageName(language.code)).tag(language.code) }
+                }
+            }
+            if models.status(of: settings.engine, language: controller.language) != .ready {
+                Section { ModelBanner(language: controller.language) }
+            }
+            if transcription.isRunning {
+                Section {
+                    LabeledContent("Transcribing “\(transcription.meetingName)”") {
+                        Button("Show") { transcription.showing = true }
+                    }
+                    if let progress = transcription.progress { ProgressView(value: progress) } else { ProgressView().progressViewStyle(.linear) }
                 }
             }
             Section("Inputs") {
@@ -54,6 +68,9 @@ struct ReadyView: View {
                         Button("Show in Finder") { controller.reveal(saved) }.buttonStyle(.link)
                     }
                     Text(saved.lastPathComponent).font(.callout).foregroundStyle(.secondary).textSelection(.enabled)
+                    if !transcription.isRunning {
+                        Button("Transcribe again") { transcription.transcribe(folder: saved, language: controller.language) }
+                    }
                 }
             }
         }
@@ -70,6 +87,7 @@ struct ReadyView: View {
             .disabled(controller.chosenMics.isEmpty && !controller.computerAudioOn)
         }
         .onAppear { controller.readyVisible = true; controller.startMonitoring() }
+        .task { await models.refresh() }
         .onDisappear { controller.readyVisible = false; controller.releaseInputsIfIdle() }
     }
 

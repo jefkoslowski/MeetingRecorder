@@ -5,9 +5,11 @@
 pub mod actions;
 pub mod agent;
 pub mod chapters;
+pub mod diarize;
 pub mod export;
 pub mod ffi;
 pub mod format;
+pub mod languages;
 pub mod gain_share;
 pub mod library;
 pub mod manifest;
@@ -15,11 +17,14 @@ pub mod meter;
 pub mod microphones;
 pub mod notes;
 pub mod naming;
+pub mod result;
 pub mod session;
 pub mod speech_level;
+pub mod stt_models;
 pub mod timeline;
 pub mod track;
 pub mod transcript;
+pub mod transcribe;
 pub mod waveform;
 pub mod webcam;
 

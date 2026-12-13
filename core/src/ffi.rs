@@ -1,7 +1,7 @@
 //! C interface used by the Swift app. Every returned string must be released with `mc_free`.
 //!
 //! A Rust panic must never unwind into Swift. Every function except `mc_free`, `mc_take_panic`,
-//! `mc_wave_free` and `mc_track_free` runs inside `guard`, which catches it, remembers the message for `mc_take_panic` and returns a
+//! `mc_wave_free`, `mc_track_free` and `mc_tx_free` runs inside `guard`, which catches it, remembers the message for `mc_take_panic` and returns a
 //! harmless fallback. Keep each signature on one line: a test checks that the names declared in
 //! `Packages/CCore/include/meeting_core.h` are exactly the functions below (names only, not types).
 
@@ -20,6 +20,8 @@ use crate::microphones;
 use crate::naming;
 use crate::session::{self, SessionRecord};
 use crate::track::RecTrack;
+use crate::transcribe::{self, Job, Word};
+use crate::{languages, result, stt_models};
 use std::ffi::{c_char, CStr, CString};
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::path::{Path, PathBuf};
@@ -27,6 +29,7 @@ use std::sync::{Mutex, MutexGuard};
 
 pub struct Wave(Mutex<WaveHistory>);
 pub struct Track(Mutex<RecTrack>);
+pub struct Transcription(Mutex<Job>);
 
 static LAST_PANIC: Mutex<Option<String>> = Mutex::new(None);
 
@@ -206,12 +209,6 @@ pub extern "C" fn mc_track_free(t: *mut Track) {
     if !t.is_null() {
         drop(unsafe { Box::from_raw(t) });
     }
-}
-
-/// JSON array of the transcript language codes.
-#[no_mangle]
-pub extern "C" fn mc_languages() -> *mut c_char {
-    guard("mc_languages", || cstr("[]".into()), || cstr(serde_json::to_string(&microphones::LANGUAGES).unwrap_or_default()))
 }
 
 /// The ids to record: `request_json` is `{"present": [...], "default": id|null, "chosen": [...]|null}`; returns a JSON array.
@@ -614,4 +611,233 @@ mod tests {
         assert_eq!(unsafe { CStr::from_ptr(out) }.to_str().unwrap(), "A-B");
         mc_free(out);
     }
+}
+
+// MARK: Transcription
+
+fn json<T: serde::Serialize>(value: &T) -> *mut c_char {
+    cstr(serde_json::to_string(value).unwrap_or_default())
+}
+
+fn samples<'a>(p: *const f32, len: usize) -> &'a [f32] {
+    if p.is_null() || len == 0 {
+        &[]
+    } else {
+        unsafe { std::slice::from_raw_parts(p, len) }
+    }
+}
+
+/// The picker's languages as `[{"code","label"}]`: the built-in ones, then the added ones (a JSON array of codes or English names).
+#[no_mangle]
+pub extern "C" fn mc_language_list(added_json: *const c_char) -> *mut c_char {
+    guard("mc_language_list", || cstr("[]".into()), || {
+        let added: Vec<String> = serde_json::from_str(&s(added_json)).unwrap_or_default();
+        let list: Vec<serde_json::Value> = languages::list(&added).into_iter().map(|(code, label)| serde_json::json!({ "code": code, "label": label })).collect();
+        json(&list)
+    })
+}
+
+/// The code of a language given by code or English name, or an empty string when whisper does not know it.
+#[no_mangle]
+pub extern "C" fn mc_language_resolve(name: *const c_char) -> *mut c_char {
+    guard("mc_language_resolve", || cstr(String::new()), || cstr(languages::resolve(&s(name)).unwrap_or_default().to_owned()))
+}
+
+/// Whether engine `whisper` or `parakeet` transcribes language `code` ("auto" included).
+#[no_mangle]
+pub extern "C" fn mc_engine_supports(engine: *const c_char, code: *const c_char) -> bool {
+    guard("mc_engine_supports", || false, || match s(engine).as_str() {
+        "whisper" => languages::whisper_supports(&s(code)),
+        "parakeet" => languages::parakeet_supports(&s(code)),
+        _ => false,
+    })
+}
+
+/// The whisper models as JSON: name, size in MB, SHA-256, file name, download URL, alignment heads, English only.
+#[no_mangle]
+pub extern "C" fn mc_whisper_models() -> *mut c_char {
+    guard("mc_whisper_models", || cstr("[]".into()), || {
+        let list: Vec<serde_json::Value> = stt_models::MODELS
+            .iter()
+            .map(|m| serde_json::json!({ "name": m.name, "size_mb": m.size_mb, "sha256": m.sha256, "file": m.file(), "url": m.url(), "aheads": m.aheads, "english_only": m.english_only }))
+            .collect();
+        json(&list)
+    })
+}
+
+/// A transcription of a recording: the mic and the computer audio as 16 kHz mono f32. Free with `mc_tx_free`.
+#[no_mangle]
+pub extern "C" fn mc_tx_call(mic: *const f32, mic_len: usize, computer: *const f32, computer_len: usize) -> *mut Transcription {
+    guard("mc_tx_call", std::ptr::null_mut, || Box::into_raw(Box::new(Transcription(Mutex::new(Job::call(samples(mic, mic_len), samples(computer, computer_len)))))))
+}
+
+/// A transcription of one imported file as 16 kHz mono f32.
+#[no_mangle]
+pub extern "C" fn mc_tx_imported(track: *const f32, len: usize) -> *mut Transcription {
+    guard("mc_tx_imported", std::ptr::null_mut, || Box::into_raw(Box::new(Transcription(Mutex::new(Job::imported(samples(track, len)))))))
+}
+
+#[no_mangle]
+pub extern "C" fn mc_tx_free(t: *mut Transcription) {
+    if !t.is_null() {
+        drop(unsafe { Box::from_raw(t) });
+    }
+}
+
+fn with_job<T>(t: *mut Transcription, fallback: T, f: impl FnOnce(&mut Job) -> T) -> T {
+    if t.is_null() {
+        return fallback;
+    }
+    f(&mut lock(&unsafe { &*t }.0))
+}
+
+/// `{"empty","order":[side...],"shares":[..],"kinds":["you"|"remote"|"imported"...],"voice":[bool...],"duration_secs"}`; `voice` says whether the speaker model has anything to hear on a side.
+#[no_mangle]
+pub extern "C" fn mc_tx_info(t: *mut Transcription) -> *mut c_char {
+    guard("mc_tx_info", || cstr("{}".into()), || {
+        with_job(t, cstr("{}".into()), |job| {
+            let kinds: Vec<&str> = job.sides.iter().map(|s| match s.kind {
+                transcribe::SideKind::You => "you",
+                transcribe::SideKind::Remote => "remote",
+                transcribe::SideKind::Imported => "imported",
+            }).collect();
+            let voice: Vec<bool> = (0..job.sides.len()).map(|i| job.has_voice_audio(i)).collect();
+            json(&serde_json::json!({ "empty": job.is_empty(), "order": job.order(), "shares": job.shares(), "kinds": kinds, "voice": voice, "duration_secs": job.duration_secs() }))
+        })
+    })
+}
+
+/// Copies audio of a side into `out` (`which` 0: what the speaker model hears, 1: the glued stretches for the engine) and returns its length in samples; with a null `out` only the length.
+#[no_mangle]
+pub extern "C" fn mc_tx_audio(t: *mut Transcription, side: usize, which: i32, out: *mut f32, capacity: usize) -> usize {
+    guard("mc_tx_audio", || 0, || {
+        with_job(t, 0, |job| {
+            if side >= job.sides.len() {
+                return 0;
+            }
+            let audio = if which == 0 { job.voice_audio(side) } else { job.glued_audio(side).to_vec() };
+            if !out.is_null() {
+                let n = audio.len().min(capacity);
+                unsafe { std::ptr::copy_nonoverlapping(audio.as_ptr(), out, n) };
+            }
+            audio.len()
+        })
+    })
+}
+
+/// What the speaker model found on a side: a JSON array of `[start_ms, end_ms, speaker_id]`, or an empty string when the model failed. `speakers` fixes the people of an imported file (0: automatic, 1: skip the model).
+#[no_mangle]
+pub extern "C" fn mc_tx_set_voices(t: *mut Transcription, side: usize, raw_json: *const c_char, speakers: i32) {
+    guard("mc_tx_set_voices", || (), || {
+        let text = s(raw_json);
+        let raw = if text.is_empty() { None } else { serde_json::from_str::<Vec<(i64, i64, i32)>>(&text).ok() };
+        let fixed = if speakers > 0 { Some(speakers as usize) } else { None };
+        with_job(t, (), |job| if side < job.sides.len() { job.set_voices(side, raw, fixed) })
+    })
+}
+
+/// "Speaker: text" for a line an engine just produced (times in the glued audio), or null for a noise marker.
+#[no_mangle]
+pub extern "C" fn mc_tx_live_line(t: *mut Transcription, side: usize, start_ms: i64, end_ms: i64, text: *const c_char) -> *mut c_char {
+    guard("mc_tx_live_line", std::ptr::null_mut, || {
+        with_job(t, std::ptr::null_mut(), |job| {
+            if side >= job.sides.len() {
+                return std::ptr::null_mut();
+            }
+            job.live_line(side, start_ms, end_ms, &s(text)).map_or(std::ptr::null_mut(), cstr)
+        })
+    })
+}
+
+/// Hands over the words of one side's pass, a JSON array of `{"text","start_ms","end_ms","no_speech","segment"}` with glued-audio times.
+#[no_mangle]
+pub extern "C" fn mc_tx_add_words(t: *mut Transcription, side: usize, words_json: *const c_char) -> bool {
+    guard("mc_tx_add_words", || false, || {
+        let Ok(words) = serde_json::from_str::<Vec<Word>>(&s(words_json)) else { return false };
+        with_job(t, false, |job| {
+            if side >= job.sides.len() {
+                return false;
+            }
+            job.add_words(side, &words);
+            true
+        })
+    })
+}
+
+/// The transcript as JSON `{"segments":[...],"language","duration_secs"}`.
+#[no_mangle]
+pub extern "C" fn mc_tx_finish(t: *mut Transcription, language: *const c_char) -> *mut c_char {
+    guard("mc_tx_finish", || cstr("{}".into()), || with_job(t, cstr("{}".into()), |job| json(&job.finish(&s(language)))))
+}
+
+/// Writes `transcript.md` and updates the manifest of the meeting folder `dir`. `transcript_json` is `mc_tx_finish`'s answer; `date` the local `YYYY-MM-DD HH:MM`; Returns "" on success or the error.
+#[no_mangle]
+pub extern "C" fn mc_tx_write(dir: *const c_char, transcript_json: *const c_char, date: *const c_char, model: *const c_char) -> *mut c_char {
+    guard("mc_tx_write", || cstr("internal error".into()), || {
+        #[derive(serde::Deserialize)]
+        struct T {
+            segments: Vec<transcribe::Segment>,
+            language: String,
+            duration_secs: i64,
+        }
+        let Ok(t) = serde_json::from_str::<T>(&s(transcript_json)) else { return cstr("the transcript could not be read".into()) };
+        let dir = path(dir);
+        let Some((_, mut manifest)) = crate::manifest::open(&dir, 0) else { return cstr("the meeting has no manifest".into()) };
+        let transcript = transcribe::Transcript { segments: t.segments, language: t.language, duration_secs: t.duration_secs };
+        match result::apply(&dir, &mut manifest, &s(date), &transcript, &s(model)) {
+            Ok(()) => cstr(String::new()),
+            Err(e) => cstr(format!("could not write the transcript: {e}")),
+        }
+    })
+}
+
+/// The audio to transcribe in a meeting folder: `{"call":{"mic","computer"}}` or `{"single":{"file"}}`; an empty string when there is none.
+#[no_mangle]
+pub extern "C" fn mc_tx_sources(dir: *const c_char) -> *mut c_char {
+    guard("mc_tx_sources", || cstr(String::new()), || {
+        let dir = path(dir);
+        let Some((_, manifest)) = crate::manifest::open(&dir, 0) else { return cstr(String::new()) };
+        match result::sources(&dir, &manifest) {
+            Some(sources) => json(&sources),
+            None => cstr(String::new()),
+        }
+    })
+}
+
+/// Creates the folder and manifest of an imported file and returns the folder (null on failure). `speakers` 0 is automatic.
+#[no_mangle]
+pub extern "C" fn mc_import_create(root: *const c_char, title: *const c_char, started_at: i64, utc_offset_secs: i64, file_name: *const c_char, language: *const c_char, speakers: i32, duration_secs: i64) -> *mut c_char {
+    guard("mc_import_create", std::ptr::null_mut, || {
+        let fixed = if speakers > 0 { Some(speakers as usize) } else { None };
+        match result::create_import(&path(root), &s(title), started_at, utc_offset_secs, &s(file_name), &s(language), fixed, duration_secs) {
+            Ok(dir) => cstr(dir.to_string_lossy().into_owned()),
+            Err(_) => std::ptr::null_mut(),
+        }
+    })
+}
+
+/// The Markdown of a transcript (`mc_tx_finish`'s JSON), as `transcript.md` is written.
+#[no_mangle]
+pub extern "C" fn mc_tx_markdown(title: *const c_char, date: *const c_char, transcript_json: *const c_char) -> *mut c_char {
+    guard("mc_tx_markdown", || cstr(String::new()), || {
+        #[derive(serde::Deserialize)]
+        struct T {
+            segments: Vec<transcribe::Segment>,
+            language: String,
+            duration_secs: i64,
+        }
+        let Ok(t) = serde_json::from_str::<T>(&s(transcript_json)) else { return cstr(String::new()) };
+        cstr(transcribe::to_markdown(&s(title), &s(date), &transcribe::Transcript { segments: t.segments, language: t.language, duration_secs: t.duration_secs }))
+    })
+}
+
+/// Numbered speaker turns from raw stretches (`[[start_ms, end_ms, id]...]`), as `[{"speaker","start","end"}]` in seconds. `speakers` 0 is automatic.
+#[no_mangle]
+pub extern "C" fn mc_diarize_turns(raw_json: *const c_char, speakers: i32) -> *mut c_char {
+    guard("mc_diarize_turns", || cstr("[]".into()), || {
+        let raw = serde_json::from_str::<Vec<(i64, i64, i32)>>(&s(raw_json)).unwrap_or_default();
+        let turns = crate::diarize::finish(raw, if speakers > 0 { Some(speakers as usize) } else { None });
+        let list: Vec<serde_json::Value> = turns.iter().map(|t| serde_json::json!({ "speaker": t.speaker, "start": t.start_ms as f64 / 1000.0, "end": t.end_ms as f64 / 1000.0 })).collect();
+        json(&list)
+    })
 }

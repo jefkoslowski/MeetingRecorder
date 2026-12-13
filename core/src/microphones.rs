@@ -1,4 +1,4 @@
-//! Which microphones to record, and the transcript languages the ready view offers.
+//! Which microphones to record.
 
 /// The microphones to record: the chosen ones that are present, else the default one, else the
 /// first. An explicitly empty choice records none.
@@ -13,9 +13,6 @@ pub fn pick(present: &[String], default_id: Option<&str>, chosen: Option<&[Strin
     }
     present.iter().find(|id| Some(id.as_str()) == default_id).or(present.first()).map(|id| vec![id.clone()]).unwrap_or_default()
 }
-
-/// The language codes of the original's dropdown; "auto" detects.
-pub const LANGUAGES: [&str; 8] = ["auto", "en", "nl", "de", "fr", "es", "it", "pt"];
 
 #[cfg(test)]
 mod tests {

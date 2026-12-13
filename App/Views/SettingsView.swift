@@ -4,6 +4,7 @@ import SwiftUI
 struct SettingsView: View {
     var body: some View {
         TabView {
+            Tab("Transcription", systemImage: "text.bubble") { TranscriptionSettingsView() }
             Tab("Actions", systemImage: "bolt.horizontal.circle") { ActionsSettings() }
             Tab("Chapters", systemImage: "list.bullet.indent") { ChaptersSettings() }
         }
@@ -149,5 +150,143 @@ private struct ActionEditor: View {
         }
         .formStyle(.columns)
         .onChange(of: action) { _, new in onChange(new) }
+    }
+}
+
+/// Settings: which engine transcribes, its model, and the languages.
+struct TranscriptionSettingsView: View {
+    @Bindable private var settings = TranscriptionSettings.shared
+    private let models = ModelManager.shared
+    @State private var newLanguage = ""
+    @State private var unknownLanguage = false
+
+    var body: some View {
+        Form {
+            Section {
+                Picker("Engine", selection: $settings.engine) {
+                    Text("Whisper large-v3-turbo").tag(Core.EngineKind.whisper)
+                    Text("Apple speech recognition").tag(Core.EngineKind.apple)
+                    Text("NVIDIA Parakeet v3").tag(Core.EngineKind.parakeet)
+                }
+                Text(explanation(settings.engine)).font(.callout).foregroundStyle(.secondary)
+            } header: { Text("Transcription") }
+
+            Section("Models") {
+                Picker("Whisper model", selection: $settings.whisperModel) {
+                    ForEach(Core.whisperModels) { model in
+                        Text("\(model.name) (\(model.sizeMB) MB)").tag(model.name)
+                    }
+                }
+                ModelRow(title: "Whisper \(settings.whisperModel)", engine: .whisper)
+                ModelRow(title: "Parakeet TDT 0.6B v3", engine: .parakeet)
+                LabeledContent("Apple speech recognition") { Text("Language assets come from macOS").foregroundStyle(.secondary) }
+            }
+
+            Section {
+                ForEach(settings.languages.filter { !Core.languages().map(\.code).contains($0.code) }) { language in
+                    LabeledContent(language.label) {
+                        Button("Remove", role: .destructive) { settings.removeLanguage(language.code) }.buttonStyle(.link)
+                    }
+                }
+                HStack {
+                    TextField("Language to add", text: $newLanguage, prompt: Text("Code or name, such as th or Thai"))
+                        .onSubmit(add)
+                    Button("Add", action: add).disabled(newLanguage.trimmingCharacters(in: .whitespaces).isEmpty)
+                }
+                if unknownLanguage { Text("Whisper does not know that language.").font(.callout).foregroundStyle(.orange) }
+            } header: { Text("Languages") } footer: {
+                Text("The picker has the built-in languages. Any language Whisper knows can be added.")
+            }
+
+            Section("Which engine transcribes which language") {
+                LanguageSupport(languages: settings.languages.filter { $0.code != "auto" })
+            }
+        }
+        .formStyle(.grouped)
+        .frame(width: 560, height: 640)
+        .task { await models.refresh() }
+    }
+
+    private func add() {
+        let name = newLanguage.trimmingCharacters(in: .whitespaces)
+        guard !name.isEmpty else { return }
+        unknownLanguage = !settings.addLanguage(name)
+        if !unknownLanguage { newLanguage = "" }
+    }
+
+    private func explanation(_ engine: Core.EngineKind) -> LocalizedStringKey {
+        switch engine {
+        case .whisper: "Most accurate and the widest language list. Runs on the GPU. One-time model download."
+        case .apple: "Built into macOS. No model to download here, only the language assets the system keeps."
+        case .parakeet: "Fast, on the Neural Engine. 25 European languages, detected automatically."
+        }
+    }
+}
+
+private struct ModelRow: View {
+    var title: LocalizedStringKey
+    var engine: Core.EngineKind
+    private let models = ModelManager.shared
+
+    var body: some View {
+        LabeledContent(title) {
+            switch models.status(of: engine, language: "auto") {
+            case .ready: Label("Ready", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+            case .missing: Button("Download") { models.download(engine, language: "auto") }
+            case .downloading(let fraction):
+                HStack {
+                    if let fraction { ProgressView(value: fraction).frame(width: 120) } else { ProgressView().controlSize(.small) }
+                    Button("Cancel", role: .cancel) { models.cancel(engine) }
+                }
+            case .failed(let why):
+                VStack(alignment: .trailing) {
+                    Text(why).font(.caption).foregroundStyle(.orange)
+                    Button("Try again") { models.download(engine, language: "auto") }
+                }
+            }
+        }
+    }
+}
+
+/// A grid of the picker's languages against the three engines.
+private struct LanguageSupport: View {
+    var languages: [Core.Language]
+    private let models = ModelManager.shared
+    private let settings = TranscriptionSettings.shared
+
+    var body: some View {
+        Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 6) {
+            GridRow {
+                Text("Language").bold()
+                Text("Whisper").bold()
+                Text("Apple").bold()
+                Text("Parakeet").bold()
+            }
+            ForEach(languages) { language in
+                GridRow {
+                    Text(Locale.current.localizedString(forLanguageCode: language.code)?.localizedCapitalized ?? language.label)
+                    mark(whisper(language.code), language: language.label, engine: "Whisper")
+                    mark(models.appleSupported.contains(language.code), language: language.label, engine: "Apple", note: models.appleInstalled.contains(language.code) ? nil : String(localized: "Assets download on first use"))
+                    mark(Core.supports(.parakeet, language: language.code), language: language.label, engine: "Parakeet")
+                }
+            }
+        }
+        .accessibilityElement(children: .contain)
+    }
+
+    private func whisper(_ code: String) -> Bool {
+        guard let model = settings.whisperModelInfo else { return Core.supports(.whisper, language: code) }
+        return Core.supports(.whisper, language: code) && (!model.englishOnly || code == "en")
+    }
+
+    @ViewBuilder private func mark(_ supported: Bool, language: String, engine: String, note: String? = nil) -> some View {
+        if supported {
+            Image(systemName: "checkmark").foregroundStyle(.green)
+                .accessibilityLabel(Text("\(engine) transcribes \(language)"))
+                .help(note ?? "")
+        } else {
+            Image(systemName: "minus").foregroundStyle(.secondary)
+                .accessibilityLabel(Text("\(engine) does not transcribe \(language)"))
+        }
     }
 }

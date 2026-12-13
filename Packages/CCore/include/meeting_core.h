@@ -6,6 +6,7 @@
 
 typedef struct Wave Wave;
 typedef struct Track Track;
+typedef struct Transcription Transcription;
 
 // The newest panic caught at this boundary, then cleared; an empty string when there was none.
 char *mc_take_panic(void);
@@ -39,8 +40,6 @@ float mc_track_take_peak(Track *t);
 // True when the track has produced only digital silence for `seconds` since it was created.
 bool mc_track_silent_for(Track *t, double seconds, double now);
 void mc_track_free(Track *t);
-// JSON array of the transcript language codes.
-char *mc_languages(void);
 // The ids to record: `request_json` is {"present": [...], "default": id|null, "chosen": [...]|null}; returns a JSON array.
 char *mc_pick_mics(const char *request_json);
 // Creates the session folder with its record (JSON `SessionRecord`); returns the folder, or null.
@@ -112,3 +111,39 @@ int64_t mc_notes_jump(const char *text, size_t cursor, bool forward);
 char *mc_webcam_choose(const char *cameras_json, const char *saved);
 // Lists a finished camera part of a session with its place on the audio's clock.
 bool mc_webcam_add_part(const char *session_dir, const char *file, double start, double end);
+
+// The picker's languages as JSON [{"code","label"}]: the built-in ones, then the added ones (a JSON array of codes or English names).
+char *mc_language_list(const char *added_json);
+// The code of a language given by code or English name; an empty string when whisper does not know it.
+char *mc_language_resolve(const char *name);
+// Whether engine "whisper" or "parakeet" transcribes language `code` ("auto" included).
+bool mc_engine_supports(const char *engine, const char *code);
+// The whisper models as JSON: name, size_mb, sha256, file, url, aheads, english_only.
+char *mc_whisper_models(void);
+// A transcription of a recording: the mic and the computer audio as 16 kHz mono f32. Free with mc_tx_free.
+Transcription *mc_tx_call(const float *mic, size_t mic_len, const float *computer, size_t computer_len);
+// A transcription of one imported file as 16 kHz mono f32.
+Transcription *mc_tx_imported(const float *track, size_t len);
+void mc_tx_free(Transcription *t);
+// {"empty","order","shares","kinds","voice","duration_secs"}.
+char *mc_tx_info(Transcription *t);
+// Copies audio of a side into `out` (which 0: what the speaker model hears, 1: the glued stretches for the engine); returns its length in samples, with a null `out` only the length.
+size_t mc_tx_audio(Transcription *t, size_t side, int32_t which, float *out, size_t capacity);
+// What the speaker model found on a side: a JSON array of [start_ms, end_ms, speaker_id], or an empty string when it failed. `speakers` fixes the people of an import (0 automatic, 1 skips the model).
+void mc_tx_set_voices(Transcription *t, size_t side, const char *raw_json, int32_t speakers);
+// "Speaker: text" for a line an engine just produced (times in the glued audio), or null for a noise marker.
+char *mc_tx_live_line(Transcription *t, size_t side, int64_t start_ms, int64_t end_ms, const char *text);
+// Hands over one side's words, a JSON array of {"text","start_ms","end_ms","no_speech","segment"} in glued-audio times.
+bool mc_tx_add_words(Transcription *t, size_t side, const char *words_json);
+// The transcript as JSON {"segments","language","duration_secs"}.
+char *mc_tx_finish(Transcription *t, const char *language);
+// Writes transcript.md and updates the manifest of a meeting folder; returns "" on success or the error.
+char *mc_tx_write(const char *dir, const char *transcript_json, const char *date, const char *model);
+// The audio to transcribe in a meeting folder: {"call":{"mic","computer"}} or {"single":{"file"}}; "" when there is none.
+char *mc_tx_sources(const char *dir);
+// Creates the folder and manifest of an imported file and returns the folder (null on failure); speakers 0 is automatic.
+char *mc_import_create(const char *root, const char *title, int64_t started_at, int64_t utc_offset_secs, const char *file_name, const char *language, int32_t speakers, int64_t duration_secs);
+// The Markdown of a transcript (mc_tx_finish's JSON), as transcript.md is written.
+char *mc_tx_markdown(const char *title, const char *date, const char *transcript_json);
+// Numbered speaker turns from raw stretches [[start_ms, end_ms, id]...], as [{"speaker","start","end"}] in seconds; speakers 0 is automatic.
+char *mc_diarize_turns(const char *raw_json, int32_t speakers);

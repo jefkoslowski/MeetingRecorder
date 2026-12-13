@@ -92,9 +92,185 @@ enum Core {
         return (try? JSONDecoder().decode([String].self, from: Data(out.utf8))) ?? []
     }
 
-    /// The transcript language codes ("auto" first).
-    static var languages: [String] {
-        run { text(mc_languages()) }.flatMap { try? JSONDecoder().decode([String].self, from: Data($0.utf8)) } ?? ["auto"]
+    // MARK: Languages and speech models
+
+    struct Language: Decodable, Equatable, Hashable, Sendable, Identifiable {
+        var code: String
+        var label: String
+        var id: String { code }
+    }
+
+    /// The picker's languages: the original's built-in list ("auto" first), then the ones added in Settings (codes or English names).
+    static func languages(added: [String] = []) -> [Language] {
+        guard let json = try? JSONEncoder().encode(added),
+              let out = run({ text(mc_language_list(String(decoding: json, as: UTF8.self))) })
+        else { return [] }
+        return (try? JSONDecoder().decode([Language].self, from: Data(out.utf8))) ?? []
+    }
+
+    /// The code of a language given by code or English name; nil when whisper does not know it.
+    static func resolveLanguage(_ name: String) -> String? {
+        run { text(mc_language_resolve(name)) }.flatMap { $0.isEmpty ? nil : $0 }
+    }
+
+    enum EngineKind: String, CaseIterable, Codable, Sendable { case whisper, apple, parakeet }
+
+    /// Whether an engine's own language list has the code; Apple's list comes from the system, not the core.
+    static func supports(_ engine: EngineKind, language code: String) -> Bool {
+        switch engine {
+        case .whisper, .parakeet: run { mc_engine_supports(engine.rawValue, code) }
+        case .apple: true
+        }
+    }
+
+    struct WhisperModel: Decodable, Equatable, Hashable, Sendable, Identifiable {
+        var name: String
+        var sizeMB: Int
+        var sha256: String
+        var file: String
+        var url: String
+        var aheads: String
+        var englishOnly: Bool
+        var id: String { name }
+        enum CodingKeys: String, CodingKey { case name, sizeMB = "size_mb", sha256, file, url, aheads, englishOnly = "english_only" }
+    }
+
+    static let whisperModels: [WhisperModel] = {
+        run { text(mc_whisper_models()) }.flatMap { try? JSONDecoder().decode([WhisperModel].self, from: Data($0.utf8)) } ?? []
+    }()
+    static let defaultWhisperModel = "large-v3-turbo"
+
+    // MARK: Transcription
+
+    struct EngineWord: Codable, Sendable {
+        var text: String
+        var startMs: Int64
+        var endMs: Int64
+        var noSpeech: Float = 0
+        var segment: Int = 0
+        enum CodingKeys: String, CodingKey { case text, startMs = "start_ms", endMs = "end_ms", noSpeech = "no_speech", segment }
+    }
+
+    struct Segment: Codable, Sendable, Equatable {
+        var startMs: Int64
+        var endMs: Int64
+        var speaker: String
+        var text: String
+        enum CodingKeys: String, CodingKey { case startMs = "start_ms", endMs = "end_ms", speaker, text }
+    }
+
+    struct TranscriptInfo: Decodable, Sendable {
+        var empty: Bool
+        var order: [Int]
+        var shares: [Double]
+        var kinds: [String]
+        /// Whether the speaker model has anything to hear on a side.
+        var voice: [Bool]
+        var durationSecs: Int
+        enum CodingKeys: String, CodingKey { case empty, order, shares, kinds, voice, durationSecs = "duration_secs" }
+    }
+
+    /// Where a meeting's audio is: a recording's two sides, or one file (an import).
+    enum Sources: Sendable {
+        case call(mic: URL?, computer: URL?)
+        case single(URL)
+    }
+
+    static func sources(of folder: URL) -> Sources? {
+        guard let out = run({ text(mc_tx_sources(folder.path)) }), !out.isEmpty,
+              let object = try? JSONSerialization.jsonObject(with: Data(out.utf8)) as? [String: Any] else { return nil }
+        if let call = object["call"] as? [String: Any] {
+            return .call(mic: (call["mic"] as? String).map { URL(fileURLWithPath: $0) }, computer: (call["computer"] as? String).map { URL(fileURLWithPath: $0) })
+        }
+        if let single = object["single"] as? [String: Any], let file = single["file"] as? String { return .single(URL(fileURLWithPath: file)) }
+        return nil
+    }
+
+    /// Creates the folder and manifest of an imported file. `speakers` 0 is automatic.
+    static func createImport(root: URL, title: String, startedAt: Int, fileName: String, language: String, speakers: Int, durationSecs: Int) -> URL? {
+        let offset = Int64(TimeZone.current.secondsFromGMT(for: Date(timeIntervalSince1970: TimeInterval(startedAt))))
+        return run { text(mc_import_create(root.path, title, Int64(startedAt), offset, fileName, language, Int32(speakers), Int64(durationSecs))) }.map { URL(fileURLWithPath: $0) }
+    }
+
+    /// One transcription in progress, held by the core: levelled tracks, stretches with sound, who spoke them, the lines so far.
+    final class Transcription: @unchecked Sendable {
+        private let handle: OpaquePointer?
+        let info: TranscriptInfo
+
+        /// A recording's two sides, 16 kHz mono each (either may be empty).
+        init(mic: [Float], computer: [Float]) {
+            handle = mic.withUnsafeBufferPointer { m in computer.withUnsafeBufferPointer { c in mc_tx_call(m.baseAddress, m.count, c.baseAddress, c.count) } }
+            info = Self.readInfo(handle)
+        }
+        /// One imported file, 16 kHz mono.
+        init(imported track: [Float]) {
+            handle = track.withUnsafeBufferPointer { mc_tx_imported($0.baseAddress, $0.count) }
+            info = Self.readInfo(handle)
+        }
+        deinit { mc_tx_free(handle) }
+
+        private static func readInfo(_ handle: OpaquePointer?) -> TranscriptInfo {
+            let json = Core.run { Core.text(mc_tx_info(handle)) } ?? "{}"
+            return (try? JSONDecoder().decode(TranscriptInfo.self, from: Data(json.utf8)))
+                ?? TranscriptInfo(empty: true, order: [], shares: [], kinds: [], voice: [], durationSecs: 0)
+        }
+
+        /// What the speaker model hears of a side (`voice`) or the glued stretches the engine transcribes.
+        func audio(side: Int, voice: Bool) -> [Float] {
+            let which: Int32 = voice ? 0 : 1
+            let n = mc_tx_audio(handle, side, which, nil, 0)
+            guard n > 0 else { return [] }
+            return [Float](unsafeUninitializedCapacity: n) { buffer, count in
+                count = mc_tx_audio(handle, side, which, buffer.baseAddress, n)
+            }
+        }
+
+        /// Raw stretches (start ms, end ms, speaker id) from the speaker model; nil when it failed. `speakers` fixes the people of an import (0 automatic, 1 skips the model).
+        func setVoices(side: Int, raw: [(Int64, Int64, Int32)]?, speakers: Int = 0) {
+            var text = ""
+            if let raw {
+                text = "[" + raw.map { "[\($0.0),\($0.1),\($0.2)]" }.joined(separator: ",") + "]"
+            }
+            Core.run { mc_tx_set_voices(handle, side, text, Int32(speakers)) }
+        }
+
+        /// "Speaker: text" for a line the engine just produced, with times in the glued audio.
+        func liveLine(side: Int, startMs: Int64, endMs: Int64, text: String) -> String? {
+            Core.run { Core.text(mc_tx_live_line(handle, side, startMs, endMs, text)) }
+        }
+
+        @discardableResult func add(words: [EngineWord], side: Int) -> Bool {
+            guard let json = try? JSONEncoder().encode(words) else { return false }
+            return Core.run { mc_tx_add_words(handle, side, String(decoding: json, as: UTF8.self)) }
+        }
+
+        /// The transcript as the core's JSON, and decoded.
+        func finish(language: String) -> (json: String, segments: [Segment], language: String) {
+            let json = Core.run { Core.text(mc_tx_finish(handle, language)) } ?? "{}"
+            struct Out: Decodable { var segments: [Segment]; var language: String }
+            let out = (try? JSONDecoder().decode(Out.self, from: Data(json.utf8))) ?? Out(segments: [], language: "unknown")
+            return (json, out.segments, out.language)
+        }
+    }
+
+    /// `transcript.md` as the core writes it.
+    static func markdown(title: String, date: String, transcriptJSON: String) -> String {
+        run { text(mc_tx_markdown(title, date, transcriptJSON)) } ?? ""
+    }
+
+    struct Turn: Decodable, Sendable { var speaker: Int; var start: Double; var end: Double }
+
+    /// Speaker turns numbered by first appearance, from the speaker model's raw stretches.
+    static func turns(raw: [(Int64, Int64, Int32)], speakers: Int) -> [Turn] {
+        let text = "[" + raw.map { "[\($0.0),\($0.1),\($0.2)]" }.joined(separator: ",") + "]"
+        guard let out = run({ Core.text(mc_diarize_turns(text, Int32(speakers))) }) else { return [] }
+        return (try? JSONDecoder().decode([Turn].self, from: Data(out.utf8))) ?? []
+    }
+
+    /// Writes transcript.md and updates the manifest of a meeting folder; returns an error message, or nil.
+    static func writeTranscript(folder: URL, json: String, date: String, model: String) -> String? {
+        let error = run { text(mc_tx_write(folder.path, json, date, model)) } ?? "internal error"
+        return error.isEmpty ? nil : error
     }
 
     // MARK: Wave history

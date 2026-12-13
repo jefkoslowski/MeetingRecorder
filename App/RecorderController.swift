@@ -529,6 +529,8 @@ final class RecorderController {
             }.value
             Core.removeSession(root: sessionsRoot, id: record.id)
             lastSaved = folder
+            // As the original does, the transcript is made as soon as the meeting is saved.
+            TranscriptionService.shared.transcribe(folder: folder, language: record.language)
             if clearTitle { title = "" }
         } catch Core.ExportFailure.nothingRecorded {
             Core.removeSession(root: sessionsRoot, id: record.id)

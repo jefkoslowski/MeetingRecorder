@@ -10,6 +10,10 @@ packages:
     path: Packages/CCore
   AudioEncoder:
     path: Packages/AudioEncoder
+  # Core ML speech models and the speaker model (Parakeet TDT v3, Nemotron 3 diarization), Apache-2.0.
+  FluidAudio:
+    url: https://github.com/FluidInference/FluidAudio
+    exactVersion: 0.18.7
 settings:
   base:
     SWIFT_VERSION: "6.0"
@@ -30,8 +34,17 @@ targets:
     dependencies:
       - package: CCore
       - package: AudioEncoder
+      - package: FluidAudio
+        product: FluidAudio
+    # whisper.cpp (Metal) and libogg/libopus/opusfile are built from pinned tags into build/, and linked as static libraries.
     # The Rust core is a static library built by cargo; the C interface comes from the CCore package.
     preBuildScripts:
+      - name: Build whisper.cpp
+        basedOnDependencyAnalysis: false
+        script: '"$SRCROOT/scripts/build-whisper.sh"'
+      - name: Build libopus
+        basedOnDependencyAnalysis: false
+        script: '"$SRCROOT/scripts/build-opus.sh"'
       - name: Build Rust core
         basedOnDependencyAnalysis: false
         script: |
@@ -47,7 +60,12 @@ targets:
             esac
             rustup target add "$triple" >/dev/null 2>&1 || true
             MACOSX_DEPLOYMENT_TARGET=26.0 RUSTFLAGS="-D warnings" cargo build --release --target "$triple" || exit 1
-            libs="$libs target/$triple/release/libmeeting_core.a"
+            # FluidAudio links a Rust library of its own, and both carry std's rust_eh_personality. Making ours
+            # local in a merged object leaves one definition for the linker.
+            ld -r -arch "$arch" -platform_version macos 26.0 26.0 -all_load "target/$triple/release/libmeeting_core.a" \
+              -unexported_symbol _rust_eh_personality -o "target/$triple/release/meeting_core.o" || exit 1
+            libtool -static -o "target/$triple/release/libmeeting_core_local.a" "target/$triple/release/meeting_core.o" || exit 1
+            libs="$libs target/$triple/release/libmeeting_core_local.a"
           done
           mkdir -p target/universal
           lipo -create $libs -output target/universal/libmeeting_core.a
@@ -90,7 +108,9 @@ targets:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         GENERATE_INFOPLIST_FILE: NO
         ENABLE_USER_SCRIPT_SANDBOXING: NO
-        OTHER_LDFLAGS: "-L$(SRCROOT)/core/target/universal -lmeeting_core"
+        OTHER_LDFLAGS: "-L$(SRCROOT)/core/target/universal -lmeeting_core -L$(SRCROOT)/build/whisper/lib -lwhisper_all -L$(SRCROOT)/build/opus/lib -lopusfile -lopus -logg -lc++ -framework Accelerate -framework Metal -framework MetalKit -Wl,-no_compact_unwind"
+        SWIFT_INCLUDE_PATHS: "$(SRCROOT)/Packages/CWhisper $(SRCROOT)/Packages/COpus"
+        OTHER_SWIFT_FLAGS: "-Xcc -I$(SRCROOT)/build/whisper/include -Xcc -I$(SRCROOT)/build/opus/include -Xcc -I$(SRCROOT)/build/opus/include/opus"
       configs:
         Release:
           # Xcode otherwise adds get-task-allow (debugger attach) to the signature; REA's inspect-signature flagged it.

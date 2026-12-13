@@ -1,0 +1,78 @@
+{
+ "call": {
+  "min": {
+   "found": 0.86,
+   "side": 0.84,
+   "person": 0.82
+  },
+  "max": {
+   "leaked": 0
+  },
+  "all_speakers": true
+ },
+ "call-speakers": {
+  "min": {
+   "found": 0.87,
+   "side": 0.85,
+   "person": 0.83
+  },
+  "max": {
+   "leaked": 0
+  },
+  "all_speakers": true
+ },
+ "import": {
+  "min": {
+   "found": 0.9,
+   "person": 0.78
+  },
+  "max": {
+   "speaker error": 0.08
+  },
+  "all_speakers": true
+ },
+ "noisy-mic": {
+  "min": {
+   "found": 0.74,
+   "side": 0.73,
+   "person": 0.71
+  },
+  "max": {
+   "leaked": 0
+  },
+  "all_speakers": true
+ },
+ "silent-mic": {
+  "min": {
+   "found": 0.9,
+   "side": 0.9,
+   "person": 0.87
+  },
+  "max": {
+   "leaked": 0,
+   "invented": 0
+  },
+  "all_speakers": true
+ },
+ "music": {
+  "min": {
+   "found": 0.88,
+   "side": 0.87,
+   "person": 0.87
+  },
+  "all_speakers": true
+ },
+ "room": {
+  "min": {
+   "found": 0.87,
+   "side": 0.84,
+   "person": 0.84
+  },
+  "all_speakers": true
+ },
+ "silence": {
+  "max": {
+   "lines": 0
+  }
+ }
+}

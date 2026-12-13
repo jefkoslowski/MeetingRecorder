@@ -15,6 +15,8 @@ All app logic lives in the Rust core; Swift holds only what needs Apple framewor
 - `App/Library` (library model, folder watcher, Spotlight, trimmer) and `App/Player` (AVAudioEngine playback, waveform loading) hold the meeting window's Apple-framework parts.
 - `App/`: SwiftUI app and AppKit where needed: AVAudioEngine capture, the Core Audio process tap, MenuBarExtra, the compact panel, App Intents, views. No logic that does not need Apple frameworks: if it parses, mixes, ranks, names, schedules or decides, it belongs in `core/`.
 - `App/Resources/Localizable.xcstrings`: English and pt-BR. Every user-visible string goes in both.
+- `App/Transcription/`: the speech engines (whisper.cpp through `CWhisper`, Apple's SpeechAnalyzer, Parakeet v3 through FluidAudio), the speaker model (FluidAudio), model downloads, audio decoding (AVFoundation, and Ogg Opus through `COpus`), and `TranscriptionService`. Engines only turn audio into words with times; the core (`transcript.rs`, `diarize.rs`, `result.rs`, `languages.rs`, `stt_models.rs`) builds the lines, speakers, markdown and manifest.
+- `bench/`: the original's transcription regression test (`bench/run.py --engine whisper|apple|parakeet --check`), driven through the app's own command line (`transcribe`, `transcribe-file`, `diarize`). Thresholds per engine are in `bench/thresholds-<engine>.json`; see `bench/README.md`.
 - `.claude/skills/reverse-engineer-anything`: the REA skill (morluto/rea, MIT). Use it for shipped binaries, not for this source.
 
 Adding to the core: write the function and its test in `core/src`, expose it in `ffi.rs` and the header, wrap it in `Core.swift`.
@@ -25,7 +27,7 @@ Adding to the core: write the function and its test in `core/src`, expose it in 
 scripts/test.sh
 ```
 
-It runs `cargo test --release` (warnings are errors), `swift test` for the encoder, `xcodegen generate` and a full `xcodebuild`, which builds the Rust library through a pre-build script. All must pass with no new warnings. `MeetingRecorder.xcodeproj` and `core/target` are not committed.
+It needs `cmake` on PATH (whisper.cpp and libopus are built from pinned sources into `build/` on the first build, by `scripts/build-whisper.sh` and `scripts/build-opus.sh`). It runs `cargo test --release` (warnings are errors), `swift test` for the encoder, `xcodegen generate` and a full `xcodebuild`, which builds the Rust library through a pre-build script. All must pass with no new warnings. `MeetingRecorder.xcodeproj` and `core/target` are not committed.
 
 ## Apple HIG rules
 
@@ -42,3 +44,9 @@ It runs `cargo test --release` (warnings are errors), `swift test` for the encod
 - System audio is a Core Audio process tap (`CATapDescription` excluding our own process), not ScreenCaptureKit.
 - The app is not sandboxed (hardened runtime, `audio-input` entitlement). Ad hoc signing loses permissions on every rebuild; do not touch the keychain or real signing identities without the captain's consent.
 - The manifest is version 1 of the original's `meeting.rs`; do not change its fields.
+
+## Notes on the transcription build
+
+- The Rust library is merged into one object with `rust_eh_personality` made local (project.yml, "Build Rust core"), and linked with `-no_compact_unwind`: FluidAudio ships a Rust library of its own, and both carry std. Without it the link fails with a duplicate symbol, then with too many personality routines.
+- ggml's Metal device aborts at process exit while a whisper context is alive: `WhisperEngine.releaseAll()` runs at quit and at the end of a command-line run.
+- Apple's `SpeechTranscriber` serves one analyzer once, and the system allows five locales at a time: a pass gets a new transcriber and releases the locales it reserved.

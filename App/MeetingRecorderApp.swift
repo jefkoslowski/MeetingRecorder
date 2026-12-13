@@ -1,9 +1,19 @@
 import AppKit
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// Asks before a quit ends a recording, and holds a quit until a meeting that is being saved is on disk.
 final class AppDelegate: NSObject, NSApplicationDelegate {
     /// macOS sends no notice when microphone access changes, and the user changes it in System Settings while this app is in the background, so the app re-reads it each time it comes back to the front.
+    @MainActor func applicationWillTerminate(_ notification: Notification) {
+        WhisperEngine.releaseAll()
+    }
+
+    @MainActor func applicationDidFinishLaunching(_ notification: Notification) {
+        TranscriptionHub.shared.engine = LocalTranscriptionEngine()
+        TranscriptionCommandLine.runIfRequested()
+    }
+
     @MainActor func applicationDidBecomeActive(_ notification: Notification) {
         RecorderController.shared.refreshMicrophonePermission()
         ChaptersService.shared.refresh()
@@ -24,6 +34,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             controller.onSaveFinished = { NSApp.reply(toApplicationShouldTerminate: true) }
             do { try controller.stopRecording() } catch { controller.onSaveFinished = nil; return .terminateNow }
             return .terminateLater
+        }
+        if TranscriptionService.shared.isRunning, !TranscriptionCommandLine.requested {
+            let alert = NSAlert()
+            alert.messageText = String(localized: "Still transcribing")
+            alert.informativeText = String(localized: "Quitting now stops the transcription. The meeting stays saved, and you can transcribe it again.")
+            alert.addButton(withTitle: String(localized: "Keep transcribing"))
+            alert.addButton(withTitle: String(localized: "Quit")).hasDestructiveAction = true
+            guard alert.runModal() == .alertSecondButtonReturn else { return .terminateCancel }
         }
         let hub = TranscriptionHub.shared
         if hub.isTranscribing {
@@ -82,6 +100,9 @@ struct MeetingRecorderApp: App {
                 Button("Stop Recording") { controller.stop() }
                     .keyboardShortcut(".", modifiers: .command).disabled(!controller.isRecording)
                 Divider()
+                Button("Import Audio…") { Self.chooseAudio() }
+                    .keyboardShortcut("i", modifiers: .command).disabled(controller.phase != .idle || TranscriptionService.shared.isRunning)
+                Divider()
                 // Cmd-M stays Minimize; the panel has its own shortcut.
                 Button(controller.compactVisible ? "Hide Compact Panel" : "Show Compact Panel") { controller.compactVisible.toggle() }
                     .keyboardShortcut("j", modifiers: [.control, .command])
@@ -98,5 +119,18 @@ struct MeetingRecorderApp: App {
             MenuBarLabel(controller: controller)
         }
         .menuBarExtraStyle(.window)
+    }
+}
+
+extension MeetingRecorderApp {
+    /// The Import Audio command: a file panel, then the same import sheet as a drop.
+    @MainActor static func chooseAudio() {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.audio, .movie] + ["ogg", "opus", "oga"].compactMap { UTType(filenameExtension: $0) }
+        panel.allowsMultipleSelection = true
+        panel.message = String(localized: "Choose audio to import. It is copied into a new meeting and transcribed on this Mac.")
+        guard panel.runModal() == .OK else { return }
+        NSApp.activate()
+        TranscriptionService.shared.pendingImports.append(contentsOf: panel.urls)
     }
 }
