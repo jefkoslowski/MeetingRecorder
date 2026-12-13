@@ -78,8 +78,16 @@ struct RecorderPresentations: ViewModifier {
     @State private var confirmed: (url: URL, language: String, speakers: Int)?
     @State private var dropTargeted = false
 
-    /// A sheet on this window takes key focus and leaves the window active, so a front window is one that is not inactive.
-    private var isFront: Bool { active != .inactive }
+    /// A window shows an alert only while it is in front, so that one alert does not appear in every window.
+    /// A sheet leaves its window active, but an alert makes it inactive, so a window whose alert is up stays front by `alertUp`.
+    private var isFront: Bool { active != .inactive || alertUp }
+    @State private var alertUp = false
+
+    /// True while any alert of this modifier has something to say; the alert's own window may then be the one that is inactive.
+    private var alerting: Bool {
+        (discard.asking && controller.isRecording) || controller.errorMessage != nil || importFailure != nil
+            || (controller.orphans.first != nil && !showOnboarding && controller.phase == .idle)
+    }
 
     /// A failure with no meeting folder to show it on: the import could not even start.
     private var importFailure: String? {
@@ -99,6 +107,8 @@ struct RecorderPresentations: ViewModifier {
                 return true
             } isTargeted: { dropTargeted = $0 }
             .onChange(of: transcription.pendingImports) { nextImport() }
+            .onChange(of: alerting && active != .inactive) { _, raised in if raised { alertUp = true } }
+            .onChange(of: alerting) { _, now in if !now { alertUp = false } }
             .onChange(of: controller.isRecording) { _, recording in if !recording { discard.asking = false } }
             .sheet(item: $importing, onDismiss: {
                 guard let choice = confirmed else { return }
