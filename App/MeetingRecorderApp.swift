@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-/// Holds a quit until a meeting that is being saved is on disk.
+/// Asks before a quit ends a recording, and holds a quit until a meeting that is being saved is on disk.
 final class AppDelegate: NSObject, NSApplicationDelegate {
     /// macOS sends no notice when microphone access changes, and the user changes it in System Settings while this app is in the background, so the app re-reads it each time it comes back to the front.
     @MainActor func applicationDidBecomeActive(_ notification: Notification) {
