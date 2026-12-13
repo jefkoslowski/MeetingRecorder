@@ -56,7 +56,7 @@ struct InspectorView: View {
                 }
                 Section {
                     Picker("Language", selection: Binding(get: { info.manifest.language }, set: { model.setLanguage($0) })) {
-                        ForEach(TranscriptionSettings.shared.languages) { language in Text(ReadyView.languageName(language.code)).tag(language.code) }
+                        ForEach(TranscriptionSettings.shared.languages) { language in Text(RecordButton.languageName(language.code)).tag(language.code) }
                     }
                     if transcription.isTranscribing(model.url) {
                         HStack { ProgressView().controlSize(.small); Text("Transcribing…") }

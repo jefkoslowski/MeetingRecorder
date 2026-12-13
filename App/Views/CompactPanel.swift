@@ -1,32 +1,37 @@
 import AppKit
 import SwiftUI
 
-/// A small always-on-top panel with the clock, waves and the main controls.
+/// A small always-on-top panel: a borderless glass capsule with the clock, the meters and the main controls. It has no
+/// title bar; dragging anywhere on it moves it, and its context menu hides it.
 @MainActor
 final class CompactPanelController {
     static let shared = CompactPanelController()
     private var panel: NSPanel?
 
+    static let size = NSSize(width: 360, height: 60)
+
     func setVisible(_ visible: Bool, controller: RecorderController) {
         if visible {
             if panel == nil {
-                let p = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 340, height: 76),
-                                styleMask: [.titled, .closable, .fullSizeContentView, .nonactivatingPanel, .utilityWindow],
+                let p = NSPanel(contentRect: NSRect(origin: .zero, size: Self.size),
+                                styleMask: [.borderless, .nonactivatingPanel],
                                 backing: .buffered, defer: false)
                 p.title = String(localized: "Meeting Recorder")
-                p.titleVisibility = .hidden
-                p.titlebarAppearsTransparent = true
                 p.isFloatingPanel = true
                 p.level = .floating
                 p.hidesOnDeactivate = false
                 p.isReleasedWhenClosed = false
+                p.isMovableByWindowBackground = true
+                p.isOpaque = false
+                p.backgroundColor = .clear
+                p.hasShadow = true
                 p.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
                 p.contentView = NSHostingView(rootView: CompactView(controller: controller))
+                p.setContentSize(Self.size)
                 p.setFrameAutosaveName("CompactPanel")
                 if !p.setFrameUsingName("CompactPanel") { p.center() }
-                NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: p, queue: .main) { _ in
-                    MainActor.assumeIsolated { controller.compactVisible = false }
-                }
+                // An earlier version of the panel was taller and resizable; keep the saved position, not its size.
+                p.setContentSize(Self.size)
                 panel = p
             }
             panel?.orderFrontRegardless()
@@ -38,35 +43,44 @@ final class CompactPanelController {
 
 struct CompactView: View {
     @Bindable var controller: RecorderController
+    private var paused: Bool { controller.phase == .paused }
 
     var body: some View {
         GlassEffectContainer {
-            HStack(spacing: 10) {
+            HStack(spacing: 12) {
                 if controller.isRecording {
-                    Image(nsImage: MenuBarLabel.redDot).accessibilityHidden(true)
+                    Image(systemName: paused ? "pause.circle.fill" : "record.circle.fill")
+                        .foregroundStyle(paused ? Color.secondary : Color.red).accessibilityHidden(true)
                     Text(controller.clock).font(.title3.monospacedDigit())
                     VStack(spacing: 3) {
                         ForEach(controller.inputNames, id: \.id) { input in
                             if let wave = controller.waves[input.id] {
-                                WaveView(history: wave, tint: input.id == "computer" ? .green : .accentColor, frozen: controller.phase == .paused).frame(height: 10)
+                                WaveView(history: wave, tint: input.id == "computer" ? .orange : .accentColor, frozen: paused).frame(height: 10)
                             }
                         }
                     }
-                    Button { controller.togglePause() } label: { Image(systemName: controller.phase == .paused ? "play.fill" : "pause.fill") }
-                        .accessibilityLabel(controller.phase == .paused ? Text("Resume") : Text("Pause"))
+                    .frame(width: 70)
+                    Button { controller.togglePause() } label: { Image(systemName: paused ? "play.fill" : "pause.fill") }
+                        .accessibilityLabel(paused ? Text("Resume") : Text("Pause"))
                     Button { controller.stop() } label: { Image(systemName: "stop.fill") }
                         .tint(.red).accessibilityLabel(Text("Stop"))
                 } else {
-                    Text("Not recording").foregroundStyle(.secondary)
-                    Spacer()
-                    Button { controller.start() } label: { Label("Start", systemImage: "record.circle") }.tint(.red)
+                    Text(LocalizedStringKey(controller.phase == .saving ? "Saving…" : "Not recording")).foregroundStyle(.secondary)
+                    Button { controller.start() } label: { Label("Record", systemImage: "record.circle") }
+                        .tint(.red).disabled(controller.phase != .idle)
                 }
                 Button { controller.showMainWindow() } label: { Image(systemName: "arrow.up.left.and.arrow.down.right") }
                     .accessibilityLabel(Text("Show Window"))
             }
             .buttonStyle(.glass)
-            .padding(.horizontal, 14).padding(.vertical, 10)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .glassEffect(.regular, in: .capsule)
         }
-        .frame(width: 340, height: 76)
+        // The panel never becomes key, which would draw its buttons as disabled.
+        .environment(\.controlActiveState, .key)
+        .contextMenu {
+            Button("Hide Compact Panel") { controller.compactVisible = false }
+        }
+        .frame(width: CompactPanelController.size.width, height: CompactPanelController.size.height)
     }
 }

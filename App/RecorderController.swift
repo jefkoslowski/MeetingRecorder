@@ -501,8 +501,11 @@ final class RecorderController {
     }
 
     func stopRecording() throws {
-        guard isRecording, let record = session else { throw RecorderError.notRecording }
+        guard isRecording, var record = session else { throw RecorderError.notRecording }
         if audioPending { discard(); return }
+        // The recording view lets the name be edited while recording; the session on disk keeps the name it started with.
+        let edited = title.trimmingCharacters(in: .whitespaces)
+        if !edited.isEmpty { record.title = edited }
         pendingStart?.cancel(); resuming = false
         phase = .saving
         sinks.forEach { $0.track.end() }

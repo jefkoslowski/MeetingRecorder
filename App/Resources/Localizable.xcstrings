@@ -3619,6 +3619,138 @@
           }
         }
       }
+    },
+    "Allow Camera Access…": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Permitir acesso à câmera…"
+          }
+        }
+      }
+    },
+    "Allow Microphone Access…": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Permitir acesso ao microfone…"
+          }
+        }
+      }
+    },
+    "Camera Access Is Off…": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Acesso à câmera desativado…"
+          }
+        }
+      }
+    },
+    "Choose a meeting in the sidebar, or record a new one. You can also drop audio here to import it.": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escolha uma reunião na barra lateral ou grave uma nova. Você também pode soltar um áudio aqui para importá-lo."
+          }
+        }
+      }
+    },
+    "Discard Recording…": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Descartar gravação…"
+          }
+        }
+      }
+    },
+    "Microphone Access Is Off…": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Acesso ao microfone desativado…"
+          }
+        }
+      }
+    },
+    "Microphones": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Microfones"
+          }
+        }
+      }
+    },
+    "No Meeting Selected": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nenhuma reunião selecionada"
+          }
+        }
+      }
+    },
+    "Paused %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Em pausa %@"
+          }
+        }
+      }
+    },
+    "Record": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gravar"
+          }
+        }
+      }
+    },
+    "Record camera": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gravar a câmera"
+          }
+        }
+      }
+    },
+    "Start a recording (⌘R). The arrow chooses the inputs, format and language.": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Iniciar uma gravação (⌘R). A seta escolhe as entradas, o formato e o idioma."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

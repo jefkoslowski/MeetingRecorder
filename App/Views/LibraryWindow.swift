@@ -39,7 +39,7 @@ struct LibraryWindow: View {
     private let router = OpenRouter.shared
     private let hub = TranscriptionHub.shared
 
-    @State private var destination: Destination? = .recorder
+    @State private var destination: Destination?
     @State private var columns = NavigationSplitViewVisibility.automatic
     @State private var model: MeetingModel?
     @State private var selection: ClosedRange<Double>?
@@ -49,6 +49,9 @@ struct LibraryWindow: View {
     @State private var saveError: String?
     @AppStorage("inspectorShown") private var inspectorShown = true
     @State private var returnMonitor: Any?
+    /// The newest saved meeting this window has already opened, so a save is followed once.
+    @State private var followedSave: URL?
+    private let transcription = TranscriptionService.shared
     @FocusState private var searchFocused: Bool
     @Environment(\.undoManager) private var undoManager
     @Environment(\.controlActiveState) private var activeState
@@ -65,14 +68,25 @@ struct LibraryWindow: View {
         .focusedSceneValue(\.meetingActions, actions)
         .onChange(of: destination) { _, new in open(new) }
         .onChange(of: library.generation) { model?.reload(); dropGoneMeeting() }
-        .onChange(of: controller.lastSaved) { _, saved in
-            if destination == .recorder, let saved { destination = .meeting(saved.path) }
+        .modifier(RecorderPresentations(controller: controller))
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) { RecordButton(controller: controller) }
+        }
+        // A recording opens in the window in front; Stop then selects the new meeting, and a Discard returns to the empty detail.
+        .onChange(of: controller.phase) { old, new in
+            if old == .idle, new == .recording, activeState == .key || destination == nil { destination = .recorder }
+            if new == .idle, destination == .recorder { followSave(); if destination == .recorder, !NotesStore.shared.isOpen { destination = nil } }
+        }
+        .onChange(of: controller.lastSaved) { followSave() }
+        // An imported file gets its own meeting page, where the transcription shows.
+        .onChange(of: transcription.folder) { _, folder in
+            if let folder, transcription.isRunning, activeState == .key { destination = .meeting(folder.path) }
         }
         .onChange(of: router.pending) { _, url in takePending(url) }
         // Notes opened from the File menu appear beside the recorder, so the window in front shows it.
         .onChange(of: NotesStore.shared.openCount) { if activeState == .key { destination = .recorder } }
         .onChange(of: activeState) { _, _ in takePending(router.pending) }
-        .onAppear { takePending(router.pending) }
+        .onAppear { followedSave = controller.lastSaved; takePending(router.pending) }
         .onContinueUserActivity(CSSearchableItemActionType) { activity in
             if let id = activity.userInfo?[CSSearchableItemActivityIdentifier] as? String { destination = .meeting(id) }
         }
@@ -122,9 +136,7 @@ struct LibraryWindow: View {
     @ViewBuilder
     private var detail: some View {
         switch destination {
-        case .none:
-            ContentUnavailableView("Select a meeting", systemImage: "waveform", description: Text("Choose a meeting in the sidebar, or start a new recording."))
-        case .recorder:
+        case .none, .recorder:
             RecorderPane(controller: controller)
         case .meeting:
             if let model {
@@ -199,6 +211,14 @@ struct LibraryWindow: View {
         destination = .meeting(info.dir)
     }
 
+    /// Opens the meeting a recording just became, in the window that showed the recording or is in front.
+    private func followSave() {
+        guard let saved = controller.lastSaved, saved != followedSave else { return }
+        guard destination == .recorder || activeState == .key else { return }
+        followedSave = saved
+        destination = .meeting(saved.path)
+    }
+
     private func dropGoneMeeting() {
         if model?.unreadable == true, case .meeting = destination { destination = nil }
     }
@@ -262,13 +282,19 @@ private struct Sidebar: View {
 
     var body: some View {
         List(selection: $destination) {
-            Section {
-                Label {
-                    Text(controller.isRecording ? "Recording \(controller.clock)" : "New Recording")
-                } icon: {
-                    Image(systemName: controller.isRecording ? "record.circle.fill" : "record.circle").foregroundStyle(.red)
+            if controller.phase != .idle {
+                Section {
+                    Label {
+                        switch controller.phase {
+                        case .saving: Text("Saving…")
+                        case .paused: Text("Paused \(controller.clock)").monospacedDigit()
+                        default: Text("Recording \(controller.clock)").monospacedDigit()
+                        }
+                    } icon: {
+                        Image(systemName: controller.phase == .paused ? "pause.circle.fill" : "record.circle.fill").foregroundStyle(controller.phase == .paused ? Color.secondary : Color.red)
+                    }
+                    .tag(Destination.recorder)
                 }
-                .tag(Destination.recorder)
             }
             if library.rows.isEmpty {
                 Section { Text("No meetings yet").foregroundStyle(.secondary) }
