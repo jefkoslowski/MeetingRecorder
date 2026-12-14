@@ -3751,6 +3751,116 @@
           }
         }
       }
+    },
+    "Licenses…": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Licenças…"
+          }
+        }
+      }
+    },
+    "License": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Licença"
+          }
+        }
+      }
+    },
+    "Original project": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Projeto original"
+          }
+        }
+      }
+    },
+    "Libraries and models": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bibliotecas e modelos"
+          }
+        }
+      }
+    },
+    "Whose license to show": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Qual licença mostrar"
+          }
+        }
+      }
+    },
+    "Meeting Recorder is free software: you can share and change it under the GNU General Public License, version 3 or any later version. It comes with no warranty.": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O Meeting Recorder é software livre: você pode compartilhá-lo e modificá-lo sob a Licença Pública Geral GNU, versão 3 ou qualquer versão posterior. Ele não tem garantia."
+          }
+        }
+      }
+    },
+    "Meeting Recorder's license, the GNU General Public License, version 3": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Licença do Meeting Recorder, a Licença Pública Geral GNU, versão 3"
+          }
+        }
+      }
+    },
+    "The original project's license": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Licença do projeto original"
+          }
+        }
+      }
+    },
+    "Licenses of the libraries built into Meeting Recorder, and the models it downloads": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Licenças das bibliotecas incluídas no Meeting Recorder e dos modelos que ele baixa"
+          }
+        }
+      }
+    },
+    "This copy of Meeting Recorder is missing %@. The source code at %@ has it.": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta cópia do Meeting Recorder não tem %@. O código-fonte em %@ tem."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

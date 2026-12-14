@@ -37,9 +37,14 @@ struct AboutView: View {
     }
 }
 
-/// The row of buttons below the credit. Licenses…, Support… and Check for Updates… join it as their parts land.
+/// The row of buttons below the credit. Support… and Check for Updates… join it as their parts land.
 struct AboutActions: View {
+    @State private var showingLicenses = false
+
     var body: some View {
-        HStack { }
+        HStack {
+            Button("Licenses…") { showingLicenses = true }
+        }
+        .sheet(isPresented: $showingLicenses) { LicensesSheet() }
     }
 }

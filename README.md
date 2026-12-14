@@ -156,5 +156,5 @@ The build is signed ad hoc, so macOS forgets granted permissions after each rebu
 
 ## Credits and license
 
-MIT. See [LICENSE](LICENSE), which also carries the original project's license.
+GNU General Public License, version 3 or any later version. See [LICENSE](LICENSE). The original project is MIT licensed; its notice is in [App/Resources/OriginalLicense.txt](App/Resources/OriginalLicense.txt), and the libraries' notices are in [App/Resources/ThirdPartyNotices.txt](App/Resources/ThirdPartyNotices.txt).
 The reverse-engineering skill under `.claude/skills` is [morluto/rea](https://github.com/morluto/rea) (MIT).

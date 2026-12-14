@@ -31,6 +31,10 @@ targets:
     platform: macOS
     sources:
       - path: App
+      # The GPL asks that every copy of the app come with its text; the Licenses sheet reads it from the bundle as LICENSE.
+      # App/Resources carries OriginalLicense.txt and ThirdPartyNotices.txt, which are bundled the same way.
+      - path: LICENSE
+        buildPhase: resources
     dependencies:
       - package: CCore
       - package: AudioEncoder
@@ -84,7 +88,7 @@ targets:
         NSDocumentsFolderUsageDescription: Meeting Recorder saves each meeting as a folder in your Documents folder.
         NSCameraUsageDescription: Meeting Recorder records your webcam, picture only, so a meeting can be watched as well as heard on this Mac.
         NSAudioCaptureUsageDescription: Meeting Recorder records the audio your Mac plays, such as the other people in a call, as its own track on this Mac.
-        NSHumanReadableCopyright: "© 2026 Jeferson Koslowski."
+        NSHumanReadableCopyright: "Copyright © 2026 Jeferson Koslowski"
         UTExportedTypeDeclarations:
           - UTTypeIdentifier: io.github.jefkoslowski.meetingrecorder.meeting
             UTTypeDescription: Meeting Recorder meeting
@@ -126,6 +130,7 @@ targets:
       - path: App/Transcription/ModelGate.swift
       - path: App/Transcription/WorkerProtocol.swift
       - path: App/Audio/PCMConverter.swift
+      - path: App/Views/LicenseTexts.swift
     dependencies:
       # Silences Xcode's AppIntents metadata-extractor warning on a unit-test bundle, which scripts/test.sh rejects.
       - sdk: AppIntents.framework
