@@ -23,6 +23,11 @@ struct AboutView: View {
             Text("Based on omarchy-meeting-recorder by Jankees van Woezik")
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
+            if let copyright = Self.info?["NSHumanReadableCopyright"] as? String {
+                Text(verbatim: copyright)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
             AboutActions()
         }
         .font(.callout)

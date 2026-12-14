@@ -113,9 +113,10 @@ struct MeetingRecorderApp: App {
 
         // A window rather than the standard panel, so the buttons later parts add (licenses, support, updates) have a place.
         Window("About Meeting Recorder", id: "about") {
-            AboutView()
+            AboutView().windowMinimizeBehavior(.disabled)
         }
         .windowResizability(.contentSize)
+        .commandsRemoved()
         .windowStyle(.hiddenTitleBar)
         .restorationBehavior(.disabled)
 
