@@ -28,15 +28,15 @@ jobs:
             ~/.cargo/git
             core/target
           key: cargo-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('core/Cargo.lock') }}
-      # The keys name the pinned tags of scripts/build-whisper.sh and scripts/build-opus.sh; a bump there needs a bump here.
+      # The keys name the pinned tags and hash the build scripts that set them, so a change to either changes the key.
       - uses: actions/cache@v4
         with:
           path: build/whisper
-          key: whisper-v1.9.6-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('core/Cargo.lock') }}
+          key: whisper-v1.9.6-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('core/Cargo.lock', 'scripts/build-whisper.sh') }}
       - uses: actions/cache@v4
         with:
           path: build/opus
-          key: opus-v1.3.6-v1.6.1-v0.12-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('core/Cargo.lock') }}
+          key: opus-v1.3.6-v1.6.1-v0.12-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('core/Cargo.lock', 'scripts/build-opus.sh') }}
       - name: Rust, Swift and app tests
         run: scripts/test.sh
 
@@ -61,13 +61,18 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: build/whisper
-          key: whisper-v1.9.6-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('core/Cargo.lock') }}
+          key: whisper-v1.9.6-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('core/Cargo.lock', 'scripts/build-whisper.sh') }}
       - uses: actions/cache@v4
         with:
           path: build/opus
-          key: opus-v1.3.6-v1.6.1-v0.12-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('core/Cargo.lock') }}
+          key: opus-v1.3.6-v1.6.1-v0.12-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('core/Cargo.lock', 'scripts/build-opus.sh') }}
       - name: Check the runner is x86_64
         run: test "$(uname -m)" = x86_64
+      # Both libraries are built once as universal, so the x86_64 test build and make-dmg.sh reuse them and the cache keeps them.
+      - name: Build whisper and opus, universal
+        run: |
+          ARCHS="arm64 x86_64" scripts/build-whisper.sh
+          ARCHS="arm64 x86_64" scripts/build-opus.sh
       - name: Rust, Swift and app tests, x86_64
         run: scripts/test.sh
       # The dry run of make-dmg.sh is the universal Release build (arm64 and x86_64) with an ad hoc signature.
@@ -80,13 +85,15 @@ jobs:
           echo "$archs"
           case " $archs " in *" arm64 "*) ;; *) echo "::error::no arm64 slice" >&2; exit 1 ;; esac
           case " $archs " in *" x86_64 "*) ;; *) echo "::error::no x86_64 slice" >&2; exit 1 ;; esac
-      # The Release app has no data-folder override: the runner is discarded after the job, so its data is scratch.
+      # The app runs with a scratch home (HOME and CFFIXED_USER_HOME), as scripts/hardened-proof.sh does, so its data
+      # stays out of the runner's own home.
       - name: Launch the x86_64 slice for 10 seconds
         run: |
           sw_vers -productVersion
           BIN="build/rel/Build/Products/Release/Meeting Recorder.app/Contents/MacOS/Meeting Recorder"
           LOG="$RUNNER_TEMP/launch.log"
-          "$BIN" > "$LOG" 2>&1 &
+          HOME_DIR="$(mktemp -d)"
+          HOME="$HOME_DIR" CFFIXED_USER_HOME="$HOME_DIR" "$BIN" > "$LOG" 2>&1 &
           PID=$!
           sleep 10
           kill -0 "$PID" || { cat "$LOG"; echo "::error::Meeting Recorder exited at launch" >&2; exit 1; }

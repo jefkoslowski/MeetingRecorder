@@ -9,11 +9,18 @@ OUT="$ROOT/build/opus"
 ARCHS="${ARCHS:-$(uname -m)}"
 STAMP="$OUT/stamp-$OGG-$OPUS-$OPUSFILE-$(echo "$ARCHS" | tr ' ' '-')"
 [ -f "$STAMP" ] && exit 0
+# A universal library holds both slices, so a one-architecture build reuses it; the linker takes the slice it needs.
+UNIVERSAL="$OUT/stamp-$OGG-$OPUS-$OPUSFILE-arm64-x86_64"
+if [ "$ARCHS" = arm64 ] || [ "$ARCHS" = x86_64 ]; then [ -f "$UNIVERSAL" ] && exit 0; fi
 export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
 command -v cmake >/dev/null || { echo "error: cmake is needed to build libopus (brew install cmake)" >&2; exit 1; }
 SRC="$ROOT/build/opus-src"; BUILD="$ROOT/build/opus-build"
 mkdir -p "$SRC"
-fetch() { [ -d "$SRC/$1" ] || git clone --quiet --depth 1 --branch "$2" "https://github.com/xiph/$1" "$SRC/$1"; }
+# git prints a warning for each pinned tag it reads; its output is shown only when a clone fails.
+fetch() {
+  [ -d "$SRC/$1" ] && return 0
+  err=$(git clone --quiet --depth 1 --branch "$2" "https://github.com/xiph/$1" "$SRC/$1" 2>&1) || { printf '%s\n' "$err" >&2; return 1; }
+}
 fetch ogg "$OGG"; fetch opus "$OPUS"; fetch opusfile "$OPUSFILE"
 rm -rf "$BUILD" "$OUT"; mkdir -p "$OUT"
 OSX_ARCHS=$(echo "$ARCHS" | tr ' ' ';')

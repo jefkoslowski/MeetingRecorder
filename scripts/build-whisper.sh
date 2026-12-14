@@ -9,11 +9,15 @@ OUT="$ROOT/build/whisper"
 ARCHS="${ARCHS:-$(uname -m)}"
 STAMP="$OUT/stamp-$TAG-$(echo "$ARCHS" | tr ' ' '-')"
 [ -f "$STAMP" ] && exit 0
+# A universal library holds both slices, so a one-architecture build reuses it; the linker takes the slice it needs.
+UNIVERSAL="$OUT/stamp-$TAG-arm64-x86_64"
+if [ "$ARCHS" = arm64 ] || [ "$ARCHS" = x86_64 ]; then [ -f "$UNIVERSAL" ] && exit 0; fi
 export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
 command -v cmake >/dev/null || { echo "error: cmake is needed to build whisper.cpp (brew install cmake)" >&2; exit 1; }
 SRC="$ROOT/build/whisper-src"
 if [ ! -d "$SRC" ]; then
-  git clone --quiet --depth 1 --branch "$TAG" https://github.com/ggml-org/whisper.cpp "$SRC"
+  # git prints a warning for each pinned tag it reads; its output is shown only when the clone fails.
+  err=$(git clone --quiet --depth 1 --branch "$TAG" https://github.com/ggml-org/whisper.cpp "$SRC" 2>&1) || { printf '%s\n' "$err" >&2; exit 1; }
 fi
 BUILD="$ROOT/build/whisper-build"
 rm -rf "$BUILD" "$OUT"
