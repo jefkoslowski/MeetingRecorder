@@ -15,3 +15,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A release refuses to build when the version has a suffix or differs between `project.yml`, `core/Cargo.toml` and `core/Cargo.lock`, when the license notices are stale or miss a library, when the app lacks `LICENSE`, when its entitlements are not exactly audio-input and camera, or when the hardened runtime flag or the expected signing authority is missing.
 - `scripts/hardened-proof.sh` runs the features the hardened runtime could block in a build signed with the release entitlements: microphone, system audio, camera, Shortcut and script actions, the coding agent, model download and transcription.
 - `docs/releasing.md` lists every step of a release.
+
+## [0.1.0] - TBD
+
+First public version. Earlier work is not listed.
+
+### Added
+
+- Records one or several microphones and the audio the Mac plays, as separate tracks, through a Core Audio process tap that leaves out the app itself. Each track is written to disk as it arrives, and a crash leaves a recording the next launch can save.
+- Saves each meeting in `~/Documents/Meetings` with the `.meeting-recorder` manifest, as the original project does, with AAC audio.
+- Transcribes on the Mac with whisper.cpp, Apple's speech engine or Parakeet v3, and labels the speakers with a speaker model.
+- A main window with a library of every meeting folder, a player with a two-lane waveform, and transcript editing with undo.
+- Chapters from Claude Code or Codex for meetings of three minutes or longer, with no tools turned on for the agent.
+- Actions: Shortcuts and shell scripts that run after a meeting or from the start view.
+- Optional `webcam.mp4` with the picture from a camera.
+- Menu bar item, a compact panel, and App Intents for Shortcuts, Spotlight and Siri.
+- Automatic updates from a signed update list, with rollback if the new version does not start within 60 seconds. Turn them off in Settings.
+- A Support window with GitHub Sponsors and Ko-fi, and Pix on a Mac set to Brazil.
+- English and Brazilian Portuguese.
+
+### Notes
+
+- The disk image is signed with the project's own certificate and is not notarized by Apple. See the README for the first-open steps.

@@ -364,7 +364,7 @@ mod tests {
         Agent { id, name: label, program: path }
     }
 
-    // MER-46: parallel tests collided on "File exists" when two threads read the same clock tick.
+    // Parallel tests collided on "File exists" when two threads read the same clock tick.
     #[test]
     fn parallel_workdirs_never_share_a_name() {
         let handles: Vec<_> = (0..8).map(|_| std::thread::spawn(|| (0..50).map(|_| workdir().unwrap()).collect::<Vec<_>>())).collect();

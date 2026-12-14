@@ -1,0 +1,40 @@
+name: Bug report
+description: Something in Meeting Recorder does not work as it should.
+title: "Bug: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Meeting Recorder needs macOS 26 or later. On an older macOS the app will not open, and that is not a bug.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what Meeting Recorder did instead.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Meeting Recorder version
+      description: The Meeting Recorder menu, About Meeting Recorder.
+      placeholder: "0.1.0"
+    validations:
+      required: true
+  - type: input
+    id: macos
+    attributes:
+      label: macOS version
+      description: Apple menu > About This Mac.
+      placeholder: "26.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: chip
+    attributes:
+      label: Mac
+      options:
+        - Apple silicon
+        - Intel
+    validations:
+      required: true

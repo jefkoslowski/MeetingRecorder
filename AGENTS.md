@@ -47,7 +47,7 @@ It needs `cmake` on PATH (whisper.cpp and libopus are built from pinned sources 
 
 - Audio is mono Int16 at 48 kHz on disk; tracks are appended as they arrive and kept in step by `Timeline` (core).
 - System audio is a Core Audio process tap (`CATapDescription` excluding our own process), not ScreenCaptureKit.
-- The app is not sandboxed (hardened runtime, `audio-input` entitlement). Ad hoc signing loses permissions on every rebuild; do not touch the keychain or real signing identities without the captain's consent.
+- The app is not sandboxed (hardened runtime, `audio-input` entitlement). Ad hoc signing loses permissions on every rebuild; do not touch the keychain or real signing identities without the maintainer's consent.
 - The manifest is version 1 of the original's `meeting.rs`; do not change its fields.
 
 ## Notes on the transcription build
