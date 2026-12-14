@@ -30,7 +30,7 @@ final class NotesStore {
 
     /// Opens a new empty note: a file of the app's own, emptied each time, so it starts blank.
     func openNew() {
-        let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        let support = AppPaths.applicationSupport
             .appendingPathComponent("Meeting Recorder", isDirectory: true)
         let file = support.appendingPathComponent("notes.md")
         do {

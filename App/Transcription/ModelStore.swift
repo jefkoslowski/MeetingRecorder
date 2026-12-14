@@ -18,7 +18,7 @@ enum ModelStore {
     }
 
     static var directory: URL {
-        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Meeting Recorder/Models", isDirectory: true)
+        AppPaths.applicationSupport.appendingPathComponent("Meeting Recorder/Models", isDirectory: true)
     }
 
     static func path(of model: Core.WhisperModel) -> URL { directory.appendingPathComponent(model.file) }

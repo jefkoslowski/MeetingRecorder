@@ -1,5 +1,6 @@
 #!/bin/sh
-# The gate: Rust core tests, the encoder's tests, then a full app build (which builds the core's static library first).
+# The gate: Rust core tests, the encoder's tests, then a full app build (which builds the core's static library first), the Demo
+# configuration, and a Release build that must carry none of the demo mode.
 set -eu
 cd "$(dirname "$0")/.."
 # LICENSE is the verbatim GNU GPL, version 3 (https://www.gnu.org/licenses/gpl-3.0.txt); this is that file's SHA-256.
@@ -30,6 +31,19 @@ if [ "$status" -eq 0 ]; then
   cmp -s LICENSE "$res/LICENSE" && cmp -s App/Resources/OriginalLicense.txt "$res/OriginalLicense.txt" \
     && cmp -s App/Resources/ThirdPartyNotices.txt "$res/ThirdPartyNotices.txt" \
     || { echo "error: the app bundle lacks LICENSE, OriginalLicense.txt or ThirdPartyNotices.txt, or holds a different copy" >&2; status=1; }
+fi
+# The demo configuration compiles, and the symbol check can see its code; then the release build must not carry any.
+if [ "$status" -eq 0 ]; then
+  xcodebuild -project MeetingRecorder.xcodeproj -scheme MeetingRecorder -configuration Demo -derivedDataPath build/dd-demo build >> "$log" 2>&1 || status=$?
+fi
+if [ "$status" -eq 0 ]; then
+  scripts/check-demo-symbols.sh --expect-demo "build/dd-demo/Build/Products/Demo/Meeting Recorder Demo.app" >> "$log" 2>&1 || status=$?
+fi
+if [ "$status" -eq 0 ]; then
+  xcodebuild -project MeetingRecorder.xcodeproj -scheme MeetingRecorder -configuration Release -derivedDataPath build/rel build >> "$log" 2>&1 || status=$?
+fi
+if [ "$status" -eq 0 ]; then
+  scripts/check-demo-symbols.sh "build/rel/Build/Products/Release/Meeting Recorder.app" >> "$log" 2>&1 || status=$?
 fi
 grep -E "(error|warning): |\*\* BUILD|\*\* TEST" "$log" | grep -v "^---" || true
 # A build that prints any warning or error line, linker and build-system ones included, fails the gate.

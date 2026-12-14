@@ -5,6 +5,11 @@ options:
     macOS: "26.0"
   developmentLanguage: en
   createIntermediateGroups: true
+# Demo is Debug plus DEMO_MODE (see App/Demo): the app that records the launch demo over scratch folders. Release never has it.
+configs:
+  Debug: debug
+  Release: release
+  Demo: debug
 packages:
   CCore:
     path: Packages/CCore
@@ -116,6 +121,10 @@ targets:
         SWIFT_INCLUDE_PATHS: "$(SRCROOT)/Packages/CWhisper $(SRCROOT)/Packages/COpus"
         OTHER_SWIFT_FLAGS: "-Xcc -I$(SRCROOT)/build/whisper/include -Xcc -I$(SRCROOT)/build/opus/include -Xcc -I$(SRCROOT)/build/opus/include/opus"
       configs:
+        Demo:
+          SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) DEMO_MODE"
+          PRODUCT_BUNDLE_IDENTIFIER: io.github.jefkoslowski.meetingrecorder.demo
+          PRODUCT_NAME: Meeting Recorder Demo
         Release:
           # Xcode otherwise adds get-task-allow (debugger attach) to the signature; REA's inspect-signature flagged it.
           CODE_SIGN_INJECT_BASE_ENTITLEMENTS: NO

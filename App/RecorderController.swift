@@ -106,7 +106,7 @@ final class RecorderController {
     private var stopObserving: (() -> Void)?
 
     init() {
-        let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        let support = AppPaths.applicationSupport
         sessionsRoot = support.appendingPathComponent("Meeting Recorder/Recordings", isDirectory: true)
         try? FileManager.default.createDirectory(at: sessionsRoot, withIntermediateDirectories: true)
         micPermission = AVCaptureDevice.authorizationStatus(for: .audio)
@@ -131,7 +131,7 @@ final class RecorderController {
     }
 
     static var meetingsRoot: URL {
-        FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("Meetings", isDirectory: true)
+        AppPaths.meetingsRoot
     }
 
     var isRecording: Bool { phase == .recording || phase == .paused }
@@ -140,8 +140,13 @@ final class RecorderController {
     // MARK: Devices and monitoring
 
     func refreshDevices() {
+        #if DEMO_MODE
+        microphones = DemoMode.microphones
+        chosenMics = Set(microphones.map(\.id))
+        #else
         microphones = AudioDevices.microphones()
         chosenMics = Set(Core.pickMics(present: microphones, defaultID: AudioDevices.defaultInputUID(), chosen: micChoice))
+        #endif
     }
 
     /// The original keeps the last ticked input on, so a recording always has something to record.
@@ -177,12 +182,16 @@ final class RecorderController {
 
     /// Re-reads the microphone access and, when it changed while idle, restarts the inputs so a newly allowed one is captured.
     func refreshMicrophonePermission() {
+        #if DEMO_MODE
+        return
+        #else
         let camera = AVCaptureDevice.authorizationStatus(for: .video)
         if camera != cameraPermission { cameraPermission = camera; syncCamera() }
         let status = AVCaptureDevice.authorizationStatus(for: .audio)
         guard status != micPermission else { return }
         micPermission = status
         if monitoring { restartMonitoring() }
+        #endif
     }
 
     // MARK: Webcam
@@ -200,9 +209,14 @@ final class RecorderController {
     }
 
     private func refreshCameras() {
+        #if DEMO_MODE
+        cameras = []
+        cameraPick = nil
+        #else
         let found = Core.chooseCamera(from: WebcamCapture.cameras(), saved: cameraChoice)
         cameras = found.cameras
         cameraPick = found.pick
+        #endif
     }
 
     private func camerasChanged() {
@@ -292,9 +306,15 @@ final class RecorderController {
     func startMonitoring() {
         guard !monitoring, !isRecording else { return }
         micPermission = AVCaptureDevice.authorizationStatus(for: .audio)
+        #if DEMO_MODE
+        micPermission = .authorized
+        #endif
         monitoring = true
         refreshDevices()
         var sinks: [TrackSink] = []
+        #if DEMO_MODE
+        sinks = DemoMode.feed.sinks
+        #else
         if micPermission == .authorized {
             for mic in microphones where chosenMics.contains(mic.id) {
                 let capture = MicCapture(microphone: mic)
@@ -307,6 +327,7 @@ final class RecorderController {
             tap.start()
             self.tap = tap; sinks.append(tap.sink)
         }
+        #endif
         self.sinks = sinks
         inputNames = sinks.map { ($0.id, $0.name) }
         waveRings = Dictionary(uniqueKeysWithValues: sinks.map { ($0.id, Core.Wave()) })
@@ -463,6 +484,9 @@ final class RecorderController {
             throw RecorderError.cannotStart(String(localized: "its file could not be created"))
         }
         startUptime = Core.now
+        #if DEMO_MODE
+        DemoMode.feed.begin()
+        #endif
     }
 
     private func micNumber(_ sink: TrackSink) -> Int {
@@ -507,6 +531,9 @@ final class RecorderController {
         if !edited.isEmpty { record.title = edited }
         pendingStart?.cancel(); resuming = false
         phase = .saving
+        #if DEMO_MODE
+        DemoMode.feed.stop()
+        #endif
         sinks.forEach { $0.track.end() }
         session = nil
         if let dir = sessionDirectory { NotesStore.shared.keepCopy(in: dir) }

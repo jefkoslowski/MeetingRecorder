@@ -75,7 +75,7 @@ final class ActionsStore {
     private let file: URL
 
     init(file: URL? = nil) {
-        let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        let support = AppPaths.applicationSupport
         self.file = file ?? support.appendingPathComponent("Meeting Recorder/actions.json")
         actions = Core.loadActions(from: self.file)
     }

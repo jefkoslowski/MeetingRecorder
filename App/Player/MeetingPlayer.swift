@@ -24,6 +24,9 @@ final class MeetingPlayer {
     private var configObserver: (any NSObjectProtocol)?
 
     init() {
+        #if DEMO_MODE
+        engine.mainMixerNode.outputVolume = 0
+        #endif
         configObserver = NotificationCenter.default.addObserver(forName: .AVAudioEngineConfigurationChange, object: engine, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.outputChanged() }
         }

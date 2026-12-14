@@ -12,11 +12,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @MainActor func applicationDidFinishLaunching(_ notification: Notification) {
         TranscriptionHub.shared.engine = LocalTranscriptionEngine()
+        #if DEMO_MODE
+        // The reminder and the updater would write to the real Application Support folder and reach the network.
+        DemoDriver.shared.start()
+        #else
 #if !UPDATE_PROOF
         // The reminder keeps its record in the real Application Support folder; a proof copy outlives its 5 s delay and would use it up.
         SupportReminder.shared.start()
 #endif
         startUpdater()
+        #endif
     }
 
     /// Update checks run only in a release build. The install helper of an update waits (60 s) for the confirmation written a few

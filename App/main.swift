@@ -6,6 +6,9 @@ if TranscriptionWorker.isWorkerCommand {
     TranscriptionWorker.runWorkerMain()
 } else {
     // Before anything reads a setting: the models are built when the app struct is, and the command line reads them too.
+    #if DEMO_MODE
+    DemoMode.prepare()
+    #endif
     SettingsMigration.run()
     if TranscriptionCommandLine.requested {
         TranscriptionCommandLine.runMain()
