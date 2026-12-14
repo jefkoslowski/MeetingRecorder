@@ -90,6 +90,23 @@ runcase() {  # name, whether the swap is made to fail, whether the new app never
   pkill -f "$APPS" 2>/dev/null; sleep 1
 }
 
+# While a recording or a transcription is running (stood in for by MR_UPDATE_BUSY), the update is downloaded and checked but no dialog
+# is shown, the app keeps running and nothing is installed.
+runbusy() {  # what the app is busy with
+  local what="$1"
+  rm -rf "$W/Apps" "$W/opened.txt" "$W/noconfirm" "$W/data/updates"; mkdir "$W/Apps"; make_app "$APPS" 0.1.0
+  /usr/bin/open -n --env MR_UPDATE_FEED="file://$W/feed.json" --env MR_UPDATE_KEY="$(cat "$W/pub")" --env MR_UPDATE_DATA_DIR="$W/data" --env MR_UPDATE_FIRST_CHECK=4 \
+    --env MR_UPDATE_BUSY="$what" --stdout "$W/busy-$what.log" --stderr "$W/busy-$what.log" "$APPS"
+  sleep 25
+  pgrep -f "$APPS/Contents/MacOS/$EXE" >/dev/null && ok "busy ($what): the app is still running" || bad "busy ($what): the app quit"
+  grep -q "dialog:" "$W/busy-$what.log" && bad "busy ($what): a dialog was shown" || ok "busy ($what): no dialog was shown"
+  [ -d "$W/data/updates/Meeting Recorder.app" ] && ok "busy ($what): the update was downloaded and checked" || bad "busy ($what): the update was not downloaded"
+  [ "$(version "$APPS")" = 0.1.0 ] && ok "busy ($what): nothing was installed" || bad "busy ($what): the folder holds $(version "$APPS")"
+  pkill -f "$APPS" 2>/dev/null; sleep 1
+}
+runbusy recording
+runbusy transcribing
+
 runcase swap 0
 [ "$(version "$APPS")" = 9.9.9 ] && ok "swap: the app in the folder is 9.9.9" || bad "swap: the app in the folder is not 9.9.9"
 codesign --verify --strict "$APPS" 2>/dev/null && ok "swap: the new app passes codesign" || bad "swap: the new app fails codesign"
