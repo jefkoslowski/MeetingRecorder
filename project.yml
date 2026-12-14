@@ -131,6 +131,7 @@ targets:
       - path: App/Transcription/WorkerProtocol.swift
       - path: App/Audio/PCMConverter.swift
       - path: App/Views/LicenseTexts.swift
+      - path: App/Support/SupportPlacement.swift
     dependencies:
       # Silences Xcode's AppIntents metadata-extractor warning on a unit-test bundle, which scripts/test.sh rejects.
       - sdk: AppIntents.framework

@@ -22,6 +22,7 @@ pub mod result;
 pub mod session;
 pub mod speech_level;
 pub mod stt_models;
+pub mod support;
 pub mod timeline;
 pub mod track;
 pub mod transcript;

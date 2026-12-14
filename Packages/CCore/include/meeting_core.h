@@ -105,6 +105,14 @@ char *mc_actions_fingerprint(const char *dir);
 char *mc_import_prepare(const char *root, const char *file_name, int64_t now, int64_t duration_secs, int64_t utc_offset_secs);
 // The keys of the old defaults domain to copy into the new one.
 char *mc_identity_settings_to_copy(const char *old_json, const char *new_json, bool already_done);
+// The static Pix BR Code for a key, merchant name and city.
+char *mc_support_pix_payload(const char *key, const char *name, const char *city);
+// Whether the Support window offers Pix on a Mac in this region.
+bool mc_support_shows_pix(const char *region, const char *key);
+// Whether the one reminder is due now; the first call starts the fourteen days. busy: recording or transcribing.
+bool mc_support_reminder_due(const char *dir, int64_t now, bool busy);
+// Writes down that the reminder was shown, so it never returns.
+void mc_support_reminder_shown(const char *dir, int64_t now);
 // The paragraphs of the notes and the one with the cursor: {"paragraphs": [[start, end]], "lit": index | null}, in UTF-16 units.
 char *mc_notes_lit(const char *text, size_t cursor);
 // The UTF-16 offset where the next or previous paragraph starts; -1 when there is none.

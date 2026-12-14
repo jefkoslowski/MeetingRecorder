@@ -558,6 +558,30 @@ pub extern "C" fn mc_identity_settings_to_copy(old_json: *const c_char, new_json
     })
 }
 
+/// The static Pix BR Code for a key, merchant name and city.
+#[no_mangle]
+pub extern "C" fn mc_support_pix_payload(key: *const c_char, name: *const c_char, city: *const c_char) -> *mut c_char {
+    guard("mc_support_pix_payload", std::ptr::null_mut, || cstr(crate::support::pix_payload(&s(key), &s(name), &s(city))))
+}
+
+/// Whether the Support window offers Pix on a Mac in `region` (a region code such as "BR").
+#[no_mangle]
+pub extern "C" fn mc_support_shows_pix(region: *const c_char, key: *const c_char) -> bool {
+    guard("mc_support_shows_pix", || false, || crate::support::shows_pix(&s(region), &s(key)))
+}
+
+/// Whether the one reminder is due now, reading (and on the first call starting) the record in `dir`. `busy` is a recording or a transcription.
+#[no_mangle]
+pub extern "C" fn mc_support_reminder_due(dir: *const c_char, now: i64, busy: bool) -> bool {
+    guard("mc_support_reminder_due", || false, || crate::support::reminder_due(&path(dir), now, busy))
+}
+
+/// Writes down that the reminder was shown, so it never returns.
+#[no_mangle]
+pub extern "C" fn mc_support_reminder_shown(dir: *const c_char, now: i64) {
+    guard("mc_support_reminder_shown", || (), || crate::support::mark_shown(&path(dir), now))
+}
+
 /// The paragraphs of the notes and the one with the cursor: `{"paragraphs": [[start, end]], "lit": index | null}`, offsets in UTF-16 units.
 #[no_mangle]
 pub extern "C" fn mc_notes_lit(text: *const c_char, cursor: usize) -> *mut c_char {

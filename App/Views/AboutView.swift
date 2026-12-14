@@ -37,13 +37,15 @@ struct AboutView: View {
     }
 }
 
-/// The row of buttons below the credit. Support… and Check for Updates… join it as their parts land.
+/// The row of buttons below the credit. Check for Updates… joins it as its part lands.
 struct AboutActions: View {
+    @Environment(\.openWindow) private var openWindow
     @State private var showingLicenses = false
 
     var body: some View {
         HStack {
             Button("Licenses…") { showingLicenses = true }
+            Button { openWindow(id: "support") } label: { Label("Support…", systemImage: "heart") }
         }
         .sheet(isPresented: $showingLicenses) { LicensesSheet() }
     }

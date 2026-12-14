@@ -3861,6 +3861,237 @@
           }
         }
       }
+    },
+    "Support Meeting Recorder…": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apoiar o Meeting Recorder…"
+          }
+        }
+      }
+    },
+    "Support Meeting Recorder": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apoiar o Meeting Recorder"
+          }
+        }
+      }
+    },
+    "Support…": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apoiar…"
+          }
+        }
+      }
+    },
+    "Not Now": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Agora não"
+          }
+        }
+      }
+    },
+    "Enjoying Meeting Recorder?": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gostando do Meeting Recorder?"
+          }
+        }
+      }
+    },
+    "It is free and open source. If it saves you time, you can support its development.": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "É gratuito e de código aberto. Se ele economiza seu tempo, você pode apoiar o desenvolvimento."
+          }
+        }
+      }
+    },
+    "Meeting Recorder is free and open source. If it saves you time, you can support its development.": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O Meeting Recorder é gratuito e de código aberto. Se ele economiza seu tempo, você pode apoiar o desenvolvimento."
+          }
+        }
+      }
+    },
+    "Links open in your browser. Meeting Recorder sends nothing.": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Os links abrem no navegador. O Meeting Recorder não envia nada."
+          }
+        }
+      }
+    },
+    "GitHub Sponsors": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GitHub Sponsors"
+          }
+        }
+      }
+    },
+    "Any amount, monthly or one-time, by card.": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Qualquer valor, mensal ou único, por cartão."
+          }
+        }
+      }
+    },
+    "Sponsor on GitHub": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apoiar no GitHub"
+          }
+        }
+      }
+    },
+    "Ko-fi": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ko-fi"
+          }
+        }
+      }
+    },
+    "Any amount, monthly or one-time, by card or PayPal.": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Qualquer valor, mensal ou único, por cartão ou PayPal."
+          }
+        }
+      }
+    },
+    "Give on Ko-fi": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Doar no Ko-fi"
+          }
+        }
+      }
+    },
+    "Pix": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pix"
+          }
+        }
+      }
+    },
+    "BRAZIL": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "BRASIL"
+          }
+        }
+      }
+    },
+    "Any amount, from any Brazilian bank.": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Qualquer valor, de qualquer banco brasileiro."
+          }
+        }
+      }
+    },
+    "Copy Pix code": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copiar código Pix"
+          }
+        }
+      }
+    },
+    "Copied": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copiado"
+          }
+        }
+      }
+    },
+    "Pix QR code": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "QR code do Pix"
+          }
+        }
+      }
+    },
+    "Pix key": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chave Pix"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

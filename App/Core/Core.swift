@@ -684,6 +684,15 @@ extension Core {
         run { mc_webcam_add_part(sessionDirectory.path, file, start, end) }
     }
 
+    // MARK: Support
+
+    /// The static Pix BR Code for a key, merchant name and city.
+    static func pixPayload(key: String, name: String, city: String) -> String { run { text(mc_support_pix_payload(key, name, city)) } ?? "" }
+    static func showsPix(region: String, key: String) -> Bool { run { mc_support_shows_pix(region, key) } }
+    /// Whether the one Support reminder is due; the first call starts the fourteen days.
+    static func supportReminderDue(dir: URL, now: Date, busy: Bool) -> Bool { run { mc_support_reminder_due(dir.path, Int64(now.timeIntervalSince1970), busy) } }
+    static func supportReminderShown(dir: URL, now: Date) { run { mc_support_reminder_shown(dir.path, Int64(now.timeIntervalSince1970)) } }
+
     /// The old defaults domain's keys to copy into the new one, decided by the core.
     static func settingsToCopy(oldKeys: [String], newKeys: [String], alreadyDone: Bool) -> [String] {
         func json(_ keys: [String]) -> String { (try? JSONEncoder().encode(keys)).flatMap { String(data: $0, encoding: .utf8) } ?? "[]" }

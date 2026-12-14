@@ -10,6 +10,9 @@ final class CompactPanelController {
 
     static let size = NSSize(width: 360, height: 60)
 
+    /// Where the panel is while it is showing, so a notice can keep clear of it.
+    var frame: NSRect? { panel?.isVisible == true ? panel?.frame : nil }
+
     func setVisible(_ visible: Bool, controller: RecorderController) {
         if visible {
             if panel == nil {

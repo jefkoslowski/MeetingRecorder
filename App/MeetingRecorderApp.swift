@@ -12,6 +12,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @MainActor func applicationDidFinishLaunching(_ notification: Notification) {
         TranscriptionHub.shared.engine = LocalTranscriptionEngine()
+        SupportReminder.shared.start()
     }
 
     @MainActor func applicationDidBecomeActive(_ notification: Notification) {
@@ -92,6 +93,7 @@ struct MeetingRecorderApp: App {
         .commands {
             MeetingCommands()
             AboutCommand()
+            SupportCommand()
             CommandMenu("Recording") {
                 Button("Start Recording") { controller.start() }
                     .keyboardShortcut("r", modifiers: .command).disabled(controller.phase != .idle)
@@ -111,13 +113,19 @@ struct MeetingRecorderApp: App {
             }
         }
 
-        // A window rather than the standard panel, so the buttons later parts add (licenses, support, updates) have a place.
+        // A window rather than the standard panel, so the buttons later parts add (licenses, updates) have a place.
         Window("About Meeting Recorder", id: "about") {
             AboutView().windowMinimizeBehavior(.disabled)
         }
         .windowResizability(.contentSize)
         .commandsRemoved()
         .windowStyle(.hiddenTitleBar)
+        .restorationBehavior(.disabled)
+
+        Window("Support Meeting Recorder", id: "support") {
+            SupportView(pix: SupportOffer.pix)
+        }
+        .windowResizability(.contentSize)
         .restorationBehavior(.disabled)
 
         Settings {

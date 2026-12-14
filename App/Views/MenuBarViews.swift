@@ -17,6 +17,7 @@ struct MenuBarLabel: View {
                 Image(systemName: "waveform.circle")
             }
         }
+        .task { SupportRouter.shared.open = { openWindow(id: "support") } }
         .task { controller.openMainWindow = { if !LibraryWindows.shared.bringForward() { openWindow(id: "main") } } }
     }
 
@@ -80,6 +81,8 @@ struct MenuBarContent: View {
         Divider()
         Button("Show Window") { NSApp.activate(); if !LibraryWindows.shared.bringForward() { openWindow(id: "main") } }
         Button(controller.compactVisible ? "Hide Compact Panel" : "Show Compact Panel") { controller.compactVisible.toggle() }
+        Divider()
+        Button { NSApp.activate(); openWindow(id: "support") } label: { SupportLabel() }
         Divider()
         Button("Quit Meeting Recorder") { NSApp.terminate(nil) }
     }
