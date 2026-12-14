@@ -84,7 +84,7 @@ targets:
         NSDocumentsFolderUsageDescription: Meeting Recorder saves each meeting as a folder in your Documents folder.
         NSCameraUsageDescription: Meeting Recorder records your webcam, picture only, so a meeting can be watched as well as heard on this Mac.
         NSAudioCaptureUsageDescription: Meeting Recorder records the audio your Mac plays, such as the other people in a call, as its own track on this Mac.
-        NSHumanReadableCopyright: "© 2026 Jeferson Koslowski. Based on omarchy-meeting-recorder by Jankees van Woezik."
+        NSHumanReadableCopyright: "© 2026 Jeferson Koslowski."
         UTExportedTypeDeclarations:
           - UTTypeIdentifier: io.github.jefkoslowski.meetingrecorder.meeting
             UTTypeDescription: Meeting Recorder meeting
