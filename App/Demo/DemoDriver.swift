@@ -17,7 +17,7 @@ final class DemoDriver {
     private var window: NSWindow?
     private let writer = DispatchQueue(label: "demo.frames", qos: .utility)
     private var pointer: CGPoint?
-    private var lastCaptured = Date()
+    private var focusLostAt: Date?
 
     func start() {
         began = Date()
@@ -47,7 +47,6 @@ final class DemoDriver {
         window.makeKeyAndOrderFront(nil)
         try await Task.sleep(for: .seconds(1))
         window.setFrame(NSRect(x: 40, y: 80, width: 860, height: 560), display: true)
-        lastCaptured = Date()
         controller.startMonitoring()
         try await shoot("idle", seconds: 2.5)
 
@@ -117,10 +116,18 @@ final class DemoDriver {
             let clock = line.dropFirst(3).prefix(while: { $0 != "]" }).split(separator: ":").compactMap { Int($0) }
             if clock.count == 2 { starts.append((clock[0] * 60 + clock[1]) * 1000) }
         }
-        // One chapter on each of the first three lines of the real transcript.
-        let titles = ["Kickoff", "Beta status", "Blurry previews"]
-        guard starts.count >= titles.count else { throw Failure(description: "the transcript has \(starts.count) turns, fewer than the \(titles.count) chapters") }
-        let chapters: [[String: Any]] = zip(titles, starts).map { ["start_ms": $0.1, "title": $0.0] }
+        // Each chapter opens on the first turn that starts at or after its topic's time in the call, never on the same turn twice,
+        // so the split Whisper makes in a given run cannot put a heading over the wrong speech.
+        let topics: [(title: String, from: Int)] = [("Kickoff", 0), ("Beta status", 5_000), ("Blurry previews", 25_000)]
+        var chapters: [[String: Any]] = []
+        var next = 0
+        for topic in topics {
+            guard let index = starts.indices.first(where: { $0 >= next && starts[$0] >= topic.from }) else {
+                throw Failure(description: "no transcript turn starts at or after \(topic.from / 1000) s for the chapter \(topic.title)")
+            }
+            chapters.append(["start_ms": starts[index], "title": topic.title])
+            next = index + 1
+        }
         guard let manifest = try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil).first(where: { $0.pathExtension == "meeting-recorder" }),
               var object = try JSONSerialization.jsonObject(with: Data(contentsOf: manifest)) as? [String: Any]
         else { throw Failure(description: "no manifest to write chapters into") }
@@ -181,9 +188,11 @@ final class DemoDriver {
         repeat {
             let frameStart = Date()
             // A window of an inactive app draws dimmed, and something else can take the focus mid-run: ask for it back and skip the frame.
-            if NSApp.isActive, window?.isKeyWindow == true { try capture(scene); lastCaptured = Date() } else {
+            if NSApp.isActive, window?.isKeyWindow == true { try capture(scene); focusLostAt = nil } else {
                 // A run that cannot get the focus back would otherwise end "ok" with a cut missing whole scenes.
-                if Date().timeIntervalSince(lastCaptured) > 5 { throw Failure(description: "the app lost the focus and could not take it back (active \(NSApp.isActive), key \(window?.isKeyWindow ?? false), scene \(scene))") }
+                let lostAt = focusLostAt ?? Date()
+                focusLostAt = lostAt
+                if Date().timeIntervalSince(lostAt) > 5 { throw Failure(description: "the app lost the focus and could not take it back (active \(NSApp.isActive), key \(window?.isKeyWindow ?? false), scene \(scene))") }
                 NSApp.activate()
                 window?.makeKeyAndOrderFront(nil)
             }
