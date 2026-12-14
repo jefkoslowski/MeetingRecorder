@@ -341,8 +341,11 @@ fn read_bounded(path: &Path, max: u64) -> std::io::Result<Vec<u8>> {
 }
 
 fn workdir() -> std::io::Result<PathBuf> {
+    // The clock alone repeats across threads (coarse resolution), so a per-process counter keeps names unique.
+    static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     let nanos = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0);
-    let dir = std::env::temp_dir().join(format!("meeting-recorder-agent-{}-{nanos}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("meeting-recorder-agent-{}-{nanos}-{n}", std::process::id()));
     std::fs::DirBuilder::new().mode(0o700).create(&dir)?;
     Ok(dir)
 }
@@ -359,6 +362,16 @@ mod tests {
         std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
         let (id, label) = SUPPORTED.iter().find(|(i, _)| *i == name).copied().unwrap();
         Agent { id, name: label, program: path }
+    }
+
+    // MER-46: parallel tests collided on "File exists" when two threads read the same clock tick.
+    #[test]
+    fn parallel_workdirs_never_share_a_name() {
+        let handles: Vec<_> = (0..8).map(|_| std::thread::spawn(|| (0..50).map(|_| workdir().unwrap()).collect::<Vec<_>>())).collect();
+        let all: Vec<PathBuf> = handles.into_iter().flat_map(|h| h.join().unwrap()).collect();
+        let unique: std::collections::HashSet<_> = all.iter().collect();
+        assert_eq!(unique.len(), 400);
+        for d in all { let _ = std::fs::remove_dir(d); }
     }
 
     #[test]
