@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-14
+
+First public version. Earlier work is not listed.
+
 ### Added
 
 - The release build is universal: it runs natively on Apple silicon and on Intel Macs. The Rust core, whisper.cpp and Opus are built for both, and the build fails unless every binary in the app lists both.
@@ -15,13 +19,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A release refuses to build when the version has a suffix or differs between `project.yml`, `core/Cargo.toml` and `core/Cargo.lock`, when the license notices are stale or miss a library, when the app lacks `LICENSE`, when its entitlements are not exactly audio-input and camera, or when the hardened runtime flag or the expected signing authority is missing.
 - `scripts/hardened-proof.sh` runs the features the hardened runtime could block in a build signed with the release entitlements: microphone, system audio, camera, Shortcut and script actions, the coding agent, model download and transcription.
 - `docs/releasing.md` lists every step of a release.
-
-## [0.1.0] - TBD
-
-First public version. Earlier work is not listed.
-
-### Added
-
 - Records one or several microphones and the audio the Mac plays, as separate tracks, through a Core Audio process tap that leaves out the app itself. Each track is written to disk as it arrives, and a crash leaves a recording the next launch can save.
 - Saves each meeting in `~/Documents/Meetings` with the `.meeting-recorder` manifest, as the original project does, with AAC audio.
 - Transcribes on the Mac with whisper.cpp, Apple's speech engine or Parakeet v3, and labels the speakers with a speaker model.
