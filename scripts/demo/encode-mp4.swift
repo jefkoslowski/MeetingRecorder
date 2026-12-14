@@ -20,10 +20,13 @@ let input = AVAssetWriterInput(mediaType: .video, outputSettings: [
 let adaptor = AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: input, sourcePixelBufferAttributes: [
     kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA, kCVPixelBufferWidthKey as String: width, kCVPixelBufferHeightKey as String: height])
 writer.add(input)
-writer.startWriting()
+guard writer.startWriting() else { print("failed to start: \(String(describing: writer.error))"); exit(1) }
 writer.startSession(atSourceTime: .zero)
 for (i, file) in files.enumerated() {
-    while !input.isReadyForMoreMediaData { usleep(5_000) }
+    while !input.isReadyForMoreMediaData {
+        guard writer.status == .writing else { print("failed: \(String(describing: writer.error))"); exit(1) }
+        usleep(5_000)
+    }
     guard let image = NSImage(contentsOf: file), let cg = image.cgImage(forProposedRect: nil, context: nil, hints: nil) else { print("unreadable \(file.lastPathComponent)"); exit(1) }
     var buffer: CVPixelBuffer?
     CVPixelBufferCreate(nil, width, height, kCVPixelFormatType_32BGRA, nil, &buffer)
@@ -33,7 +36,7 @@ for (i, file) in files.enumerated() {
                             space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue)!
     context.draw(cg, in: CGRect(x: 0, y: 0, width: width, height: height))
     CVPixelBufferUnlockBaseAddress(buffer, [])
-    adaptor.append(buffer, withPresentationTime: CMTime(value: CMTimeValue(i), timescale: fps))
+    guard adaptor.append(buffer, withPresentationTime: CMTime(value: CMTimeValue(i), timescale: fps)) else { print("failed: \(String(describing: writer.error))"); exit(1) }
 }
 input.markAsFinished()
 let done = DispatchSemaphore(value: 0)

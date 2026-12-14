@@ -8,7 +8,6 @@ GIF over 8 MB is brought down by lowering the frame rate, then the width, never 
 (cargo install gifski) and the Swift toolchain for the MP4.
 """
 import json, os, shutil, subprocess, sys, tempfile
-from PIL import Image
 
 FPS = 12
 GIF_LIMIT = 8 * 1024 * 1024
@@ -60,37 +59,36 @@ def main():
     out_dir = sys.argv[sys.argv.index("--out") + 1] if "--out" in sys.argv else os.path.join(HERE, "..", "..", "docs", "brand")
     frames = json.load(open(os.path.join(src, "frames.json")))
     chosen = cut(frames)
-    work = tempfile.mkdtemp(prefix="demo-frames.")
-    for i, f in enumerate(chosen):
-        shutil.copy(os.path.join(src, f["file"]), os.path.join(work, f"{i:04d}.png"))
-    seconds = len(chosen) / FPS
-    print(f"{len(chosen)} frames, {seconds:.1f} s at {FPS} fps")
+    with tempfile.TemporaryDirectory(prefix="demo-frames.") as work:
+        for i, f in enumerate(chosen):
+            shutil.copy(os.path.join(src, f["file"]), os.path.join(work, f"{i:04d}.png"))
+        seconds = len(chosen) / FPS
+        print(f"{len(chosen)} frames, {seconds:.1f} s at {FPS} fps")
 
-    # The ladder: frame rate first, then width. The length never changes.
-    gif = os.path.join(out_dir, "demo.gif")
-    for width in (800, 720, 640, 560):
-        for fps in (12, 10, 8):
-            size = gifski(work, gif, fps, width)
-            print(f"gif {width} px, {fps} fps: {size / 1e6:.2f} MB")
-            if size <= GIF_LIMIT:
-                break
+        # The ladder: frame rate first, then width. The length never changes.
+        gif = os.path.join(out_dir, "demo.gif")
+        for width in (800, 720, 640, 560):
+            for fps in (12, 10, 8):
+                size = gifski(work, gif, fps, width)
+                print(f"gif {width} px, {fps} fps: {size / 1e6:.2f} MB")
+                if size <= GIF_LIMIT:
+                    break
+            else:
+                continue
+            break
         else:
-            continue
-        break
-    else:
-        sys.exit("the GIF is still over 8 MB at the lowest rate and width")
+            sys.exit("the GIF is still over 8 MB at the lowest rate and width")
 
-    mp4 = os.path.join(out_dir, "demo.mp4")
-    subprocess.run(["swift", os.path.join(HERE, "encode-mp4.swift"), work, str(FPS), str(MP4_BITRATE), mp4], check=True)
-    if os.path.getsize(mp4) >= MP4_LIMIT:
-        sys.exit(f"demo.mp4 is {os.path.getsize(mp4)} bytes, over the 1 MB limit")
+        mp4 = os.path.join(out_dir, "demo.mp4")
+        subprocess.run(["swift", os.path.join(HERE, "encode-mp4.swift"), work, str(FPS), str(MP4_BITRATE), mp4], check=True)
+        if os.path.getsize(mp4) >= MP4_LIMIT:
+            sys.exit(f"demo.mp4 is {os.path.getsize(mp4)} bytes, over the 1 MB limit")
 
-    # The poster is a frame where the transcript, chapters and speakers show.
-    poster = pick(frames, "playing", 1.0, 1 / FPS)[0]
-    shutil.copy(os.path.join(src, poster["file"]), os.path.join(out_dir, "demo-poster.png"))
-    if "--keep" in sys.argv:
-        shutil.copytree(work, sys.argv[sys.argv.index("--keep") + 1], dirs_exist_ok=True)
-    shutil.rmtree(work)
+        # The poster is a frame where the transcript, chapters and speakers show.
+        poster = pick(frames, "playing", 1.0, 1 / FPS)[0]
+        shutil.copy(os.path.join(src, poster["file"]), os.path.join(out_dir, "demo-poster.png"))
+        if "--keep" in sys.argv:
+            shutil.copytree(work, sys.argv[sys.argv.index("--keep") + 1], dirs_exist_ok=True)
     print("wrote", gif, mp4, os.path.join(out_dir, "demo-poster.png"))
 
 

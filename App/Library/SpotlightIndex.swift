@@ -10,6 +10,10 @@ enum SpotlightIndex {
 
     /// Indexes the meetings whose transcript changed since last time and forgets the ones that are gone.
     static func update(rows: [Core.LibraryRow]) {
+        // The demo's meeting is throwaway; the person's own Spotlight index keeps it after the scratch folder is gone.
+        #if DEMO_MODE
+        return
+        #else
         queue.async {
             var stamps = UserDefaults.standard.dictionary(forKey: stampsKey) as? [String: String] ?? [:]
             let index = CSSearchableIndex.default()
@@ -36,5 +40,6 @@ enum SpotlightIndex {
             if !items.isEmpty { index.indexSearchableItems(items) { _ in } }
             UserDefaults.standard.set(stamps, forKey: stampsKey)
         }
+        #endif
     }
 }

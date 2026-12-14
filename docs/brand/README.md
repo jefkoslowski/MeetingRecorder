@@ -12,7 +12,7 @@ Meeting Recorder records a meeting on your Mac and keeps it there. The mark is t
 | `social.svg` | The 1280×640 master of the repository's social preview. Export it to PNG when uploading. |
 | `demo.gif`, `demo.mp4`, `demo-poster.png` | The 20-second demo, 800×600: a recording started from the menu bar, the transcript with speakers and chapters, a click on a line playing from it. The GIF is for the README, the silent H.264 MP4 and its poster for the site. |
 
-All text in these files is converted to outlines, so no font is needed to render them. `scripts/brand/make_brand.py` redraws every file (it needs `fonttools` and the two font files named in the script).
+All text in the SVG files is converted to outlines, so no font is needed to render them. `scripts/brand/make_brand.py` redraws every SVG file (it needs `fonttools` and the two font files named in the script).
 
 ## Colours
 

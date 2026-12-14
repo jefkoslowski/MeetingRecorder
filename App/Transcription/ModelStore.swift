@@ -26,6 +26,10 @@ enum ModelStore {
 
     /// Downloads the model with progress (0...1). Cancelling the task removes the partial file.
     static func download(_ model: Core.WhisperModel, progress: @escaping @Sendable (Double) -> Void) async throws {
+        #if DEMO_MODE
+        // The demo's model folder links the person's installed model; a download would write into their own folder.
+        throw DownloadError.failed("the demo does not download models")
+        #else
         guard let url = URL(string: model.url) else { throw DownloadError.failed(model.url) }
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let target = path(of: model)
@@ -44,6 +48,7 @@ enum ModelStore {
         }
         try? FileManager.default.removeItem(at: target)
         try FileManager.default.moveItem(at: part, to: target)
+        #endif
     }
 
     static func sha256(of url: URL) throws -> String {

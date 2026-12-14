@@ -3,8 +3,8 @@ import AppKit
 import SwiftUI
 
 /// Plays the demo script on the real app and writes a picture of the stage at about 12 frames a second to `frames/`, with
-/// `frames.json` listing each one's scene and real time. Nothing is captured from the screen: the window is drawn by AppKit
-/// into an image, so the person's own windows cannot appear. `scripts/demo/assemble.py` picks and times the frames.
+/// `frames.json` listing each one's scene and real time. Only this app's own window is asked of the window server, so the
+/// person's other windows cannot appear. `scripts/demo/assemble.py` picks and times the frames.
 @MainActor
 final class DemoDriver {
     static let shared = DemoDriver()
@@ -17,6 +17,7 @@ final class DemoDriver {
     private var window: NSWindow?
     private let writer = DispatchQueue(label: "demo.frames", qos: .utility)
     private var pointer: CGPoint?
+    private var lastCaptured = Date()
 
     func start() {
         began = Date()
@@ -46,16 +47,17 @@ final class DemoDriver {
         window.makeKeyAndOrderFront(nil)
         try await Task.sleep(for: .seconds(1))
         window.setFrame(NSRect(x: 40, y: 80, width: 860, height: 560), display: true)
+        lastCaptured = Date()
         controller.startMonitoring()
         try await shoot("idle", seconds: 2.5)
 
         // Start Recording from the menu bar: the pointer goes to the item, the menu opens, the pointer goes to the row, the click.
-        await point(to: DemoStage.itemCenter, scene: "idle")
+        try await point(to: DemoStage.itemCenter, scene: "idle")
         stage.menuOpen = true
         stage.menuHighlight = nil
         try await shoot("menu-start", seconds: 0.5)
         let startRow = DemoStage.center(ofRow: "Start Recording", phase: .idle, clock: "0:00")
-        await point(to: startRow, scene: "menu-start", highlighting: 0)
+        try await point(to: startRow, scene: "menu-start", highlighting: 0)
         try await shoot("menu-start", seconds: 0.4)
         stage.menuOpen = false; stage.menuHighlight = nil; pointer = nil; stage.cursor = nil
         controller.start(named: "Release call")
@@ -63,35 +65,44 @@ final class DemoDriver {
 
         // The call plays in real time; the assembler uses a few seconds of it, then the end.
         while controller.elapsed < DemoFeed.seconds - 3 { try await shoot("recording", seconds: 0.25) }
+        try await point(to: DemoStage.itemCenter, scene: "recording")
         stage.menuOpen = true
-        await point(to: DemoStage.itemCenter, scene: "recording")
         try await shoot("menu-stop", seconds: 0.4)
         let stopRow = DemoStage.center(ofRow: "Stop Recording", phase: .recording, clock: controller.clock)
-        await point(to: stopRow, scene: "menu-stop", highlighting: 2)
+        try await point(to: stopRow, scene: "menu-stop", highlighting: 2)
         try await shoot("menu-stop", seconds: 0.4)
-        while controller.elapsed < DemoFeed.seconds { try await shoot("recording", seconds: 0.1) }
+        while controller.elapsed < DemoFeed.seconds { try await shoot("menu-stop", seconds: 0.1) }
         stage.menuOpen = false; stage.menuHighlight = nil; stage.cursor = nil; pointer = nil
         controller.stop()
 
         // The real transcription runs; the assembler cuts the wait.
         let transcription = TranscriptionService.shared
-        try await wait("the save", 120) { self.controller.phase == .idle && self.controller.lastSaved != nil }
+        try await wait("the save", 120) { self.controller.phase == .idle && (self.controller.lastSaved != nil || self.controller.errorMessage != nil) }
+        if let message = controller.errorMessage { throw Failure(description: "the save failed: \(message)") }
         guard let folder = controller.lastSaved else { throw Failure(description: "no saved meeting") }
         let transcript = folder.appendingPathComponent("transcript.md")
         let deadline = Date().addingTimeInterval(600)
         while !FileManager.default.fileExists(atPath: transcript.path) || transcription.isRunning {
+            if case .failed(let why) = transcription.state { throw Failure(description: "the transcription failed: \(why)") }
             if Date() > deadline { throw Failure(description: "the transcription did not finish") }
             try await shoot("transcribing", seconds: 0.5)
         }
         try writeChapters(in: folder, transcript: transcript)
+        // The chapters must be on screen before the first "transcript" frame and before the click, whose point assumes them.
+        let generation = LibraryModel.shared.generation
         LibraryModel.shared.reload()
+        try await wait("the library", 20) { LibraryModel.shared.generation > generation }
+        try await Task.sleep(for: .milliseconds(500))
         try await shoot("transcript", seconds: 2.5)
 
         // A real mouse click on a line plays from it. The player is muted in this build.
         guard let target = lineTarget() else { throw Failure(description: "the window is gone") }
-        await point(to: target, scene: "transcript")
+        try await point(to: target, scene: "transcript")
         try await shoot("transcript", seconds: 0.4)
         click()
+        // The pointer and the focused row's action buttons would cover the line being played.
+        stage.cursor = nil; pointer = nil
+        window.makeFirstResponder(nil)
         try await shoot("playing", seconds: 9)
     }
 
@@ -108,6 +119,7 @@ final class DemoDriver {
         }
         // One chapter on each of the first three lines of the real transcript.
         let titles = ["Kickoff", "Beta status", "Blurry previews"]
+        guard starts.count >= titles.count else { throw Failure(description: "the transcript has \(starts.count) turns, fewer than the \(titles.count) chapters") }
         let chapters: [[String: Any]] = zip(titles, starts).map { ["start_ms": $0.1, "title": $0.0] }
         guard let manifest = try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil).first(where: { $0.pathExtension == "meeting-recorder" }),
               var object = try JSONSerialization.jsonObject(with: Data(contentsOf: manifest)) as? [String: Any]
@@ -119,7 +131,7 @@ final class DemoDriver {
 
     // MARK: Pointer and clicks
 
-    private func point(to target: CGPoint, scene: String, highlighting row: Int? = nil) async {
+    private func point(to target: CGPoint, scene: String, highlighting row: Int? = nil) async throws {
         let from = pointer ?? CGPoint(x: DemoStage.size.width - 90, y: 160)
         let steps = 8
         for step in 1...steps {
@@ -128,7 +140,7 @@ final class DemoDriver {
             pointer = CGPoint(x: from.x + (target.x - from.x) * ease, y: from.y + (target.y - from.y) * ease)
             stage.cursor = pointer
             if step == steps { stage.menuHighlight = row }
-            try? await shoot(scene, seconds: 0.06)
+            try await shoot(scene, seconds: 0.06)
         }
     }
 
@@ -169,7 +181,9 @@ final class DemoDriver {
         repeat {
             let frameStart = Date()
             // A window of an inactive app draws dimmed, and something else can take the focus mid-run: ask for it back and skip the frame.
-            if NSApp.isActive, window?.isKeyWindow == true { capture(scene) } else {
+            if NSApp.isActive, window?.isKeyWindow == true { try capture(scene); lastCaptured = Date() } else {
+                // A run that cannot get the focus back would otherwise end "ok" with a cut missing whole scenes.
+                if Date().timeIntervalSince(lastCaptured) > 5 { throw Failure(description: "the app lost the focus and could not take it back (active \(NSApp.isActive), key \(window?.isKeyWindow ?? false), scene \(scene))") }
                 NSApp.activate()
                 window?.makeKeyAndOrderFront(nil)
             }
@@ -178,15 +192,15 @@ final class DemoDriver {
         } while Date() < end
     }
 
-    private func capture(_ scene: String) {
+    private func capture(_ scene: String) throws {
         stage.phase = controller.phase
         stage.clock = controller.clock
         stage.mic = controller.inputNames.filter { $0.id != "computer" }.compactMap { controller.waves[$0.id] }.first ?? []
         stage.computer = controller.waves["computer"] ?? []
-        let image = window.flatMap(Self.windowImage)
+        guard let window, let image = Self.windowImage(window) else { throw Failure(description: "the window server returned no picture of the window") }
         let renderer = ImageRenderer(content: DemoStage(window: image, state: stage))
         renderer.scale = 1
-        guard let cg = renderer.cgImage else { return }
+        guard let cg = renderer.cgImage else { throw Failure(description: "the stage could not be drawn") }
         number += 1
         let name = String(format: "%05d.png", number)
         frames.append(["file": name, "scene": scene, "t": Date().timeIntervalSince(began)])
@@ -199,10 +213,11 @@ final class DemoDriver {
 
     /// The window's own pixels as the window server composited them, glass and all. Only this window is asked for, so nothing else on
     /// the screen is read. `CGWindowListCreateImage` is hidden from Swift in this SDK but still in the system library.
+    private typealias WindowCapture = @convention(c) (CGRect, UInt32, UInt32, UInt32) -> Unmanaged<CGImage>?
+    private static let windowCapture: WindowCapture? = dlsym(dlopen(nil, RTLD_NOW), "CGWindowListCreateImage").map { unsafeBitCast($0, to: WindowCapture.self) }
+
     private static func windowImage(_ window: NSWindow) -> NSImage? {
-        typealias Capture = @convention(c) (CGRect, UInt32, UInt32, UInt32) -> Unmanaged<CGImage>?
-        guard let symbol = dlsym(dlopen(nil, RTLD_NOW), "CGWindowListCreateImage") else { return nil }
-        let capture = unsafeBitCast(symbol, to: Capture.self)
+        guard let capture = windowCapture else { return nil }
         let optionIncludingWindow: UInt32 = 1 << 3
         let ignoreFraming: UInt32 = 1 << 0, bestResolution: UInt32 = 1 << 3
         guard let cg = capture(.null, optionIncludingWindow, UInt32(window.windowNumber), ignoreFraming | bestResolution)?.takeRetainedValue() else { return nil }
