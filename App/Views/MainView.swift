@@ -22,12 +22,6 @@ struct RecorderPane: View {
             }
         }
         .navigationTitle(LocalizedStringKey(controller.phase != .idle ? "Recording" : "Meeting Recorder"))
-        .toolbar {
-            ToolbarItem {
-                Button { notes.toggle() } label: { Label("Meeting Notes", systemImage: notes.isOpen ? "note.text.badge.plus" : "note.text") }
-                    .help(notes.isOpen ? "Close the meeting notes" : "Open meeting notes beside the recorder")
-            }
-        }
     }
 }
 
@@ -107,7 +101,7 @@ struct RecorderPresentations: ViewModifier {
                 return true
             } isTargeted: { dropTargeted = $0 }
             .onChange(of: transcription.pendingImports) { nextImport() }
-            .onChange(of: alerting && active != .inactive) { _, raised in if raised { alertUp = true } }
+            .onChange(of: alerting && active != .inactive, initial: true) { _, raised in if raised { alertUp = true } }
             .onChange(of: alerting) { _, now in if !now { alertUp = false } }
             .onChange(of: controller.isRecording) { _, recording in if !recording { discard.asking = false } }
             .sheet(item: $importing, onDismiss: {

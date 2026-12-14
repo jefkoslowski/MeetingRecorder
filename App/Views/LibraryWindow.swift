@@ -62,6 +62,7 @@ struct LibraryWindow: View {
                 .navigationSplitViewColumnWidth(min: 220, ideal: 260, max: 360)
         } detail: {
             detail
+                .toolbar { windowToolbar }
         }
         .frame(minWidth: minimumWidth, minHeight: 520)
         .background(WindowHook(controller: controller))
@@ -69,11 +70,6 @@ struct LibraryWindow: View {
         .onChange(of: destination) { _, new in open(new) }
         .onChange(of: library.generation) { model?.reload(); dropGoneMeeting() }
         .modifier(RecorderPresentations(controller: controller))
-        .toolbar {
-            ToolbarItemGroup(placement: .primaryAction) { RecordButton(controller: controller) }
-            // Apart from the page's own controls, so the glass does not join Record's options to Share or the notes button.
-            ToolbarSpacer(.fixed, placement: .primaryAction)
-        }
         // A recording opens in the window in front; Stop then selects the new meeting, and a Discard returns to the empty detail.
         .onChange(of: controller.phase) { old, new in
             if old == .idle, new == .recording, activeState == .key || destination == nil { destination = .recorder }
@@ -150,7 +146,6 @@ struct LibraryWindow: View {
                     .searchable(text: Bindable(model).findQuery, prompt: Text("Find in transcript"))
                     .searchFocused($searchFocused)
                     .onSubmit(of: .search) { step(forward: true) }
-                    .toolbar { toolbar(for: model) }
                     .inspector(isPresented: $inspectorShown) {
                         InspectorView(model: model) { destination = .meeting($0.path) }
                             .inspectorColumnWidth(min: 260, ideal: 300, max: 400)
@@ -161,18 +156,33 @@ struct LibraryWindow: View {
         }
     }
 
-    /// Share, Actions and the inspector: items that cannot act now are disabled, never removed, so the bar keeps its shape.
+    /// One toolbar for the whole window, so the fixed spacer sits between Record and the page's own controls; toolbars
+    /// declared by the detail views are placed by the system and did not honour it. Items that cannot act now are
+    /// disabled, never removed, so the bar keeps its shape.
     @ToolbarContentBuilder
-    private func toolbar(for model: MeetingModel) -> some ToolbarContent {
-        ToolbarItemGroup {
-            ShareLink(item: model.transcriptURL) { Label("Share", systemImage: "square.and.arrow.up") }
-                .help("Share the transcript")
-                .disabled(!model.hasTranscript)
-            ActionsMenu(model: model)
-        }
-        ToolbarItem {
-            Button { inspectorShown.toggle() } label: { Label("Inspector", systemImage: "sidebar.trailing") }
-                .help("Show or hide the inspector")
+    private var windowToolbar: some ToolbarContent {
+        ToolbarItem { RecordButton(controller: controller, part: .record) }
+        ToolbarItem { RecordButton(controller: controller, part: .options) }
+        if destination == .recorder || destination == nil {
+            ToolbarSpacer(.fixed)
+            ToolbarItem {
+                Button { NotesStore.shared.toggle() } label: {
+                    Label("Meeting Notes", systemImage: NotesStore.shared.isOpen ? "note.text.badge.plus" : "note.text")
+                }
+                .help(NotesStore.shared.isOpen ? "Close the meeting notes" : "Open meeting notes beside the recorder")
+            }
+        } else if let model {
+            ToolbarSpacer(.fixed)
+            ToolbarItem {
+                HStack(spacing: 0) {
+                ShareLink(item: model.transcriptURL) { Label("Share", systemImage: "square.and.arrow.up") }
+                    .help("Share the transcript")
+                    .disabled(!model.hasTranscript)
+                ActionsMenu(model: model)
+                Button { inspectorShown.toggle() } label: { Label("Inspector", systemImage: "sidebar.trailing") }
+                    .help("Show or hide the inspector")
+                }
+            }
         }
     }
 

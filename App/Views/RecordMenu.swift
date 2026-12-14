@@ -4,17 +4,25 @@ import SwiftUI
 /// The Record button of the window toolbar. Pressing it records with the saved choices; its menu changes the inputs, the
 /// audio format and the language first. A permission that is off shows as a warning at the top of the menu.
 struct RecordButton: View {
+    /// The two toolbar items: the toolbar places each on its own, with a spacer between them and the page's controls.
+    enum Part { case record, options }
+
     @Bindable var controller: RecorderController
+    var part: Part
     private let settings = TranscriptionSettings.shared
 
     var body: some View {
-        Button { controller.start() } label: { Label("Record", systemImage: "record.circle") }
-            .buttonStyle(.glassProminent)
-            .tint(.red)
-            .labelStyle(.titleAndIcon)
-            .disabled(controller.phase != .idle)
-            .help("Start a recording (⌘R)")
-        options
+        switch part {
+        case .record:
+            Button { controller.start() } label: { Label("Record", systemImage: "record.circle") }
+                .buttonStyle(.glassProminent)
+                .tint(.red)
+                .labelStyle(.titleAndIcon)
+                .disabled(controller.phase != .idle)
+                .help("Start a recording (⌘R)")
+        case .options:
+            options
+        }
     }
 
     /// The choices a recording uses: inputs, format and language.
