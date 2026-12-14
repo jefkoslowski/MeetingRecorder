@@ -40,7 +40,10 @@ final class SupportReminder {
         p.titlebarAppearsTransparent = true
         p.standardWindowButton(.miniaturizeButton)?.isHidden = true
         p.standardWindowButton(.zoomButton)?.isHidden = true
-        p.isFloatingPanel = false
+        // Shown once and never again, so it must be seen: above other windows, on every Space and beside a full-screen app.
+        p.isFloatingPanel = true
+        p.level = .floating
+        p.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         p.hidesOnDeactivate = false
         p.isReleasedWhenClosed = false
         p.setContentSize(host.view.fittingSize)
