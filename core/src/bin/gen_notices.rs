@@ -79,16 +79,16 @@ fn mit_is_offered(expr: &str) -> Result<(), String> {
     }
 }
 
-/// A phrase the license's own text always holds, so a notice file cannot pair a name with the wrong license.
-/// Attribution entries for models (a link in place of the text) are checked by `check_attribution`.
-fn grant_of(used: &str) -> Option<&'static str> {
+/// A phrase the license's own text always holds, so a notice file cannot pair a name with the wrong license. A license
+/// with no phrase here (an attribution that links to its terms) must name a link, which `parse_entries` checks.
+fn grant_of(used: &str) -> Option<&'static [&'static str]> {
     let first = used.split(" AND ").next().unwrap_or(used);
     match first {
-        "MIT" => Some(MIT_GRANT),
-        "Unicode-3.0" => Some(UNICODE_GRANT),
-        "Apache-2.0" => Some("Apache License"),
-        "BSD-2-Clause" => Some("Redistributions in binary form must reproduce"),
-        "BSD-3-Clause" => Some("Neither the name"),
+        "MIT" => Some(&[MIT_GRANT]),
+        "Unicode-3.0" => Some(&[UNICODE_GRANT]),
+        "Apache-2.0" => Some(&["Apache License", "Version 2.0, January 2004", "TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION"]),
+        "BSD-2-Clause" => Some(&["Redistributions in binary form must reproduce"]),
+        "BSD-3-Clause" => Some(&["Neither the name"]),
         _ => None,
     }
 }
@@ -97,6 +97,8 @@ fn grant_of(used: &str) -> Option<&'static str> {
 /// Lines before the first entry are comments.
 fn parse_entries(file: &str, content: &str) -> Result<Vec<Library>, String> {
     let mut out = Vec::new();
+    // A file may begin with its first entry, so the marker is also accepted at the very start.
+    let content = format!("\n{content}");
     let mut chunks = content.split("\n@@@ ");
     let before = chunks.next().unwrap_or("");
     if before.lines().any(|l| !l.is_empty() && !l.starts_with('#')) {
@@ -122,7 +124,7 @@ fn parse_entries(file: &str, content: &str) -> Result<Vec<Library>, String> {
         let text = tidy(text);
         let (offered, used) = (need(offered, "offered")?, need(used, "used")?);
         match grant_of(&used) {
-            Some(grant) if !text.contains(grant) => return Err(format!("{file}: {title}: its text is not the {used} license")),
+            Some(grants) if !grants.iter().all(|g| text.contains(g)) => return Err(format!("{file}: {title}: its text is not the {used} license")),
             Some(_) => {}
             // A license with no known grant is an attribution: its text must at least name the license's link.
             None if text.contains("https://") => {}
@@ -437,7 +439,9 @@ mod tests {
         let wrong = file.replacen("used: MIT", "used: Apache-2.0", 1);
         assert!(parse_entries("f", &wrong).unwrap_err().contains("not the Apache-2.0 license"));
         let unknown = "@@@ baz\noffered: Zlib\nused: Zlib\nsource: https://example.com\n\nplain text\n";
-        assert!(parse_entries("f", unknown).is_err());
+        assert!(parse_entries("f", unknown).unwrap_err().contains("knows no way to check a `Zlib` text"));
+        let summary = "@@@ qux\noffered: Apache-2.0\nused: Apache-2.0\nsource: https://example.com\n\nLicensed under the Apache License, Version 2.0.\n";
+        assert!(parse_entries("f", summary).unwrap_err().contains("not the Apache-2.0 license"));
     }
 
     // Intent: the checked-in notice files are the ones the app ships, so every entry in them parses and each names the
@@ -450,7 +454,7 @@ mod tests {
             parse_entries(file, &std::fs::read_to_string(path).unwrap()).unwrap().into_iter().map(|l| l.title).collect()
         };
         let external = titles("external.txt").join("|");
-        for name in ["FluidAudio 0.18.7", "whisper.cpp and ggml", "libogg", "libopus", "opusfile"] {
+        for name in ["FluidAudio 0.18.7", "NemoTextProcessing", "LuxTTS English G2P", "Kokoro ANE v3", "whisper.cpp and ggml", "libogg", "libopus", "opusfile"] {
             assert!(external.contains(name), "{name} is missing from external.txt");
         }
         let models = titles("models.txt").join("|");

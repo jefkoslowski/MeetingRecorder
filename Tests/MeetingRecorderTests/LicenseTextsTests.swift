@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 
-// Intent (MER-27, part p-licenses): the Licenses sheet shows the app's license and the libraries' notices, and says which
+// Intent: the Licenses sheet shows the app's license and the libraries' notices, and says which
 // file is missing when a copy of the app lacks one, instead of showing an empty sheet.
 @Suite struct LicenseTextsTests {
     private func folder(with files: [String: String]) throws -> URL {
