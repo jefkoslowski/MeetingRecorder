@@ -4,10 +4,11 @@
 # Makes <out-folder>/feed.json ({"stable": {version, url, sha256, notes}}) and feed.json.sig (the key's signature of its bytes).
 # Upload both beside the DMG; the app reads feed.json from the latest release.
 set -eu
-cd "$(dirname "$0")/.."
-case "${4:-}" in /*|"") ;; *) set -- "$1" "$2" "$3" "$PWD/$4" "$5" "${6:-}" ;; esac
 [ $# -ge 5 ] || { echo "usage: scripts/make-feed.sh <dmg> <version> <download-url> <key-file> <out-folder> [notes]" >&2; exit 2; }
-dmg=$1; version=$2; url=$3; key=$4; out=$5; notes=${6:-}
+# Paths are made absolute against the caller's folder before the cd below.
+abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
+dmg=$(abspath "$1"); version=$2; url=$3; key=$(abspath "$4"); out=$(abspath "$5"); notes=${6:-}
+cd "$(dirname "$0")/.."
 mkdir -p "$out"
 sum=$(shasum -a 256 "$dmg" | cut -d' ' -f1)
 # python3 writes the JSON so notes with quotes or newlines stay valid.

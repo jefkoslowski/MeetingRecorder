@@ -110,7 +110,7 @@ transcription, and puts the old version back if the new one does not confirm tha
 
 ```sh
 swift scripts/update-tool.swift keygen ~/MeetingRecorderRelease/update-signing.key   # once; prints the public key
-scripts/make-dmg.sh                                  # embeds the update address and key when update-signing.key sits beside the release keychain
+SIGN_KEYCHAIN=~/MeetingRecorderRelease/release.keychain-db scripts/make-dmg.sh   # embeds the update address and key when update-signing.key sits beside the keychain (or pass UPDATE_SIGNING_KEY)
 scripts/make-feed.sh build/Meeting-Recorder-0.1.0.dmg 0.1.0 <dmg-download-url> ~/MeetingRecorderRelease/update-signing.key build/feed "Release notes."
 scripts/update-restart-proof.sh                      # installs an update into a scratch copy, then proves the rollback
 ```

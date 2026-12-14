@@ -774,8 +774,9 @@ extension Core {
     }
 
     private static func problem(_ out: String?) -> UpdateProblem? {
-        guard let out, !out.isEmpty else { return nil }
-        return UpdateProblem(rawValue: out) ?? .unreadable
+        // No answer from the core is a failed check, never a pass.
+        guard let out else { return .unreadable }
+        return out.isEmpty ? nil : (UpdateProblem(rawValue: out) ?? .unreadable)
     }
 
     static func updateDownloadProblem(_ dmg: URL, sha256: String) -> UpdateProblem? {

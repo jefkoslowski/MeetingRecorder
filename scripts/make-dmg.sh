@@ -96,10 +96,16 @@ xcodebuild -project MeetingRecorder.xcodeproj -scheme MeetingRecorder -configura
 app="build/rel/Build/Products/Release/Meeting Recorder.app"
 version=$(/usr/libexec/PlistBuddy -c "Print CFBundleShortVersionString" "$app/Contents/Info.plist")
 
+# The build folder is reused, so keys from an earlier run are removed first: a build without an update key embeds neither.
+for k in MeetingRecorderUpdateFeed MeetingRecorderUpdatePublicKey; do
+  /usr/libexec/PlistBuddy -c "Delete :$k" "$app/Contents/Info.plist" >/dev/null 2>&1 || true
+done
 if [ -n "$UPDATE_KEY" ]; then
-  # Both or neither: the keys go in before signing, which seals Info.plist.
-  /usr/libexec/PlistBuddy -c "Add :MeetingRecorderUpdateFeed string https://github.com/${UPDATE_REPO:-jefkoslowski/MeetingRecorder}/releases/latest/download/feed.json" "$app/Contents/Info.plist"
-  /usr/libexec/PlistBuddy -c "Add :MeetingRecorderUpdatePublicKey string $(swift scripts/update-tool.swift public "$UPDATE_KEY")" "$app/Contents/Info.plist"
+  # Both or neither, put in before signing, which seals Info.plist. The public key is read on its own line so a failure stops the script.
+  pubkey=$(swift scripts/update-tool.swift public "$UPDATE_KEY")
+  [ -n "$pubkey" ] || { echo "error: could not read the public key from $UPDATE_KEY" >&2; exit 1; }
+  /usr/libexec/PlistBuddy -c "Add :MeetingRecorderUpdateFeed string https://github.com/${UPDATE_REPO:-jefkoslowski/MeetingRecorder}/releases/latest/download/feed.json" \
+    -c "Add :MeetingRecorderUpdatePublicKey string $pubkey" "$app/Contents/Info.plist"
 fi
 
 # --timestamp=none (in sign): the default asks Apple's timestamp server, which fails offline and for non-Apple certificates.

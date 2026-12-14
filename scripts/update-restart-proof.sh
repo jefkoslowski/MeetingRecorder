@@ -19,7 +19,7 @@ W=$(mktemp -d "$(printf %s "${TMPDIR:-/tmp}" | sed "s,/*$,,")/mr-restart.XXXXXX"
 cleanup() {
   pkill -f "$W/" 2>/dev/null
   # A copy killed while it had the DMG open leaves it mounted inside the scratch folder; rm must never walk into a mounted image.
-  mount | sed -n "s|^.* on \(${W}[^ ]*\) (.*|\1|p" | while read -r m; do hdiutil detach -force "$m" >/dev/null 2>&1; done
+  mount | sed -n "s|^.* on \(${W}.*\) (.*|\1|p" | while read -r m; do hdiutil detach -force "$m" >/dev/null 2>&1; done
   [ -n "${KEEP:-}" ] && { echo "kept $W"; trap - EXIT; return; }
   chflags -R nouchg "$W" 2>/dev/null; rm -rf "$W"; defaults delete "$ID" >/dev/null 2>&1; }
 trap cleanup EXIT
@@ -43,7 +43,7 @@ scripts/make-feed.sh "$W/Meeting-Recorder-9.9.9.dmg" 9.9.9 "file://$W/Meeting-Re
 mkdir -p "$W/data"
 cat > "$W/open.sh" <<J
 #!/bin/sh
-echo "\$@" >> "$W/opened.txt"
+echo "\$(date +%s) \$@" >> "$W/opened.txt"
 SKIP=""; [ -e "$W/noconfirm" ] && SKIP="--env MR_UPDATE_SKIP_CONFIRM=1"
 exec /usr/bin/open -n \$SKIP --env MR_UPDATE_FEED="file://$W/feed.json" --env MR_UPDATE_KEY="$(cat "$W/pub")" --env MR_UPDATE_DATA_DIR="$W/data" --env MR_UPDATE_FIRST_CHECK=4 --env MR_UPDATE_OPENER="$W/open.sh" --stdout "$W/relaunch.log" --stderr "$W/relaunch.log" "\$@"
 J
@@ -73,7 +73,7 @@ runcase() {  # name, whether the swap is made to fail, whether the new app never
   done
   # A new app that never confirms is replaced after the wait: the opener has then run twice, the second time for the old version.
   [ "$noconfirm" = 1 ] && for i in $(seq 1 $((secs + 60))); do [ "$(wc -l < "$W/opened.txt" 2>/dev/null | tr -d ' ')" = 2 ] && break; sleep 1; done
-  [ "$noconfirm" = 1 ] && for i in $(seq 1 20); do [ -e "$W/data/update-rolled-back" ] || grep -q "rolled back\|could not start" "$W/relaunch.log" 2>/dev/null && break; sleep 1; done
+  [ "$noconfirm" = 1 ] && for i in $(seq 1 20); do grep -q "could not start" "$W/relaunch.log" 2>/dev/null && [ ! -e "$W/data/update-rolled-back" ] && break; sleep 1; done
   # A new app that does confirm writes its version about 3 s after it starts; the helper then removes the old copy it kept.
   [ "$noconfirm" = 0 ] && [ "$breakswap" = 0 ] && for i in $(seq 1 30); do [ -e "$W/Apps/.Meeting-Recorder-old.app" ] || break; sleep 1; done
   grep -q "pressing" "$W/$name.log" && ok "$name: the scheduled check found the update and the dialog's button was pressed" || bad "$name: no dialog was pressed ($(tail -3 "$W/$name.log" | tr '\n' ' '))"
@@ -81,6 +81,11 @@ runcase() {  # name, whether the swap is made to fail, whether the new app never
   kill -0 "$first" 2>/dev/null && bad "$name: the original app is still running" || ok "$name: the original app quit"
   [ -n "$again" ] && ok "$name: the app was opened again: ${again#* }" || bad "$name: nothing was opened again"
   [ -s "$W/opened.txt" ] && ok "$name: the helper ran the opener" || bad "$name: the opener never ran"
+  # The helper waits the whole limit before it puts the old app back: the time between its two opens is at least that limit.
+  if [ "$noconfirm" = 1 ]; then
+    local t1 t2; t1=$(sed -n 1p "$W/opened.txt" | cut -d' ' -f1); t2=$(sed -n 2p "$W/opened.txt" | cut -d' ' -f1)
+    [ -n "$t1" ] && [ -n "$t2" ] && [ $((t2 - t1)) -ge "$secs" ] && ok "$name: the old app came back after $((t2 - t1)) s, not before $secs s" || bad "$name: the rollback came after ${t1:+${t2:+$((t2 - t1))}} s, expected at least $secs s"
+  fi
   echo "$name: installed version $(version "$APPS")"
   pkill -f "$APPS" 2>/dev/null; sleep 1
 }

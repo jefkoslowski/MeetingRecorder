@@ -39,7 +39,9 @@ struct UpdateConfig {
 
 struct UpdateError: Error, Equatable {
     let message: String
-    init(_ message: String) { self.message = message }
+    /// The update is fine and only waits for a recording or a transcription to end.
+    var waiting = false
+    init(_ message: String, waiting: Bool = false) { self.message = message; self.waiting = waiting }
 }
 
 /// Looks for, downloads, checks and installs new versions. Nothing is sent but the requests for the list, its signature and the DMG.
@@ -70,7 +72,7 @@ final class Updater {
     /// What the app is doing now; an update never installs during a recording or a transcription.
     @ObservationIgnored var activity: () -> (recording: Bool, transcribing: Bool) = { (false, false) }
     @ObservationIgnored var quit: () -> Void = { NSApp.terminate(nil) }
-    /// What opens an app after the swap; a proof records the call instead of opening a second copy.
+    /// What opens an app after the swap; the proof points it at a script that records the call and then opens the app.
     @ObservationIgnored var opener = "/usr/bin/open"
     @ObservationIgnored var confirmSeconds = Core.updateHelper()?.confirmSeconds ?? 60
     /// The proof's stand-in for a person pressing a dialog button; nil in a normal run.
@@ -202,11 +204,11 @@ final class Updater {
     private func offer(_ release: Core.UpdateRelease) async {
         let go = ask(Self.alert(for: release, current: config.current))
         guard go else { dismissed = release.version; return }
-        // Checked again: a recording may have started while the dialog was open.
-        if let reason = blocker() { info(String(localized: "Meeting Recorder \(release.version) is ready"), reason); return }
         do {
-            installer = try install(release)
+            installer = try await install(release)
             quit()
+        } catch let e as UpdateError where e.waiting {
+            info(String(localized: "Meeting Recorder \(release.version) is ready"), e.message)
         } catch let e as UpdateError {
             stagedRelease = nil
             state = .failed(e.message)
@@ -280,7 +282,9 @@ final class Updater {
             if let h = response as? HTTPURLResponse, h.statusCode != 200 { return fail(String(localized: "The download server answered \(h.statusCode).")) }
             let dmg = stageDir.appendingPathComponent("Meeting Recorder.dmg")
             try fm.moveItem(at: tmp, to: dmg)
-            if let p = Core.updateDownloadProblem(dmg, sha256: release.sha256) { return fail(Self.message(p)) }
+            // Hashing a DMG of hundreds of megabytes is file work, so it runs off the main thread.
+            let sha = release.sha256
+            if let p = await Task.detached(operation: { Core.updateDownloadProblem(dmg, sha256: sha) }).value { return fail(Self.message(p)) }
             let app = try await Self.extractApp(from: dmg, into: stageDir, release: release, config: config)
             try? fm.removeItem(at: dmg)
             staged = app
@@ -342,19 +346,28 @@ final class Updater {
 
     /// Puts the checked app next to the running one, then starts the helper that swaps them once this process has quit.
     /// The copy happens first so a folder this app cannot write to is reported while the person can still read it.
-    private func install(_ release: Core.UpdateRelease) throws -> Process {
+    private func install(_ release: Core.UpdateRelease) async throws -> Process {
         guard let staged, case .ready = state, let helper = Core.updateHelper() else { throw UpdateError(String(localized: "There is no downloaded update to install.")) }
         let parent = config.target.deletingLastPathComponent()
         guard FileManager.default.isWritableFile(atPath: parent.path) else {
             throw UpdateError(String(localized: "Meeting Recorder cannot change \(parent.path). Download the DMG from the website and drag Meeting Recorder over the old one."))
         }
         let incoming = parent.appendingPathComponent(".Meeting-Recorder-incoming.app")
-        try? FileManager.default.removeItem(at: incoming)
-        guard Self.run("/usr/bin/ditto", [staged.path, incoming.path]) else { throw UpdateError(String(localized: "The update could not be copied next to Meeting Recorder.")) }
-        // The staged copy sat in the data folder since the download, so it is checked again where it will run from.
-        if let why = Self.appProblem(incoming, release: release, config: config) {
+        let config = self.config
+        // The copy and the signature check are file work; they run off the main thread.
+        try await Task.detached {
             try? FileManager.default.removeItem(at: incoming)
-            throw UpdateError(why)
+            guard Self.run("/usr/bin/ditto", [staged.path, incoming.path]) else { throw UpdateError(String(localized: "The update could not be copied next to Meeting Recorder.")) }
+            // The staged copy sat in the data folder since the download, so it is checked again where it will run from.
+            if let why = Self.appProblem(incoming, release: release, config: config) {
+                try? FileManager.default.removeItem(at: incoming)
+                throw UpdateError(why)
+            }
+        }.value
+        // Checked again here, after the dialog and the copy: a recording may have started in the meantime.
+        if let reason = blocker() {
+            try? FileManager.default.removeItem(at: incoming)
+            throw UpdateError(reason, waiting: true)
         }
         let p = Process()
         p.executableURL = URL(fileURLWithPath: "/bin/sh")
@@ -383,7 +396,7 @@ final class Updater {
         }
     }
 
-    /// One line for About and Settings: what the last check found.
+    /// One line for the Updates pane in Settings: what the last check found.
     var statusLine: String {
         switch state {
         case .idle: String(localized: "Not checked yet.")

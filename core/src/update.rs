@@ -91,11 +91,14 @@ fn numbers(version: &str) -> Option<Vec<u64>> {
 /// A version that is not plain dotted numbers is never newer.
 pub fn is_newer(a: &str, b: &str) -> bool {
     let Some(na) = numbers(a) else { return false };
+    // Build metadata ("+7") never changes the order; a suffix after "-" makes a pre-release.
+    let b = b.split('+').next().unwrap_or(b);
     let (b_numbers, b_pre_release) = match b.split_once('-') {
         Some((n, _)) => (n, true),
         None => (b, false),
     };
-    let nb = numbers(b_numbers).unwrap_or_default();
+    // A running version that cannot be read is never replaced: guessing 0.0.0 would allow a downgrade.
+    let Some(nb) = numbers(b_numbers) else { return false };
     for i in 0..na.len().max(nb.len()) {
         let (x, y) = (na.get(i).copied().unwrap_or(0), nb.get(i).copied().unwrap_or(0));
         if x != y {
@@ -170,11 +173,15 @@ pub fn sha256_file(path: &Path) -> Option<String> {
 
 /// Checks a downloaded DMG: a size that makes sense, and the hash the signed list named.
 pub fn download_problem(path: &Path, expected_sha256: &str) -> Option<Problem> {
-    let size = std::fs::metadata(path).ok()?.len();
-    if size == 0 || size > MAX_DOWNLOAD_BYTES {
+    // A file that cannot be read is a failed check, never a pass.
+    let Ok(meta) = std::fs::metadata(path) else { return Some(Problem::HashMismatch) };
+    if meta.len() == 0 || meta.len() > MAX_DOWNLOAD_BYTES {
         return Some(Problem::HashMismatch);
     }
-    (sha256_file(path)?.as_str() != expected_sha256).then_some(Problem::HashMismatch)
+    match sha256_file(path) {
+        Some(hash) if hash == expected_sha256 => None,
+        _ => Some(Problem::HashMismatch),
+    }
 }
 
 /// Checks the app found inside the DMG: it is this app, at the version the signed list promised, and that version is newer than
@@ -420,6 +427,20 @@ mod tests {
         assert_eq!(download_problem(&file, abc), Some(Problem::HashMismatch));
         std::fs::write(&file, b"").unwrap();
         assert_eq!(download_problem(&file, abc), Some(Problem::HashMismatch));
+    }
+
+    #[test]
+    fn a_download_that_is_missing_is_refused_not_passed() {
+        let dir = scratch("missing");
+        assert_eq!(download_problem(&dir.join("none.dmg"), HASH), Some(Problem::HashMismatch));
+    }
+
+    #[test]
+    fn a_running_version_with_build_metadata_or_unreadable_is_never_downgraded() {
+        assert!(!is_newer("0.2.0", "0.2.0+7"));
+        assert!(is_newer("0.3.0", "0.2.0+7"));
+        assert!(!is_newer("0.0.1", "garbage"));
+        assert!(!is_newer("0.2.0", ""));
     }
 
     #[test]

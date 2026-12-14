@@ -49,7 +49,7 @@ enum CodeSigning {
         guard SecStaticCodeCheckValidity(code, strict, nil) == errSecSuccess else { return "invalid" }
         guard let mine = staticCode(at: Bundle.main.bundleURL), hasDeveloperID(mine) else { return nil }
         var requirement: SecRequirement?
-        guard SecCodeCopyDesignatedRequirement(mine, [], &requirement) == errSecSuccess, let requirement else { return nil }
+        guard SecCodeCopyDesignatedRequirement(mine, [], &requirement) == errSecSuccess, let requirement else { return "unreadable" }
         return SecStaticCodeCheckValidity(code, strict, requirement) == errSecSuccess ? nil : "other developer"
     }
 }
