@@ -12,6 +12,10 @@ serde = { version = "1", features = ["derive"] }
 # No `preserve_order`: like the original recorder, the manifest's keys come out sorted.
 serde_json = "1"
 libc = "0.2"
+# Updates: the feed is signed with Ed25519 and the DMG is checked against the SHA-256 the signed feed names.
+ed25519-dalek = { version = "2", default-features = false }
+sha2 = "0.10"
+base64 = "0.22"
 
 [profile.release]
 opt-level = 3

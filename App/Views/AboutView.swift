@@ -28,6 +28,9 @@ struct AboutView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
+            Text(verbatim: CodeSigning.aboutLine)
+                .font(.caption)
+                .foregroundStyle(.secondary)
             AboutActions()
         }
         .font(.callout)
@@ -37,15 +40,21 @@ struct AboutView: View {
     }
 }
 
-/// The row of buttons below the credit. Check for Updates… joins it as its part lands.
+/// The row of buttons below the credit. Check for Updates… appears only in a release build, which holds an update address;
+/// a build from source never looks for updates.
 struct AboutActions: View {
     @Environment(\.openWindow) private var openWindow
     @State private var showingLicenses = false
+    @Bindable private var updater = Updater.shared
 
     var body: some View {
         HStack {
             Button("Licenses…") { showingLicenses = true }
             Button { openWindow(id: "support") } label: { Label("Support…", systemImage: "heart") }
+            if updater.isConfigured {
+                Button("Check for Updates…") { Task { await updater.checkNow() } }
+                    .disabled(updater.isBusy)
+            }
         }
         .sheet(isPresented: $showingLicenses) { LicensesSheet() }
     }

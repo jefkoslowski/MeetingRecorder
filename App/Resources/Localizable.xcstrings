@@ -4092,6 +4092,556 @@
           }
         }
       }
+    },
+    "Check for Updates…": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verificar atualizações…"
+          }
+        }
+      }
+    },
+    "Meeting Recorder %@ could not start": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O Meeting Recorder %@ não conseguiu iniciar"
+          }
+        }
+      }
+    },
+    "The update did not open correctly, so Meeting Recorder went back to version %@.": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A atualização não abriu corretamente, então o Meeting Recorder voltou para a versão %@."
+          }
+        }
+      }
+    },
+    "Meeting Recorder could not check for updates": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O Meeting Recorder não conseguiu verificar atualizações"
+          }
+        }
+      }
+    },
+    "Meeting Recorder is up to date": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O Meeting Recorder está atualizado"
+          }
+        }
+      }
+    },
+    "You have the newest version, %@.": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Você tem a versão mais recente, %@."
+          }
+        }
+      }
+    },
+    "The update could not be downloaded": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível baixar a atualização"
+          }
+        }
+      }
+    },
+    "Meeting Recorder %@ is ready": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O Meeting Recorder %@ está pronto"
+          }
+        }
+      }
+    },
+    "The update is downloaded. It installs when you are not recording, so check again after the recording.": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A atualização já foi baixada. Ela só é instalada quando você não está gravando; verifique de novo depois da gravação."
+          }
+        }
+      }
+    },
+    "The update is downloaded. It installs when no transcription is running, so check again after it finishes.": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A atualização já foi baixada. Ela só é instalada quando nenhuma transcrição está em andamento; verifique de novo depois que terminar."
+          }
+        }
+      }
+    },
+    "The update could not be installed": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível instalar a atualização"
+          }
+        }
+      }
+    },
+    "Meeting Recorder %@ is available": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O Meeting Recorder %@ está disponível"
+          }
+        }
+      }
+    },
+    "You have %@. It is downloaded and checked.": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Você tem a versão %@. Ela já foi baixada e verificada."
+          }
+        }
+      }
+    },
+    "Restart to Update": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reiniciar para atualizar"
+          }
+        }
+      }
+    },
+    "The update server answered %lld.": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O servidor de atualizações respondeu %lld."
+          }
+        }
+      }
+    },
+    "The update server could not be reached.": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível acessar o servidor de atualizações."
+          }
+        }
+      }
+    },
+    "The download server answered %lld.": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O servidor de download respondeu %lld."
+          }
+        }
+      }
+    },
+    "The update could not be downloaded.": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível baixar a atualização."
+          }
+        }
+      }
+    },
+    "The download could not be opened.": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível abrir o download."
+          }
+        }
+      }
+    },
+    "The download has no Meeting Recorder app.": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O download não contém o app Meeting Recorder."
+          }
+        }
+      }
+    },
+    "The new app is not signed by the same developer as this one.": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O novo app não é assinado pelo mesmo desenvolvedor que este."
+          }
+        }
+      }
+    },
+    "The new app's signature is not valid.": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A assinatura do novo app não é válida."
+          }
+        }
+      }
+    },
+    "There is no downloaded update to install.": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não há atualização baixada para instalar."
+          }
+        }
+      }
+    },
+    "Meeting Recorder cannot change %@. Download the DMG from the website and drag Meeting Recorder over the old one.": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O Meeting Recorder não pode alterar %@. Baixe o DMG no site e arraste o Meeting Recorder por cima do antigo."
+          }
+        }
+      }
+    },
+    "The update could not be copied next to Meeting Recorder.": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível copiar a atualização para junto do Meeting Recorder."
+          }
+        }
+      }
+    },
+    "The update could not be started.": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível iniciar a atualização."
+          }
+        }
+      }
+    },
+    "This copy was built from source and has no update address.": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta cópia foi compilada a partir do código-fonte e não tem endereço de atualização."
+          }
+        }
+      }
+    },
+    "The update list could not be read.": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível ler a lista de atualizações."
+          }
+        }
+      }
+    },
+    "The update list is not signed by Meeting Recorder's key.": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A lista de atualizações não está assinada pela chave do Meeting Recorder."
+          }
+        }
+      }
+    },
+    "The update list has an entry that is not valid.": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A lista de atualizações tem uma entrada inválida."
+          }
+        }
+      }
+    },
+    "The update list offers a pre-release, which is never installed.": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A lista de atualizações oferece uma pré-versão, que nunca é instalada."
+          }
+        }
+      }
+    },
+    "The download is not Meeting Recorder.": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O download não é o Meeting Recorder."
+          }
+        }
+      }
+    },
+    "The download is not the version the update list named.": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O download não é a versão indicada pela lista de atualizações."
+          }
+        }
+      }
+    },
+    "The download does not match the signed update list, so it was thrown away.": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O download não confere com a lista de atualizações assinada, então foi descartado."
+          }
+        }
+      }
+    },
+    "Not checked yet.": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ainda não verificado."
+          }
+        }
+      }
+    },
+    "Checking…": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verificando…"
+          }
+        }
+      }
+    },
+    "Meeting Recorder is up to date.": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O Meeting Recorder está atualizado."
+          }
+        }
+      }
+    },
+    "Version %@ is available.": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A versão %@ está disponível."
+          }
+        }
+      }
+    },
+    "Downloading version %@…": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Baixando a versão %@…"
+          }
+        }
+      }
+    },
+    "Version %@ is downloaded and ready.": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A versão %@ foi baixada e está pronta."
+          }
+        }
+      }
+    },
+    "Signed with an Apple Developer ID certificate": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Assinado com um certificado Apple Developer ID"
+          }
+        }
+      }
+    },
+    "Signed by the developer · not notarized by Apple": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Assinado pelo desenvolvedor · não notarizado pela Apple"
+          }
+        }
+      }
+    },
+    "Ad-hoc signed (built from source)": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Assinatura ad hoc (compilado a partir do código-fonte)"
+          }
+        }
+      }
+    },
+    "This copy is not signed": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta cópia não está assinada"
+          }
+        }
+      }
+    },
+    "Updates": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Atualizações"
+          }
+        }
+      }
+    },
+    "Check for updates automatically": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verificar atualizações automaticamente"
+          }
+        }
+      }
+    },
+    "Status": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Status"
+          }
+        }
+      }
+    },
+    "Built from source": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Compilado a partir do código-fonte"
+          }
+        }
+      }
+    },
+    "Meeting Recorder asks GitHub once a day whether a newer version exists. It sends nothing about you, checks the update's signature before installing, and never installs during a recording or a transcription.": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O Meeting Recorder pergunta ao GitHub uma vez por dia se existe uma versão mais nova. Ele não envia nada sobre você, confere a assinatura da atualização antes de instalar e nunca instala durante uma gravação ou uma transcrição."
+          }
+        }
+      }
+    },
+    "This copy was built from source, so it never looks for updates. Release builds from GitHub do.": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta cópia foi compilada a partir do código-fonte e por isso nunca procura atualizações. As versões publicadas no GitHub procuram."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

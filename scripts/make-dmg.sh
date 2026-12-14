@@ -7,12 +7,18 @@
 #                                                        SIGN_KEYCHAIN_PASSWORD_FILE. SIGN_IDENTITY defaults to
 #                                                        "Meeting Recorder Release".
 #   SIGN_IDENTITY=<name or SHA-1> scripts/make-dmg.sh    signed with a code-signing certificate from your own keychains
+# Updates: a release build embeds the update address and the public half of the update signing key
+# (scripts/update-tool.swift keygen); a build without UPDATE_SIGNING_KEY embeds neither and never checks for updates.
+#   UPDATE_SIGNING_KEY=<folder>/update-signing.key       the key file; defaults to update-signing.key beside SIGN_KEYCHAIN when it exists
+#   UPDATE_REPO=jefkoslowski/MeetingRecorder             where releases are published (the feed address is built from it)
 # A stable certificate keeps granted permissions across updates; an ad hoc signature does not.
 set -eu
 # Paths from the caller are made absolute before the cd below: security reads a relative keychain path under ~/Library/Keychains.
 abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 KEYCHAIN=${SIGN_KEYCHAIN:+$(abspath "$SIGN_KEYCHAIN")}
 PW_FILE=${SIGN_KEYCHAIN_PASSWORD_FILE:+$(abspath "$SIGN_KEYCHAIN_PASSWORD_FILE")}
+UPDATE_KEY=${UPDATE_SIGNING_KEY:+$(abspath "$UPDATE_SIGNING_KEY")}
+[ -n "$UPDATE_KEY" ] || { [ -n "$KEYCHAIN" ] && [ -f "$(dirname "$KEYCHAIN")/update-signing.key" ] && UPDATE_KEY="$(dirname "$KEYCHAIN")/update-signing.key"; } || true
 cd "$(dirname "$0")/.."
 identity="${SIGN_IDENTITY:-}"
 [ -n "$identity" ] || { [ -n "$KEYCHAIN" ] && identity="Meeting Recorder Release" || identity="-"; }
@@ -89,6 +95,12 @@ xcodebuild -project MeetingRecorder.xcodeproj -scheme MeetingRecorder -configura
   -derivedDataPath build/rel build
 app="build/rel/Build/Products/Release/Meeting Recorder.app"
 version=$(/usr/libexec/PlistBuddy -c "Print CFBundleShortVersionString" "$app/Contents/Info.plist")
+
+if [ -n "$UPDATE_KEY" ]; then
+  # Both or neither: the keys go in before signing, which seals Info.plist.
+  /usr/libexec/PlistBuddy -c "Add :MeetingRecorderUpdateFeed string https://github.com/${UPDATE_REPO:-jefkoslowski/MeetingRecorder}/releases/latest/download/feed.json" "$app/Contents/Info.plist"
+  /usr/libexec/PlistBuddy -c "Add :MeetingRecorderUpdatePublicKey string $(swift scripts/update-tool.swift public "$UPDATE_KEY")" "$app/Contents/Info.plist"
+fi
 
 # --timestamp=none (in sign): the default asks Apple's timestamp server, which fails offline and for non-Apple certificates.
 sign --options runtime --entitlements App/Resources/MeetingRecorder.entitlements --sign "$identity" "$app"

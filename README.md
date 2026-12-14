@@ -99,6 +99,25 @@ The script builds Release with the hardened runtime and no debugger entitlement,
 (no timestamp server, no notarization), checks the signature and packs the app with an Applications link. It stops if the
 named certificate is missing or expired. It reads no keychain unless you give `SIGN_KEYCHAIN` or `SIGN_IDENTITY`.
 
+### Updates
+
+A release build looks for a newer version once a day and when you choose Check for Updates…. The switch is in Settings, Updates,
+and is on by default. The build holds an update address and the public half of an Ed25519 key; a build from source holds
+neither and never checks. The update list (`feed.json`, with `feed.json.sig` beside it) names one stable version, its DMG
+address and the DMG's SHA-256. The app checks the signature first, then the DMG's hash, then that the app inside is Meeting
+Recorder at the promised, newer version with an intact code signature. It never installs during a recording or a
+transcription, and puts the old version back if the new one does not confirm that it started within 60 seconds.
+
+```sh
+swift scripts/update-tool.swift keygen ~/MeetingRecorderRelease/update-signing.key   # once; prints the public key
+scripts/make-dmg.sh                                  # embeds the update address and key when update-signing.key sits beside the release keychain
+scripts/make-feed.sh build/Meeting-Recorder-0.1.0.dmg 0.1.0 <dmg-download-url> ~/MeetingRecorderRelease/update-signing.key build/feed "Release notes."
+scripts/update-restart-proof.sh                      # installs an update into a scratch copy, then proves the rollback
+```
+
+Back up `update-signing.key` with the rest of the signing folder: copies already installed trust only that key, so a lost
+key means every installed copy has to be updated by hand once.
+
 ### From source
 
 ```sh

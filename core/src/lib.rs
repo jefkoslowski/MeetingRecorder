@@ -27,6 +27,7 @@ pub mod timeline;
 pub mod track;
 pub mod transcript;
 pub mod transcribe;
+pub mod update;
 pub mod waveform;
 pub mod webcam;
 

@@ -13,6 +13,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @MainActor func applicationDidFinishLaunching(_ notification: Notification) {
         TranscriptionHub.shared.engine = LocalTranscriptionEngine()
         SupportReminder.shared.start()
+        startUpdater()
+    }
+
+    /// Update checks run only in a release build. The install helper of an update waits (60 s) for the confirmation written a few
+    /// seconds after launch before it gives up on the new version and puts the previous one back.
+    @MainActor private func startUpdater() {
+        let updater = Updater.shared
+        updater.activity = {
+            (RecorderController.shared.phase != .idle, TranscriptionHub.shared.isTranscribing || TranscriptionService.shared.isRunning)
+        }
+        UpdateProof.install(on: updater)
+        updater.startSchedule()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3) { MainActor.assumeIsolated { updater.confirmLaunch() } }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { MainActor.assumeIsolated { updater.reportRollbackIfAny() } }
     }
 
     @MainActor func applicationDidBecomeActive(_ notification: Notification) {
@@ -94,6 +108,7 @@ struct MeetingRecorderApp: App {
             MeetingCommands()
             AboutCommand()
             SupportCommand()
+            UpdateCommand()
             CommandMenu("Recording") {
                 Button("Start Recording") { controller.start() }
                     .keyboardShortcut("r", modifiers: .command).disabled(controller.phase != .idle)
@@ -162,6 +177,20 @@ struct AboutCommand: Commands {
     var body: some Commands {
         CommandGroup(replacing: .appInfo) {
             Button("About Meeting Recorder") { openWindow(id: "about") }
+        }
+    }
+}
+
+/// Check for Updates… in the app menu, under About. A build from source has no update address, so it has no item.
+struct UpdateCommand: Commands {
+    @Bindable private var updater = Updater.shared
+
+    var body: some Commands {
+        CommandGroup(after: .appInfo) {
+            if updater.isConfigured {
+                Button("Check for Updates…") { Task { await updater.checkNow() } }
+                    .disabled(updater.isBusy)
+            }
         }
     }
 }

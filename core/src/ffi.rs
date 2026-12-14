@@ -582,6 +582,70 @@ pub extern "C" fn mc_support_reminder_shown(dir: *const c_char, now: i64) {
     guard("mc_support_reminder_shown", || (), || crate::support::mark_shown(&path(dir), now))
 }
 
+/// Whether this build can look for updates: it holds an update address and a usable public key (empty text means none).
+#[no_mangle]
+pub extern "C" fn mc_update_configured(feed: *const c_char, key: *const c_char, allow_local: bool) -> bool {
+    guard("mc_update_configured", || false, || {
+        let (feed, key) = (s(feed), s(key));
+        crate::update::is_configured(Some(feed.as_str()).filter(|v| !v.is_empty()), Some(key.as_str()).filter(|v| !v.is_empty()), allow_local)
+    })
+}
+
+/// Checks the signed update list (`feed`, `feed_len` bytes) against its signature and key and says whether a newer stable release is
+/// offered: `{"status":"up_to_date"}`, `{"status":"available","release":{version,url,sha256,notes}}` or `{"status":"error","problem":code}`.
+#[no_mangle]
+pub extern "C" fn mc_update_check(feed: *const u8, feed_len: usize, signature: *const c_char, key: *const c_char, current: *const c_char, allow_local: bool) -> *mut c_char {
+    guard("mc_update_check", || cstr(r#"{"status":"error","problem":"unreadable"}"#.into()), || {
+        let bytes: &[u8] = if feed.is_null() { &[] } else { unsafe { std::slice::from_raw_parts(feed, feed_len) } };
+        let json = match crate::update::check(bytes, &s(signature), &s(key), &s(current), allow_local) {
+            Ok(crate::update::Outcome::UpToDate) => serde_json::json!({ "status": "up_to_date" }),
+            Ok(crate::update::Outcome::Available(r)) => serde_json::json!({ "status": "available", "release": r }),
+            Err(p) => serde_json::json!({ "status": "error", "problem": p.code() }),
+        };
+        cstr(json.to_string())
+    })
+}
+
+/// The problem code of a downloaded DMG that is the wrong size or does not match the signed list's SHA-256, or empty text when it is fine.
+#[no_mangle]
+pub extern "C" fn mc_update_download_problem(path_text: *const c_char, sha256: *const c_char) -> *mut c_char {
+    guard("mc_update_download_problem", || cstr("hash_mismatch".into()), || {
+        cstr(crate::update::download_problem(&path(path_text), &s(sha256)).map(|p| p.code()).unwrap_or("").into())
+    })
+}
+
+/// The problem code of the app inside a downloaded DMG (not this app, or not the promised newer version), or empty text when it is fine.
+#[no_mangle]
+pub extern "C" fn mc_update_app_problem(found_bundle_id: *const c_char, want_bundle_id: *const c_char, found_version: *const c_char, release_version: *const c_char, current: *const c_char) -> *mut c_char {
+    guard("mc_update_app_problem", || cstr("wrong_app".into()), || {
+        cstr(crate::update::app_problem(&s(found_bundle_id), &s(want_bundle_id), &s(found_version), &s(release_version), &s(current)).map(|p| p.code()).unwrap_or("").into())
+    })
+}
+
+/// Why an update must wait ("recording" or "transcribing"), or empty text when it may go ahead.
+#[no_mangle]
+pub extern "C" fn mc_update_install_blocker(recording: bool, transcribing: bool) -> *mut c_char {
+    guard("mc_update_install_blocker", || cstr("recording".into()), || cstr(crate::update::install_blocker(recording, transcribing).unwrap_or("").into()))
+}
+
+/// How this copy is signed: "developer_id", "own_certificate", "ad_hoc" or "unsigned".
+#[no_mangle]
+pub extern "C" fn mc_update_signing_kind(signature_valid: bool, ad_hoc: bool, developer_id: bool) -> *mut c_char {
+    guard("mc_update_signing_kind", || cstr("unsigned".into()), || cstr(crate::update::signing_kind(signature_valid, ad_hoc, developer_id).into()))
+}
+
+/// The shell script of the install helper and the seconds it waits for the new app to confirm: `{"script","confirm_seconds"}`.
+#[no_mangle]
+pub extern "C" fn mc_update_helper() -> *mut c_char {
+    guard("mc_update_helper", || cstr("{}".into()), || cstr(serde_json::json!({ "script": crate::update::HELPER_SCRIPT, "confirm_seconds": crate::update::CONFIRM_SECONDS }).to_string()))
+}
+
+/// The address of the signature that sits beside an update list.
+#[no_mangle]
+pub extern "C" fn mc_update_signature_url(feed: *const c_char) -> *mut c_char {
+    guard("mc_update_signature_url", || cstr(String::new()), || cstr(crate::update::signature_url(&s(feed))))
+}
+
 /// The paragraphs of the notes and the one with the cursor: `{"paragraphs": [[start, end]], "lit": index | null}`, offsets in UTF-16 units.
 #[no_mangle]
 pub extern "C" fn mc_notes_lit(text: *const c_char, cursor: usize) -> *mut c_char {

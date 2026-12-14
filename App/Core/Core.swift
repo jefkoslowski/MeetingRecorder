@@ -720,3 +720,87 @@ extension Core {
         return at < 0 ? nil : Int(at)
     }
 }
+
+// MARK: Updates
+
+extension Core {
+    /// What the signed update list offers: the fields of a release the core accepted.
+    struct UpdateRelease: Decodable, Equatable, Sendable {
+        var version: String
+        var url: String
+        var sha256: String
+        var notes: String?
+    }
+
+    /// Why the core refused an update list, a download or an app, by its stable code.
+    enum UpdateProblem: String, Sendable {
+        case notConfigured = "not_configured", tooLarge = "too_large", unreadable, badSignature = "bad_signature"
+        case invalidEntry = "invalid_entry", preRelease = "pre_release", wrongApp = "wrong_app", wrongVersion = "wrong_version"
+        case hashMismatch = "hash_mismatch"
+    }
+
+    enum UpdateCheck: Equatable, Sendable {
+        case upToDate
+        case available(UpdateRelease)
+        case refused(UpdateProblem)
+    }
+
+    /// How a copy of the app is signed, as the core names it.
+    enum SigningKind: String, Sendable { case developerID = "developer_id", ownCertificate = "own_certificate", adHoc = "ad_hoc", unsigned }
+
+    struct UpdateHelper: Decodable, Sendable {
+        var script: String
+        var confirmSeconds: Int
+        enum CodingKeys: String, CodingKey { case script, confirmSeconds = "confirm_seconds" }
+    }
+
+    /// Whether a build holds an update address and a usable public key. A source build holds neither and never checks.
+    static func updateConfigured(feed: String?, key: String?, allowLocal: Bool) -> Bool {
+        run { mc_update_configured(feed ?? "", key ?? "", allowLocal) }
+    }
+
+    /// Checks the signed list's bytes against its signature and the embedded key, and against the running version.
+    static func updateCheck(feed: Data, signature: String, key: String, current: String, allowLocal: Bool) -> UpdateCheck {
+        struct Answer: Decodable { var status: String; var release: UpdateRelease?; var problem: String? }
+        let out: String? = feed.withUnsafeBytes { raw in
+            run { text(mc_update_check(raw.bindMemory(to: UInt8.self).baseAddress, feed.count, signature, key, current, allowLocal)) }
+        }
+        guard let out, let answer = try? JSONDecoder().decode(Answer.self, from: Data(out.utf8)) else { return .refused(.unreadable) }
+        switch answer.status {
+        case "up_to_date": return .upToDate
+        case "available": return answer.release.map { .available($0) } ?? .refused(.unreadable)
+        default: return .refused(answer.problem.flatMap(UpdateProblem.init) ?? .unreadable)
+        }
+    }
+
+    private static func problem(_ out: String?) -> UpdateProblem? {
+        guard let out, !out.isEmpty else { return nil }
+        return UpdateProblem(rawValue: out) ?? .unreadable
+    }
+
+    static func updateDownloadProblem(_ dmg: URL, sha256: String) -> UpdateProblem? {
+        problem(run { text(mc_update_download_problem(dmg.path, sha256)) })
+    }
+
+    static func updateAppProblem(foundBundleID: String, wantBundleID: String, foundVersion: String, releaseVersion: String, current: String) -> UpdateProblem? {
+        problem(run { text(mc_update_app_problem(foundBundleID, wantBundleID, foundVersion, releaseVersion, current)) })
+    }
+
+    /// "recording" or "transcribing" while an update must wait; nil when it may go ahead.
+    static func updateInstallBlocker(recording: Bool, transcribing: Bool) -> String? {
+        let out = run { text(mc_update_install_blocker(recording, transcribing)) } ?? "recording"
+        return out.isEmpty ? nil : out
+    }
+
+    static func signingKind(valid: Bool, adHoc: Bool, developerID: Bool) -> SigningKind {
+        SigningKind(rawValue: run { text(mc_update_signing_kind(valid, adHoc, developerID)) } ?? "") ?? .unsigned
+    }
+
+    static func updateHelper() -> UpdateHelper? {
+        run { text(mc_update_helper()) }.flatMap { try? JSONDecoder().decode(UpdateHelper.self, from: Data($0.utf8)) }
+    }
+
+    static func updateSignatureURL(_ feed: URL) -> URL? {
+        run { text(mc_update_signature_url(feed.absoluteString)) }.flatMap(URL.init(string:))
+    }
+}

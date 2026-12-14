@@ -15,6 +15,9 @@ struct SettingsView: View {
             Tab("Chapters", systemImage: "list.bullet.indent", value: "chapters") {
                 ChaptersSettings().frame(width: 560, height: 220)
             }
+            Tab("Updates", systemImage: "arrow.triangle.2.circlepath", value: "updates") {
+                UpdatesSettings().frame(width: 560, height: 260)
+            }
         }
     }
 }
@@ -23,6 +26,32 @@ struct SettingsView: View {
 enum ModelSize {
     static func text(megabytes: Int) -> String {
         ByteCountFormatter.string(fromByteCount: Int64(megabytes) * 1_000_000, countStyle: .file)
+    }
+}
+
+/// The switch for automatic update checks, on by default. A build from source has no update address, so it shows why the switch does nothing.
+private struct UpdatesSettings: View {
+    @Bindable private var updater = Updater.shared
+    @AppStorage(Updater.automaticKey) private var automatic = true
+
+    var body: some View {
+        Form {
+            Section {
+                Toggle("Check for updates automatically", isOn: $automatic)
+                    .disabled(!updater.isConfigured)
+                    .onChange(of: automatic) { _, on in if on { Task { await updater.checkAutomatically() } } }
+                LabeledContent("Status") { Text(updater.isConfigured ? updater.statusLine : String(localized: "Built from source")).foregroundStyle(.secondary) }
+                if updater.isConfigured {
+                    Button("Check for Updates…") { Task { await updater.checkNow() } }
+                        .disabled(updater.isBusy)
+                }
+            } footer: {
+                Text(updater.isConfigured
+                     ? "Meeting Recorder asks GitHub once a day whether a newer version exists. It sends nothing about you, checks the update's signature before installing, and never installs during a recording or a transcription."
+                     : "This copy was built from source, so it never looks for updates. Release builds from GitHub do.")
+            }
+        }
+        .formStyle(.grouped)
     }
 }
 

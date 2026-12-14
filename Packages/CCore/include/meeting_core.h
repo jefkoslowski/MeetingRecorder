@@ -113,6 +113,18 @@ bool mc_support_shows_pix(const char *region, const char *key);
 bool mc_support_reminder_due(const char *dir, int64_t now, bool busy);
 // Writes down that the reminder was shown, so it never returns.
 void mc_support_reminder_shown(const char *dir, int64_t now);
+// Updates. Whether this build holds an update address and a usable public key.
+bool mc_update_configured(const char *feed, const char *key, bool allow_local);
+// Checks the signed update list: {"status":"up_to_date"|"available"|"error", ...}.
+char *mc_update_check(const uint8_t *feed, size_t feed_len, const char *signature, const char *key, const char *current, bool allow_local);
+// Problem codes (empty text for none) for a downloaded DMG and for the app inside it.
+char *mc_update_download_problem(const char *path_text, const char *sha256);
+char *mc_update_app_problem(const char *found_bundle_id, const char *want_bundle_id, const char *found_version, const char *release_version, const char *current);
+// Why an install must wait ("recording", "transcribing") or empty text; how a copy is signed; the helper script; the signature address.
+char *mc_update_install_blocker(bool recording, bool transcribing);
+char *mc_update_signing_kind(bool signature_valid, bool ad_hoc, bool developer_id);
+char *mc_update_helper(void);
+char *mc_update_signature_url(const char *feed);
 // The paragraphs of the notes and the one with the cursor: {"paragraphs": [[start, end]], "lit": index | null}, in UTF-16 units.
 char *mc_notes_lit(const char *text, size_t cursor);
 // The UTF-16 offset where the next or previous paragraph starts; -1 when there is none.
