@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// On the start view: the speech model the chosen engine needs, with its download and progress, until it is there.
+/// In the recording view: the speech model the chosen engine needs, with its download and progress, until it is there.
 struct ModelBanner: View {
     var language: String
     private let models = ModelManager.shared
@@ -38,8 +38,8 @@ struct ModelBanner: View {
 
     private func detail(_ engine: Core.EngineKind) -> LocalizedStringKey {
         switch engine {
-        case .whisper: "Transcripts are made on this Mac. The model is a one-time download of about \(models.sizeMB(of: .whisper) ?? 0) MB."
-        case .parakeet: "Transcripts are made on this Mac. The model is a one-time download of about \(models.sizeMB(of: .parakeet) ?? 0) MB."
+        case .whisper: "Transcripts are made on this Mac. The model is a one-time download of about \(ModelSize.text(megabytes: models.sizeMB(of: .whisper) ?? 0))."
+        case .parakeet: "Transcripts are made on this Mac. The model is a one-time download of about \(ModelSize.text(megabytes: models.sizeMB(of: .parakeet) ?? 0))."
         case .apple: "macOS downloads the language once and keeps it for every app."
         }
     }

@@ -34,7 +34,8 @@ struct OnboardingView: View {
                     granted: false,
                     requested: systemAudioRequested,
                     denied: false,
-                    action: { systemAudioRequested = true; controller.onboardingDone = true; controller.restartMonitoring() },
+                    // The first use of the system-audio tap is what makes macOS ask; the sheet's dismissal lets go of it again.
+                    action: { systemAudioRequested = true; controller.onboardingDone = true; controller.stopMonitoring(); controller.startMonitoring() },
                     settings: "Privacy_AudioCapture")
             }
             .padding(14)
@@ -44,7 +45,7 @@ struct OnboardingView: View {
                 controller.onboardingDone = true
                 // Creating the folder now makes macOS ask for Documents access here, not at the first save.
                 try? FileManager.default.createDirectory(at: RecorderController.meetingsRoot, withIntermediateDirectories: true)
-                controller.restartMonitoring(); dismiss()
+                dismiss()
             }
             .buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction).controlSize(.large)
         }

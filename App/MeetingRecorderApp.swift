@@ -98,6 +98,8 @@ struct MeetingRecorderApp: App {
                     .keyboardShortcut("p", modifiers: [.control, .command]).disabled(!controller.isRecording)
                 Button("Stop Recording") { controller.stop() }
                     .keyboardShortcut(".", modifiers: .command).disabled(!controller.isRecording)
+                Button("Discard Recording…", role: .destructive) { controller.showMainWindow(); DiscardRequest.shared.asking = true }
+                    .disabled(!controller.isRecording)
                 Divider()
                 Button("Import Audio…") { Self.chooseAudio() }
                     .keyboardShortcut("i", modifiers: .command).disabled(controller.phase != .idle || TranscriptionService.shared.isRunning)
@@ -117,7 +119,7 @@ struct MeetingRecorderApp: App {
         } label: {
             MenuBarLabel(controller: controller)
         }
-        .menuBarExtraStyle(.window)
+        .menuBarExtraStyle(.menu)
     }
 }
 

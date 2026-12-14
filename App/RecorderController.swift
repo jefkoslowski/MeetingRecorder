@@ -28,9 +28,9 @@ enum RecorderError: LocalizedError {
 final class RecorderController {
     static let shared = RecorderController()
 
-    // Ready view
+    /// The name of the recording being made; the recording view edits it, and it is empty between recordings.
     var title = ""
-    // The ready view keeps its choices between launches, as the original does.
+    // The choices are kept between launches, as the original does.
     var format: Core.Format = .mono { didSet { Self.defaults.set(format.rawValue, forKey: "format") } }
     var language = "auto" { didSet { Self.defaults.set(language, forKey: "language") } }
     private(set) var computerAudioOn = true
@@ -98,12 +98,11 @@ final class RecorderController {
     private var uiTimer: Timer?
     private var fillTimer: DispatchSourceTimer?
     private var monitoring = false
-    /// True while the ready view is on screen: it wants live waves even when nothing records.
-    var readyVisible = false
     /// Called once a save ends, for a quit that waited for it.
     var onSaveFinished: (() -> Void)?
     /// Set by the menu bar item, which lives as long as the app; opens the main window.
     var openMainWindow: (() -> Void)?
+    /// Watches the audio devices for the life of the app, so the Record menu lists a microphone as soon as it is plugged in.
     private var stopObserving: (() -> Void)?
 
     init() {
@@ -126,6 +125,9 @@ final class RecorderController {
         refreshCameras()
         refreshDevices()
         refreshOrphans()
+        stopObserving = AudioDevices.observe([kAudioHardwarePropertyDevices, kAudioHardwarePropertyDefaultInputDevice]) { [weak self] in
+            Task { @MainActor in self?.devicesChanged() }
+        }
     }
 
     static var meetingsRoot: URL {
@@ -162,7 +164,7 @@ final class RecorderController {
 
     /// Lets go of the microphones and the tap when nothing needs them, so the orange dot goes away.
     func releaseInputsIfIdle() {
-        guard !readyVisible, !isRecording else { return }
+        guard !isRecording else { return }
         stopMonitoring()
     }
 
@@ -312,9 +314,6 @@ final class RecorderController {
         startTimers()
         refreshCameras()
         syncCamera()
-        stopObserving = AudioDevices.observe([kAudioHardwarePropertyDevices, kAudioHardwarePropertyDefaultInputDevice]) { [weak self] in
-            Task { @MainActor in self?.devicesChanged() }
-        }
     }
 
     func stopMonitoring() {
@@ -326,12 +325,12 @@ final class RecorderController {
         computerAudioSilent = false; computerAudioFailure = nil; silentMics = []
         sinks = []; inputNames = []; waves = [:]; waveRings = [:]
         stopTimers()
-        stopObserving?(); stopObserving = nil
         syncCamera()
     }
 
+    /// Only restarts inputs that are already running: with nothing on screen needing live waves, a changed choice waits for the next recording.
     func restartMonitoring() {
-        guard !isRecording else { return }
+        guard !isRecording, monitoring else { return }
         stopMonitoring(); startMonitoring()
     }
 
@@ -416,7 +415,7 @@ final class RecorderController {
         if !monitoring { startMonitoring() }
         let chosen = sinks
         guard !chosen.isEmpty else { releaseInputsIfIdle(); throw RecorderError.noInput }
-        if let name, !name.isEmpty { title = name }
+        title = name ?? ""
         let finalTitle = title.trimmingCharacters(in: .whitespaces).isEmpty
             ? String(localized: "Meeting \(Date.now.formatted(date: .omitted, time: .shortened))")
             : title
@@ -501,8 +500,11 @@ final class RecorderController {
     }
 
     func stopRecording() throws {
-        guard isRecording, let record = session else { throw RecorderError.notRecording }
+        guard isRecording, var record = session else { throw RecorderError.notRecording }
         if audioPending { discard(); return }
+        // The recording view lets the name be edited while recording; the session on disk keeps the name it started with.
+        let edited = title.trimmingCharacters(in: .whitespaces)
+        if !edited.isEmpty { record.title = edited }
         pendingStart?.cancel(); resuming = false
         phase = .saving
         sinks.forEach { $0.track.end() }
@@ -531,7 +533,6 @@ final class RecorderController {
             lastSaved = folder
             // As the original does, the transcript is made as soon as the meeting is saved.
             TranscriptionService.shared.transcribe(folder: folder, language: record.language)
-            if clearTitle { title = "" }
         } catch Core.ExportFailure.nothingRecorded {
             Core.removeSession(root: sessionsRoot, id: record.id)
             errorMessage = String(localized: "Nothing was recorded.")
@@ -539,6 +540,7 @@ final class RecorderController {
             // The raw tracks stay, so the next launch offers to save them again.
             errorMessage = String(localized: "The meeting could not be saved: \(error.localizedDescription). The recording is kept and can be saved on the next launch.")
         }
+        if clearTitle { title = "" }
         if phase == .saving { phase = .idle }
         onSaveFinished?(); onSaveFinished = nil
     }
@@ -551,7 +553,7 @@ final class RecorderController {
         currentPart = nil; sessionDirectory = nil; closingParts = []
         session = nil
         Core.removeSession(root: sessionsRoot, id: record.id)
-        phase = .idle; elapsed = 0
+        phase = .idle; elapsed = 0; title = ""
         releaseInputsIfIdle()
     }
 

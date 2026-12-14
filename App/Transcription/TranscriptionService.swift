@@ -16,17 +16,12 @@ final class TranscriptionService {
         case failed(String)
     }
 
-    struct Line: Identifiable, Equatable { var id: Int; var text: String }
-
     private(set) var state: State = .idle
     private(set) var meetingName = ""
     private(set) var folder: URL?
     private(set) var stage = ""
     /// nil while a step cannot say how far it is.
     private(set) var progress: Double?
-    private(set) var lines: [Line] = []
-    /// Whether the main window shows the progress view in place of the ready view.
-    var showing = false
     /// Imports waiting for the sheet, one at a time.
     var pendingImports: [URL] = []
 
@@ -79,8 +74,7 @@ final class TranscriptionService {
     func cancel() { task?.cancel() }
 
     func dismiss() {
-        if !isRunning { state = .idle; lines = [] }
-        showing = false
+        if !isRunning { state = .idle }
     }
 
     // MARK: Running
@@ -96,8 +90,6 @@ final class TranscriptionService {
         state = .running
         stage = String(localized: "Starting")
         progress = nil
-        lines = []
-        showing = true
         // The Mac stays awake while it transcribes: a long meeting would otherwise stop when the screen sleeps.
         activity = ProcessInfo.processInfo.beginActivity(options: [.idleSystemSleepDisabled, .userInitiated], reason: "Transcribing a meeting")
     }
@@ -114,8 +106,7 @@ final class TranscriptionService {
         let label = settings.modelLabel
         let report = TranscriptionReporter(
             stage: { text in Task { @MainActor in TranscriptionService.shared.stage = text } },
-            progress: { value in Task { @MainActor in TranscriptionService.shared.progress = value } },
-            line: { text in Task { @MainActor in TranscriptionService.shared.append(text) } })
+            progress: { value in Task { @MainActor in TranscriptionService.shared.progress = value } })
         do {
             let output = try await TranscriptionPipeline.run(sources: sources, language: language, speakers: speakers, engine: engine, model: model, report: report)
             stage = String(localized: "Saving the transcript")
@@ -134,18 +125,13 @@ final class TranscriptionService {
         end()
     }
 
-    private func append(_ text: String) { lines.append(Line(id: lines.count, text: text)) }
-
     private func cancelled() {
         state = .idle
-        lines = []
-        showing = false
         end()
     }
 
     private func fail(_ message: String) {
         state = .failed(message)
-        showing = true
         end()
     }
 

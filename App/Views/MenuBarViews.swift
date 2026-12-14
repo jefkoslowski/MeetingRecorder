@@ -35,7 +35,7 @@ struct MenuBarLabel: View {
         let image = NSImage(size: size, flipped: false) { _ in
             (paused ? NSColor.secondaryLabelColor : NSColor.systemRed).setFill()
             NSBezierPath(ovalIn: NSRect(x: 1, y: 3, width: 10, height: 10)).fill()
-            for (row, (levels, color)) in [(mic, NSColor.controlAccentColor), (computer, NSColor.systemGreen)].enumerated() {
+            for (row, (levels, color)) in [(mic, NSColor.controlAccentColor), (computer, NSColor.systemOrange)].enumerated() {
                 color.setFill()
                 let base = row == 0 ? 9.0 : 1.0
                 for (i, level) in levels.suffix(bars).enumerated() {
@@ -49,54 +49,38 @@ struct MenuBarLabel: View {
         image.accessibilityDescription = String(localized: "Recording")
         return image
     }
-
-    static let redDot: NSImage = {
-        let image = NSImage(size: NSSize(width: 10, height: 10), flipped: false) { rect in
-            NSColor.systemRed.setFill(); NSBezierPath(ovalIn: rect.insetBy(dx: 1, dy: 1)).fill(); return true
-        }
-        image.isTemplate = false
-        image.accessibilityDescription = String(localized: "Recording")
-        return image
-    }()
 }
 
+/// The menu of the menu bar item: the commands for the recording, then the windows. A real menu, as the menu bar expects.
 struct MenuBarContent: View {
     @Bindable var controller: RecorderController
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            if controller.isRecording {
-                HStack {
-                    Image(nsImage: MenuBarLabel.redDot)
-                    Text(controller.clock).font(.title2.monospacedDigit())
-                    if controller.phase == .paused { Text("Paused").foregroundStyle(.secondary) }
-                }
-                ForEach(controller.inputNames, id: \.id) { input in
-                    if let wave = controller.waves[input.id] {
-                        WaveView(history: wave, tint: input.id == "computer" ? .green : .accentColor, frozen: controller.phase == .paused)
-                            .frame(height: 16)
-                    }
-                }
-                HStack {
-                    Button(controller.phase == .paused ? "Resume" : "Pause") { controller.togglePause() }
-                    Button("Stop") { controller.stop() }.tint(.red)
-                }
+        switch controller.phase {
+        case .idle:
+            Button("Start Recording") { controller.start() }
+        case .recording, .paused:
+            if controller.phase == .paused {
+                Text("Paused \(controller.clock)")
+                Button("Resume Recording") { controller.togglePause() }
             } else {
-                Text("Not recording").foregroundStyle(.secondary)
-                Button("Start") { controller.start() }
+                Text("Recording \(controller.clock)")
+                Button("Pause Recording") { controller.togglePause() }
             }
-            if let message = controller.errorMessage {
-                Text(message).font(.callout).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
-                Button("OK") { controller.errorMessage = nil }
-            }
-            Divider()
-            Button("Show Window") { NSApp.activate(); if !LibraryWindows.shared.bringForward() { openWindow(id: "main") } }
-            Button(controller.compactVisible ? "Hide Compact Panel" : "Show Compact Panel") { controller.compactVisible.toggle() }
-            Divider()
-            Button("Quit Meeting Recorder") { NSApp.terminate(nil) }
+            Button("Stop Recording") { controller.stop() }
+        case .saving:
+            Text("Saving…")
         }
-        .padding(14)
-        .frame(width: 260)
+        if let message = controller.errorMessage {
+            Divider()
+            Text(message)
+            Button("Dismiss") { controller.errorMessage = nil }
+        }
+        Divider()
+        Button("Show Window") { NSApp.activate(); if !LibraryWindows.shared.bringForward() { openWindow(id: "main") } }
+        Button(controller.compactVisible ? "Hide Compact Panel" : "Show Compact Panel") { controller.compactVisible.toggle() }
+        Divider()
+        Button("Quit Meeting Recorder") { NSApp.terminate(nil) }
     }
 }
