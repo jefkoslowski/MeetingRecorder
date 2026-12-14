@@ -52,6 +52,8 @@ LIST
     [ $# -eq 2 ] || die "usage: release-checks.sh authority <app> <identity>"
     # The short listing omits Authority; --verbose=2 prints it.
     # Only the first Authority line is the signing certificate; the rest are its issuers up to the root.
+    # An empty name would equal the empty Authority of an unsigned or ad hoc build.
+    [ -n "$2" ] || die "no signing authority name was given"
     [ "$(codesign -dv --verbose=2 "$1" 2>&1 | sed -n 's/^Authority=//p' | head -n 1)" = "$2" ] || die "$1 is not signed by $2"
     ;;
   *) die "usage: release-checks.sh version|lipo|resources|runtime|authority ..." ;;

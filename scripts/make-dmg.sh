@@ -178,6 +178,7 @@ sign --options runtime --entitlements App/Resources/MeetingRecorder.entitlements
 codesign --verify --deep --strict --verbose=2 "$app"
 scripts/check-entitlements.sh "$app"
 scripts/release-checks.sh runtime "$app"
+[ "$MODE" = dry ] || [ -n "$identity_name" ] || { echo "error: find-identity gave no name for \"$identity\"" >&2; exit 1; }
 [ "$MODE" = dry ] || scripts/release-checks.sh authority "$app" "$identity_name"
 if [ "$MODE" = sign ] && codesign -dv --verbose=4 "$app" 2>&1 | grep -q "^Timestamp="; then
   echo "error: unexpected Apple timestamp on a --sign build" >&2; exit 1

@@ -68,14 +68,13 @@ cp "$W/fat.app/Contents/MacOS/p" "$W/soft"; codesign --force --timestamp=none --
 expect "runtime: flag present" pass $CHECK runtime "$W/hard"
 refuses "runtime: flag missing" "hardened runtime" $CHECK runtime "$W/soft"
 refuses "authority: an ad hoc signature has none" "not signed by" $CHECK authority "$W/hard" "Meeting Recorder Release"
-# A system binary keeps Apple's signature when copied: its leaf is "Software Signing", its issuers follow.
+# A system binary keeps Apple's signature when copied: its chain is these three certificates, leaf first.
 cp /usr/bin/true "$W/apple"
-leaf=$(codesign -dv --verbose=2 "$W/apple" 2>&1 | sed -n 's/^Authority=//p' | head -n 1)
-root=$(codesign -dv --verbose=2 "$W/apple" 2>&1 | sed -n 's/^Authority=//p' | tail -n 1)
-[ -n "$leaf" ] && [ "$leaf" != "$root" ] || bad "authority: the system binary has no chain to test with"
-expect "authority: the signing certificate's name" pass $CHECK authority "$W/apple" "$leaf"
+expect "authority: the signing certificate's name" pass $CHECK authority "$W/apple" "macOS Software Signing"
 refuses "authority: another name" "not signed by" $CHECK authority "$W/apple" "Meeting Recorder Release"
-refuses "authority: a root of the chain is not the signer" "not signed by" $CHECK authority "$W/apple" "$root"
+refuses "authority: an issuer in the middle of the chain is not the signer" "not signed by" $CHECK authority "$W/apple" "Apple Code Signing Certification Authority"
+refuses "authority: the root of the chain is not the signer" "not signed by" $CHECK authority "$W/apple" "Apple Root CA"
+refuses "authority: an empty name is refused, even for an ad hoc build" "no signing authority name" $CHECK authority "$W/hard" ""
 
 # --- make-dmg.sh refuses before it builds or touches a keychain
 for mode in --notarize --sign; do
