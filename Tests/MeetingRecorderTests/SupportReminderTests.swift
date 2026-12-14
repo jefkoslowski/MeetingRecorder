@@ -19,7 +19,7 @@ import Testing
         #expect(frame.minX == CGFloat(12))
     }
 
-    @Test func aPanelSpanningTheWholeTopGoesBelowTheNotice() {
+    @Test func aPanelSpanningTheWholeTopPutsTheNoticeBelowIt() {
         let panel = NSRect(x: 0, y: 760, width: 1512, height: 60)
         let frame = SupportPlacement.frame(size: size, screen: screen, menuBar: 38, avoid: panel)
         #expect(!frame.intersects(panel))

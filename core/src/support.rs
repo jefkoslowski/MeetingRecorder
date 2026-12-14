@@ -120,10 +120,23 @@ mod tests {
         assert_eq!(crc16(b"123456789"), 0x29B1);
     }
 
+    /// The top-level EMV fields as (id, value), read back from the string the way a bank app does.
+    fn fields(code: &str) -> Vec<(String, String)> {
+        let mut out = Vec::new();
+        let mut rest = code;
+        while rest.len() >= 4 {
+            let len: usize = rest[2..4].parse().unwrap();
+            out.push((rest[..2].to_string(), rest[4..4 + len].to_string()));
+            rest = &rest[4 + len..];
+        }
+        out
+    }
+
     #[test]
-    fn the_code_has_no_amount_and_is_marked_static() {
-        let p = pix_payload(KEY, "A", "B");
-        assert!(p.contains("010211"));
+    fn the_code_has_no_amount_field_and_is_marked_static() {
+        let f = fields(&pix_payload(KEY, "A", "B"));
+        assert!(f.iter().all(|(id, _)| id != "54"), "field 54 is the amount");
+        assert!(f.contains(&("01".to_string(), "11".to_string())), "01 = 11 marks a static code");
     }
 
     #[test]

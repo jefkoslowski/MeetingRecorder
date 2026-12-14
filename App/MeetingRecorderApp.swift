@@ -123,9 +123,10 @@ struct MeetingRecorderApp: App {
         .restorationBehavior(.disabled)
 
         Window("Support Meeting Recorder", id: "support") {
-            SupportView(pix: SupportOffer.pix)
+            SupportView(pix: SupportOffer.pix).windowMinimizeBehavior(.disabled)
         }
         .windowResizability(.contentSize)
+        .commandsRemoved()
         .restorationBehavior(.disabled)
 
         Settings {
