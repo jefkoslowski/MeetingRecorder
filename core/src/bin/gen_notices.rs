@@ -195,8 +195,18 @@ fn generate(core: &Path) -> Result<Generated, String> {
     let meta: Metadata = serde_json::from_str(&run(&cargo, core, &args)?).map_err(|e| format!("cargo metadata: {e}"))?;
     let find = |name: &str, version: &str| meta.packages.iter().find(|p| p.name == name && p.version == version);
 
+    let bsd = {
+        let path = core.join("notices").join("crates.txt");
+        let content = std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+        parse_entries(&path.display().to_string(), &content)?
+    };
     let mut crates = Vec::new();
     for (name, version) in &linked {
+        let title = format!("{name} {version}");
+        if let Some(entry) = bsd.iter().find(|l| l.title == title) {
+            crates.push(entry.clone());
+            continue;
+        }
         let p = find(name, version).ok_or_else(|| format!("{name} {version} is in cargo tree but not in cargo metadata"))?;
         let offered = p.license.clone().ok_or_else(|| format!("{name} {version} names no license"))?;
         mit_is_offered(&offered).map_err(|e| format!("{name} {version}: {e}"))?;
