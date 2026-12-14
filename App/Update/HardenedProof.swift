@@ -31,15 +31,20 @@ enum HardenedProof {
     private static func fail(_ feature: String, _ detail: String) -> Outcome { Outcome(ok: false, line: "proof \(feature): FAILED \(detail)") }
 
     /// A permission prompt waits for a person; the proof reports a denial or a wait that runs out as a failure.
+    /// `requestAccess` cannot be cancelled and a task group would wait for it, so a timer answers instead and the prompt's later answer is dropped.
     private static func access(_ type: AVMediaType) async -> Bool {
         if AVCaptureDevice.authorizationStatus(for: type) == .authorized { return true }
-        return await withTaskGroup(of: Bool.self) { group in
-            group.addTask { await AVCaptureDevice.requestAccess(for: type) }
-            group.addTask { try? await Task.sleep(for: .seconds(90)); return false }
-            let first = await group.next() ?? false
-            group.cancelAll()
-            return first
+        let once = OnceFlag()
+        return await withCheckedContinuation { continuation in
+            AVCaptureDevice.requestAccess(for: type) { granted in if once.take() { continuation.resume(returning: granted) } }
+            DispatchQueue.global().asyncAfter(deadline: .now() + 90) { if once.take() { continuation.resume(returning: false) } }
         }
+    }
+
+    private final class OnceFlag: @unchecked Sendable {
+        private let lock = NSLock()
+        private var used = false
+        func take() -> Bool { lock.lock(); defer { lock.unlock() }; if used { return false }; used = true; return true }
     }
 
     private static func run(_ feature: String) async -> Outcome {
