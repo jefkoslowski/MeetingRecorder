@@ -22,7 +22,7 @@ struct UpdateConfig {
         let info = Bundle.main.infoDictionary ?? [:]
         var feed = info["MeetingRecorderUpdateFeed"] as? String
         var key = info["MeetingRecorderUpdatePublicKey"] as? String
-        let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Meeting Recorder", isDirectory: true)
+        let support = AppPaths.applicationSupport.appendingPathComponent("Meeting Recorder", isDirectory: true)
         var dataDir = support
         var allowLocal = false
         #if UPDATE_PROOF

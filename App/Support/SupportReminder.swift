@@ -9,7 +9,7 @@ final class SupportReminder {
     private var timer: Timer?
 
     private static var dir: URL {
-        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Meeting Recorder", isDirectory: true)
+        AppPaths.applicationSupport.appendingPathComponent("Meeting Recorder", isDirectory: true)
     }
 
     /// Looks shortly after launch, then every fifteen minutes: a Mac that stays on for weeks never relaunches the app.
