@@ -192,7 +192,7 @@ final class DemoDriver {
                 // A run that cannot get the focus back would otherwise end "ok" with a cut missing whole scenes.
                 let lostAt = focusLostAt ?? Date()
                 focusLostAt = lostAt
-                if Date().timeIntervalSince(lostAt) > 5 { throw Failure(description: "the app lost the focus and could not take it back (active \(NSApp.isActive), key \(window?.isKeyWindow ?? false), scene \(scene))") }
+                if Date().timeIntervalSince(lostAt) > 5 { throw Failure(description: "the app lost the focus and could not take it back (active \(NSApp.isActive), key \(window?.isKeyWindow ?? false), scene \(scene), key window \(NSApp.keyWindow?.title ?? "none"), windows \(NSApp.windows.filter(\.isVisible).map { "\(type(of: $0)) \($0.title) \($0.frame) key=\($0.isKeyWindow) level=\($0.level.rawValue)" }), policy \(NSApp.activationPolicy().rawValue), modal \(NSApp.modalWindow != nil))") }
                 NSApp.activate()
                 window?.makeKeyAndOrderFront(nil)
             }
