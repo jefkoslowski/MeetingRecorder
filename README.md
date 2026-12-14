@@ -55,7 +55,7 @@ stays digitally silent the app explains how to allow it in System Settings.
 
 ## Install
 
-Requires macOS 26 or later on Apple silicon.
+Requires macOS 26 or later, on Apple silicon or an Intel Mac.
 
 ### From the disk image
 

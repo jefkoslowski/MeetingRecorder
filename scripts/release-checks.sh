@@ -5,7 +5,7 @@
 #   lipo <app>                  every Mach-O in the app lists arm64 and x86_64
 #   resources <app> <repo>      the app carries LICENSE, OriginalLicense.txt and ThirdPartyNotices.txt, identical to the repository's
 #   runtime <app>               the signature has the hardened runtime flag
-#   authority <app> <identity>  the signature's first Authority is <identity>
+#   authority <app> <name>      the signing certificate (the first Authority line) has the common name <name>
 set -eu
 die() { echo "$*" >&2; exit 1; }
 cmd=${1:-}; [ $# -gt 0 ] && shift
@@ -51,7 +51,8 @@ LIST
   authority)
     [ $# -eq 2 ] || die "usage: release-checks.sh authority <app> <identity>"
     # The short listing omits Authority; --verbose=2 prints it.
-    codesign -dv --verbose=2 "$1" 2>&1 | grep -qxF "Authority=$2" || die "$1 is not signed by $2"
+    # Only the first Authority line is the signing certificate; the rest are its issuers up to the root.
+    [ "$(codesign -dv --verbose=2 "$1" 2>&1 | sed -n 's/^Authority=//p' | head -n 1)" = "$2" ] || die "$1 is not signed by $2"
     ;;
   *) die "usage: release-checks.sh version|lipo|resources|runtime|authority ..." ;;
 esac

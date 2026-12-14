@@ -46,8 +46,9 @@ enum HardenedProof {
         switch feature {
         case "mic":
             guard await access(.audio) else { return fail(feature, "microphone permission was not granted to this build") }
-            guard let uid = AudioDevices.defaultInputUID(), let mic = AudioDevices.microphones().first(where: { $0.id == uid }) ?? AudioDevices.microphones().first
-            else { return fail(feature, "no microphone") }
+            let mics = AudioDevices.microphones()
+            let defaultUID = AudioDevices.defaultInputUID()
+            guard let mic = mics.first(where: { $0.id == defaultUID }) ?? mics.first else { return fail(feature, "no microphone") }
             let capture = MicCapture(microphone: mic)
             guard capture.start() else { return fail(feature, "the engine did not start") }
             try? await Task.sleep(for: .seconds(2))
@@ -57,15 +58,21 @@ enum HardenedProof {
         case "tap":
             let tap = SystemAudioTap()
             guard tap.start() else { return fail(feature, tap.failure ?? "the tap did not start") }
-            // Something to hear: the tap excludes this process, so the sound comes from another one.
-            let player = Process()
-            player.executableURL = URL(fileURLWithPath: "/usr/bin/afplay")
-            player.arguments = ["/System/Library/Sounds/Glass.aiff"]
-            try? player.run()
-            try? await Task.sleep(for: .seconds(2))
-            let peak = tap.sink.track.takePeak()
+            // Something to hear: the tap excludes this process, so the sound comes from another one. The first run asks for the
+            // System Audio permission and delivers digital silence until it is allowed, so the sound is replayed until audio arrives.
+            var peak: Float = 0
+            let deadline = Date().addingTimeInterval(90)
+            while peak == 0 && Date() < deadline {
+                let player = Process()
+                player.executableURL = URL(fileURLWithPath: "/usr/bin/afplay")
+                player.arguments = ["/System/Library/Sounds/Glass.aiff"]
+                try? player.run()
+                player.waitUntilExit()
+                try? await Task.sleep(for: .milliseconds(500))
+                peak = tap.sink.track.takePeak()
+            }
             tap.stop()
-            return peak > 0 ? ok(feature, "frames arrived, peak \(peak)") : fail(feature, "the tap ran but no audio arrived")
+            return peak > 0 ? ok(feature, "frames arrived, peak \(peak)") : fail(feature, "the tap ran for 90 s but no audio arrived (is System Audio allowed?)")
         case "camera":
             guard await access(.video) else { return fail(feature, "camera permission was not granted to this build") }
             guard let camera = WebcamCapture.cameras().first(where: { !$0.virtualCamera }) ?? WebcamCapture.cameras().first else { return fail(feature, "no camera") }
@@ -82,12 +89,23 @@ enum HardenedProof {
         case "actions":
             let script = Core.Action(id: "proof-script", name: "Proof script", kind: .script, target: "echo hardened-proof-script-output", auto: false, start: true)
             let ran = Core.runFromStart(script)
+            // shortcutNames() hides a launch failure as an empty list, so /usr/bin/shortcuts is run here and its exit is asserted.
+            let list = Process()
+            list.executableURL = URL(fileURLWithPath: "/usr/bin/shortcuts")
+            list.arguments = ["list"]
+            list.standardOutput = Pipe()
+            do { try list.run() } catch { return fail(feature, "/usr/bin/shortcuts could not be launched: \(error)") }
+            list.waitUntilExit()
+            guard list.terminationStatus == 0 else { return fail(feature, "/usr/bin/shortcuts list exited with \(list.terminationStatus)") }
             let names = Core.shortcutNames()
+            // A Shortcut action goes through the same runner; a name that does not exist must come back as the shortcuts tool's own error.
+            let missing = Core.runFromStart(Core.Action(id: "proof-shortcut", name: "Missing", kind: .shortcut, target: "Hardened proof shortcut that does not exist", auto: false, start: true))
+            guard case .failure(let shortcutError) = missing else { return fail(feature, "a Shortcut that does not exist was reported as done") }
             guard case .success(let outcome) = ran else { return fail(feature, "the script action failed: \(ran)") }
             guard outcome.message.contains("hardened-proof-script-output") else { return fail(feature, "the script's output did not come back: \(outcome.message)") }
             let bad = Core.runFromStart(Core.Action(id: "proof-bad", name: "Failing", kind: .script, target: "echo broken >&2; exit 3", auto: false, start: true))
             guard case .failure = bad else { return fail(feature, "a failing script was reported as done") }
-            return ok(feature, "script output returned, a failing script reported its error, /usr/bin/shortcuts listed \(names.count) shortcuts")
+            return ok(feature, "script output returned, a failing script reported its error, /usr/bin/shortcuts listed \(names.count) shortcuts and a Shortcut action reported: \(shortcutError.localizedDescription)")
         case "agent":
             // A stand-in program takes the agent's place: it proves the app launches an outside program with the agent's
             // arguments and reads its answer under the hardened runtime. A real model is not called.

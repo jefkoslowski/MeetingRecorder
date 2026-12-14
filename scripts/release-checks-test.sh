@@ -68,11 +68,22 @@ cp "$W/fat.app/Contents/MacOS/p" "$W/soft"; codesign --force --timestamp=none --
 expect "runtime: flag present" pass $CHECK runtime "$W/hard"
 refuses "runtime: flag missing" "hardened runtime" $CHECK runtime "$W/soft"
 refuses "authority: an ad hoc signature has none" "not signed by" $CHECK authority "$W/hard" "Meeting Recorder Release"
+# A system binary keeps Apple's signature when copied: its leaf is "Software Signing", its issuers follow.
+cp /usr/bin/true "$W/apple"
+leaf=$(codesign -dv --verbose=2 "$W/apple" 2>&1 | sed -n 's/^Authority=//p' | head -n 1)
+root=$(codesign -dv --verbose=2 "$W/apple" 2>&1 | sed -n 's/^Authority=//p' | tail -n 1)
+[ -n "$leaf" ] && [ "$leaf" != "$root" ] || bad "authority: the system binary has no chain to test with"
+expect "authority: the signing certificate's name" pass $CHECK authority "$W/apple" "$leaf"
+refuses "authority: another name" "not signed by" $CHECK authority "$W/apple" "Meeting Recorder Release"
+refuses "authority: a root of the chain is not the signer" "not signed by" $CHECK authority "$W/apple" "$root"
 
 # --- make-dmg.sh refuses before it builds or touches a keychain
 for mode in --notarize --sign; do
   env -i PATH="$PATH" HOME="$HOME" scripts/make-dmg.sh $mode >/dev/null 2>"$W/err" && bad "make-dmg $mode without its variables ran" || { grep -q "set " "$W/err" && ok "make-dmg $mode without its variables: refused" || bad "make-dmg $mode: '$(cat "$W/err")'"; }
 done
+# A dry run never signs with a named identity or notarizes, so those variables are refused rather than ignored.
+env -i PATH="$PATH" HOME="$HOME" SIGN_IDENTITY=x scripts/make-dmg.sh >/dev/null 2>"$W/err" && bad "make-dmg dry run ignored SIGN_IDENTITY" || { grep -q "SIGN_IDENTITY needs" "$W/err" && ok "make-dmg dry run refuses SIGN_IDENTITY" || bad "make-dmg SIGN_IDENTITY: '$(cat "$W/err")'"; }
+env -i PATH="$PATH" HOME="$HOME" NOTARY_PROFILE=x scripts/make-dmg.sh >/dev/null 2>"$W/err" && bad "make-dmg dry run ignored NOTARY_PROFILE" || { grep -q "NOTARY_PROFILE needs" "$W/err" && ok "make-dmg dry run refuses NOTARY_PROFILE" || bad "make-dmg NOTARY_PROFILE: '$(cat "$W/err")'"; }
 env -i PATH="$PATH" HOME="$HOME" scripts/make-dmg.sh --bogus >/dev/null 2>&1 && bad "make-dmg accepted an unknown flag" || ok "make-dmg refuses an unknown flag"
 [ "$fails" = 0 ] && echo "ALL OK" || echo "$fails FAILED"
 [ "$fails" = 0 ]

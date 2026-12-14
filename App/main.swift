@@ -5,11 +5,11 @@ import Foundation
 if TranscriptionWorker.isWorkerCommand {
     TranscriptionWorker.runWorkerMain()
 } else {
+    // The proof build's hooks run before the migration, which copies the real app's settings into this bundle ID's domain.
+    if HardenedProof.requested { HardenedProof.runMain() }
     // Before anything reads a setting: the models are built when the app struct is, and the command line reads them too.
     SettingsMigration.run()
-    if HardenedProof.requested {
-        HardenedProof.runMain()
-    } else if TranscriptionCommandLine.requested {
+    if TranscriptionCommandLine.requested {
         TranscriptionCommandLine.runMain()
     } else {
         MeetingRecorderApp.main()

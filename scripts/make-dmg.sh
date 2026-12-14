@@ -41,6 +41,8 @@ cd "$(dirname "$0")/.."
 case "$MODE" in
   dry)
     [ -z "$KEYCHAIN" ] || { echo "error: SIGN_KEYCHAIN needs --sign; a dry run never reads the keychain" >&2; exit 1; }
+    [ -z "${SIGN_IDENTITY:-}" ] || { echo "error: SIGN_IDENTITY needs --sign or --notarize; a dry run is signed ad hoc" >&2; exit 1; }
+    [ -z "$NOTARY_PROFILE" ] || { echo "error: NOTARY_PROFILE needs --notarize" >&2; exit 1; }
     identity=-
     ;;
   sign)
@@ -67,9 +69,16 @@ if [ "$MODE" != dry ]; then
   scripts/release-checks.sh version project.yml core/Cargo.toml core/Cargo.lock
   if [ ! -f "$UPDATE_KEY" ]; then echo "error: no update key file $UPDATE_KEY" >&2; exit 1; fi
 fi
+# The public key is read before the keychain is opened or anything is built, so a bad key file costs nothing.
+pubkey=
+if [ -n "$UPDATE_KEY" ]; then
+  pubkey=$(swift scripts/update-tool.swift public "$UPDATE_KEY")
+  [ -n "$pubkey" ] || { echo "error: could not read the public key from $UPDATE_KEY" >&2; exit 1; }
+fi
 # A release carries the license notices of every library in it: current with Cargo.lock.
 scripts/gen-notices.sh --check
 
+identity_name=
 SAVED_LIST=
 LISTED=
 UNLOCKED=
@@ -121,15 +130,16 @@ fi
 if [ "$MODE" != dry ]; then
   # No -v: it hides self-signed certificates not marked Always Trust, which codesign can still use.
   # The identity is compared as plain text, never as a pattern: names such as "Name (TEAMID)" hold regex characters.
-  if ! security find-identity -p codesigning ${KEYCHAIN:+"$KEYCHAIN"} | WANT="$identity" awk '
+  # The certificate's common name is kept: the signature's Authority line shows that name, never a SHA-1 the caller gave.
+  if ! identity_name=$(security find-identity -p codesigning ${KEYCHAIN:+"$KEYCHAIN"} | WANT="$identity" awk '
       /CSSMERR_TP_CERT_EXPIRED|CSSMERR_TP_CERT_REVOKED/ { next }
       $1 ~ /^[0-9]+\)$/ {
         first = index($0, "\""); last = 0
         for (i = length($0); i > first; i--) if (substr($0, i, 1) == "\"") { last = i; break }
         name = (first && last) ? substr($0, first + 1, last - first - 1) : ""
-        if (tolower($2) == tolower(ENVIRON["WANT"]) || name == ENVIRON["WANT"]) found = 1
+        if (tolower($2) == tolower(ENVIRON["WANT"]) || name == ENVIRON["WANT"]) { found = 1; resolved = name }
       }
-      END { exit !found }'; then
+      END { if (found) print resolved; exit !found }'); then
     echo "error: no usable code-signing identity \"$identity\"" >&2
     exit 1
   fi
@@ -157,9 +167,7 @@ for k in MeetingRecorderUpdateFeed MeetingRecorderUpdatePublicKey; do
 done
 FEED_URL="https://github.com/$UPDATE_REPO/releases/latest/download/feed.json"
 if [ -n "$UPDATE_KEY" ]; then
-  # Both or neither, put in before signing, which seals Info.plist. The public key is read on its own line so a failure stops the script.
-  pubkey=$(swift scripts/update-tool.swift public "$UPDATE_KEY")
-  [ -n "$pubkey" ] || { echo "error: could not read the public key from $UPDATE_KEY" >&2; exit 1; }
+  # Both or neither, put in before signing, which seals Info.plist.
   /usr/libexec/PlistBuddy -c "Add :MeetingRecorderUpdateFeed string $FEED_URL" \
     -c "Add :MeetingRecorderUpdatePublicKey string $pubkey" "$app/Contents/Info.plist"
 fi
@@ -170,7 +178,7 @@ sign --options runtime --entitlements App/Resources/MeetingRecorder.entitlements
 codesign --verify --deep --strict --verbose=2 "$app"
 scripts/check-entitlements.sh "$app"
 scripts/release-checks.sh runtime "$app"
-[ "$MODE" = dry ] || scripts/release-checks.sh authority "$app" "$identity"
+[ "$MODE" = dry ] || scripts/release-checks.sh authority "$app" "$identity_name"
 if [ "$MODE" = sign ] && codesign -dv --verbose=4 "$app" 2>&1 | grep -q "^Timestamp="; then
   echo "error: unexpected Apple timestamp on a --sign build" >&2; exit 1
 fi

@@ -4,10 +4,14 @@
 # Finder keeps that layout in the volume's .DS_Store and only an AppleScript to Finder writes it, so this needs a
 # logged-in desktop session, and the first run may ask to let the terminal control Finder.
 set -eu
-cd "$(dirname "$0")/.."
 [ $# -eq 2 ] || { echo "usage: scripts/dmg-layout.sh <folder> <out.dmg>" >&2; exit 2; }
-SRC=$1
-OUT=$2
+# Made absolute before the cd below, so a relative path is the caller's.
+abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
+SRC=$(abspath "$1")
+OUT=$(abspath "$2")
+cd "$(dirname "$0")/.."
+# A volume of the same name is already mounted: the image would attach as "Meeting Recorder 1" while Finder lays out the other one.
+[ ! -e "/Volumes/Meeting Recorder" ] || { echo "error: eject /Volumes/Meeting Recorder first; Finder would lay out that volume, not this image" >&2; exit 1; }
 WORK=$(mktemp -d)
 MOUNT=
 cleanup() {

@@ -66,21 +66,11 @@ with the release entitlements.
 git tag -a vX.Y.Z -m "Meeting Recorder X.Y.Z"
 ```
 
-The tag is made on the commit that holds the bump. It is pushed with `main` in step 7.
+The tag is made on the commit that holds the bump.
 
-## 6. Create the GitHub release
+## 6. Push and watch CI
 
-Upload exactly three assets, and use the changelog section as the notes:
-
-```sh
-gh release create vX.Y.Z build/Meeting-Recorder.dmg build/feed.json build/feed.json.sig \
-  --title "Meeting Recorder X.Y.Z" --notes-file <(sed -n '/^## \[X.Y.Z\]/,/^## \[/p' CHANGELOG.md | sed '1d;$d')
-```
-
-The app reads `https://github.com/jefkoslowski/MeetingRecorder/releases/latest/download/feed.json`, so the release must be the
-latest one and must not be a draft or a pre-release. Do not rename the assets.
-
-## 7. Push and watch CI
+Push before creating the release: a release made for a tag the remote does not have would tag the remote's older `main`.
 
 ```sh
 git push origin main vX.Y.Z
@@ -88,6 +78,19 @@ gh run watch
 ```
 
 CI runs on Apple silicon and on Intel. A red run after a release is fixed with a new patch release, never by moving the tag.
+
+## 7. Create the GitHub release
+
+Upload exactly three assets, and use the changelog section as the notes:
+
+```sh
+awk '/^## \[/ { if (found) exit; if (index($0, "## [X.Y.Z]") == 1) { found = 1; next } } found' CHANGELOG.md > build/notes.md
+gh release create vX.Y.Z build/Meeting-Recorder.dmg build/feed.json build/feed.json.sig \
+  --title "Meeting Recorder X.Y.Z" --notes-file build/notes.md
+```
+
+The app reads `https://github.com/jefkoslowski/MeetingRecorder/releases/latest/download/feed.json`, so the release must be the
+latest one and must not be a draft or a pre-release. Do not rename the assets.
 
 ## 8. Bump the Homebrew cask
 
@@ -97,8 +100,8 @@ In the tap repository, set the cask's `version` to `X.Y.Z` and its `sha256` to t
 
 ## 9. Update the website footer
 
-In the website repository, change the version in the footer to `X.Y.Z` and push. The download button needs no change: it
-points at `releases/latest/download/Meeting-Recorder.dmg`.
+The website is this repository's `gh-pages` branch. Change the version in its footer to `X.Y.Z` and push that branch. The
+download button needs no change: it points at `releases/latest/download/Meeting-Recorder.dmg`.
 
 ## 10. Check the result
 
