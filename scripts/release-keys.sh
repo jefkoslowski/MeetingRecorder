@@ -66,4 +66,4 @@ security lock-keychain "$KC" || true
 chmod 600 "$KC"
 echo "created $DIR"
 echo "identity: Meeting Recorder Release"
-echo "sign with: SIGN_KEYCHAIN=\"$KC\" scripts/make-dmg.sh"
+echo "sign with: SIGN_KEYCHAIN=\"$KC\" scripts/make-dmg.sh --sign"
