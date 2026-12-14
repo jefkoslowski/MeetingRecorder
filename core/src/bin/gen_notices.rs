@@ -9,8 +9,9 @@
 //!   - core/notices/rust-std.txt: the Rust standard library and the crates it is built from, which no Cargo.lock names;
 //!   - core/notices/external.txt: code outside Cargo (FluidAudio, whisper.cpp and ggml, libogg, libopus, opusfile);
 //!   - core/notices/models.txt: attribution for the models the app downloads.
-//! Every linked crate is offered under MIT, alone or as one of its choices, and is used under MIT. A crate offered
-//! without MIT is refused instead of guessed at, so its license, and what that license asks of a copy, is read before it ships.
+//! Every linked crate is offered under MIT, alone or as one of its choices, and is used under MIT, or is offered under
+//! BSD-3-Clause alone and used under that. Any other license is refused instead of guessed at, so its license, and what
+//! that license asks of a copy, is read before it ships.
 
 use serde::Deserialize;
 use std::collections::BTreeSet;
@@ -67,15 +68,17 @@ fn tidy(text: &str) -> String {
     lines[start..end].join("\n")
 }
 
-/// Accepts a license expression only when MIT is one of its choices.
-fn mit_is_offered(expr: &str) -> Result<(), String> {
+/// The license a crate is used under: MIT when it is one of the choices, or BSD-3-Clause when that is the only license.
+fn license_used(expr: &str) -> Result<&'static str, String> {
     if expr.contains(" AND ") || expr.contains(" WITH ") || expr.contains('(') {
         return Err(format!("`{expr}` combines licenses; read what each part asks of a copy and teach gen_notices"));
     }
     if expr.split(" OR ").flat_map(|p| p.split('/')).any(|p| p.trim() == "MIT") {
-        Ok(())
+        Ok("MIT")
+    } else if expr.trim() == "BSD-3-Clause" {
+        Ok("BSD-3-Clause")
     } else {
-        Err(format!("`{expr}` does not offer MIT; read what it asks of a copy and teach gen_notices"))
+        Err(format!("`{expr}` does not offer MIT and is not BSD-3-Clause; read what it asks of a copy and teach gen_notices"))
     }
 }
 
@@ -166,17 +169,19 @@ fn linked_crates(cargo: &str, core: &Path) -> Result<BTreeSet<(String, String)>,
     Ok(out)
 }
 
-fn mit_text(p: &Package) -> Result<String, String> {
-    let read = |path: PathBuf| std::fs::read_to_string(&path).ok().map(|t| tidy(&t)).filter(|t| t.contains(MIT_GRANT));
+/// The text of `used` in the crate's package, recognised by the phrases `grant_of` names for that license.
+fn license_text(p: &Package, used: &str) -> Result<String, String> {
+    let grants = grant_of(used).ok_or_else(|| format!("{} {}: gen_notices knows no phrase for {used}", p.name, p.version))?;
+    let read = |path: PathBuf| std::fs::read_to_string(&path).ok().map(|t| tidy(&t)).filter(|t| grants.iter().all(|g| t.contains(g)));
     if let Some(f) = &p.license_file {
-        return read(p.dir().join(f)).ok_or_else(|| format!("{} {}: its license_file {f} holds no MIT text", p.name, p.version));
+        return read(p.dir().join(f)).ok_or_else(|| format!("{} {}: its license_file {f} holds no {used} text", p.name, p.version));
     }
     for f in ["LICENSE-MIT", "LICENSE-MIT.md", "LICENSE-MIT.txt", "LICENSE", "LICENSE.md", "LICENSE.txt"] {
         if let Some(t) = read(p.dir().join(f)) {
             return Ok(t);
         }
     }
-    Err(format!("{} {}: no MIT license text in its package; teach gen_notices where its license file is", p.name, p.version))
+    Err(format!("{} {}: no {used} license text in its package; teach gen_notices where its license file is", p.name, p.version))
 }
 
 struct Generated {
@@ -195,27 +200,17 @@ fn generate(core: &Path) -> Result<Generated, String> {
     let meta: Metadata = serde_json::from_str(&run(&cargo, core, &args)?).map_err(|e| format!("cargo metadata: {e}"))?;
     let find = |name: &str, version: &str| meta.packages.iter().find(|p| p.name == name && p.version == version);
 
-    let bsd = {
-        let path = core.join("notices").join("crates.txt");
-        let content = std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
-        parse_entries(&path.display().to_string(), &content)?
-    };
     let mut crates = Vec::new();
     for (name, version) in &linked {
-        let title = format!("{name} {version}");
-        if let Some(entry) = bsd.iter().find(|l| l.title == title) {
-            crates.push(entry.clone());
-            continue;
-        }
         let p = find(name, version).ok_or_else(|| format!("{name} {version} is in cargo tree but not in cargo metadata"))?;
         let offered = p.license.clone().ok_or_else(|| format!("{name} {version} names no license"))?;
-        mit_is_offered(&offered).map_err(|e| format!("{name} {version}: {e}"))?;
+        let used = license_used(&offered).map_err(|e| format!("{name} {version}: {e}"))?;
         crates.push(Library {
             title: format!("{name} {version}"),
-            used: "MIT".into(),
+            used: used.into(),
             source: p.repository.clone().unwrap_or_else(|| format!("https://crates.io/crates/{name}")),
             note: None,
-            text: mit_text(p)?,
+            text: license_text(p, used)?,
             crate_name: Some(name.clone()),
             offered,
         });
@@ -400,11 +395,35 @@ mod tests {
     #[test]
     fn only_licenses_offering_mit_are_accepted() {
         for offered in ["MIT", "MIT OR Apache-2.0", "Apache-2.0 OR MIT", "Unlicense OR MIT", "MIT/Apache-2.0", "MIT OR Zlib OR Apache-2.0"] {
-            assert_eq!(mit_is_offered(offered), Ok(()), "{offered}");
+            assert_eq!(license_used(offered), Ok("MIT"), "{offered}");
         }
         for offered in ["Apache-2.0", "MPL-2.0", "(MIT OR Apache-2.0) AND Unicode-3.0", "Apache-2.0 WITH LLVM-exception", "MIT-0"] {
-            assert!(mit_is_offered(offered).is_err(), "{offered}");
+            assert!(license_used(offered).is_err(), "{offered}");
         }
+    }
+
+    // Intent: the updater links the dalek crates and subtle, which are BSD-3-Clause alone; that license is accepted and used
+    // as it is, and a BSD license that is not the 3-clause one, or one combined with another, is still refused.
+    #[test]
+    fn bsd_3_clause_alone_is_used_under_bsd_3_clause() {
+        assert_eq!(license_used("BSD-3-Clause"), Ok("BSD-3-Clause"));
+        for offered in ["BSD-2-Clause", "BSD-3-Clause OR Apache-2.0", "BSD-3-Clause AND MIT", "0BSD", "BSD-1-Clause"] {
+            assert!(license_used(offered).is_err(), "{offered}");
+        }
+        assert_eq!(license_used("MIT OR BSD-3-Clause"), Ok("MIT"));
+    }
+
+    // Intent: a BSD-3-Clause crate's notice is its own license text, never an MIT file or a text of another license.
+    #[test]
+    fn a_license_text_is_taken_only_when_it_is_the_license_used() {
+        let dir = std::env::temp_dir().join(format!("gen_notices_text_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let bsd = "Copyright (c) A\n\nRedistributions in binary form must reproduce the above.\n\nNeither the name of the holder.\n";
+        std::fs::write(dir.join("LICENSE"), bsd).unwrap();
+        let p = Package { name: "dalek".into(), version: "1.0.0".into(), license: Some("BSD-3-Clause".into()), license_file: None, manifest_path: dir.join("Cargo.toml"), repository: None };
+        assert!(license_text(&p, "BSD-3-Clause").unwrap().contains("Neither the name"));
+        assert!(license_text(&p, "MIT").unwrap_err().contains("no MIT license text"));
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     // Intent: the gate names a crate whose code reached the app without a notice. These paths are the shapes a release

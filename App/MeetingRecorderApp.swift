@@ -12,7 +12,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @MainActor func applicationDidFinishLaunching(_ notification: Notification) {
         TranscriptionHub.shared.engine = LocalTranscriptionEngine()
+#if !UPDATE_PROOF
+        // The reminder keeps its record in the real Application Support folder; a proof copy outlives its 5 s delay and would use it up.
         SupportReminder.shared.start()
+#endif
         startUpdater()
     }
 
@@ -128,7 +131,7 @@ struct MeetingRecorderApp: App {
             }
         }
 
-        // A window rather than the standard panel, so the buttons later parts add (licenses, updates) have a place.
+        // A window rather than the standard panel, so the buttons below the credit (Licenses…, Support…, Check for Updates…) have a place.
         Window("About Meeting Recorder", id: "about") {
             AboutView().windowMinimizeBehavior(.disabled)
         }
