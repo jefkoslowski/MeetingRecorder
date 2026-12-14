@@ -1,0 +1,96 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    # The glass panel needs the macOS 26 SDK, and the app's deployment target is macOS 26. The macOS 26 image selects
+    # Xcode 26 by default.
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install xcodegen and cmake
+        run: |
+          for formula in xcodegen cmake; do
+            brew list --formula "$formula" >/dev/null 2>&1 || brew install "$formula"
+          done
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            core/target
+          key: cargo-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('core/Cargo.lock') }}
+      # The keys name the pinned tags of scripts/build-whisper.sh and scripts/build-opus.sh; a bump there needs a bump here.
+      - uses: actions/cache@v4
+        with:
+          path: build/whisper
+          key: whisper-v1.9.6-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('core/Cargo.lock') }}
+      - uses: actions/cache@v4
+        with:
+          path: build/opus
+          key: opus-v1.3.6-v1.6.1-v0.12-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('core/Cargo.lock') }}
+      - name: Rust, Swift and app tests
+        run: scripts/test.sh
+
+  # Proves the x86_64 slice of the universal app on a real Intel Mac: the tests run for x86_64, the universal app is built
+  # there, and the x86_64 slice is launched.
+  test-intel:
+    runs-on: macos-26-intel
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install xcodegen and cmake
+        run: |
+          for formula in xcodegen cmake; do
+            brew list --formula "$formula" >/dev/null 2>&1 || brew install "$formula"
+          done
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            core/target
+          key: cargo-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('core/Cargo.lock') }}
+      - uses: actions/cache@v4
+        with:
+          path: build/whisper
+          key: whisper-v1.9.6-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('core/Cargo.lock') }}
+      - uses: actions/cache@v4
+        with:
+          path: build/opus
+          key: opus-v1.3.6-v1.6.1-v0.12-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('core/Cargo.lock') }}
+      - name: Check the runner is x86_64
+        run: test "$(uname -m)" = x86_64
+      - name: Rust, Swift and app tests, x86_64
+        run: scripts/test.sh
+      # The dry run of make-dmg.sh is the universal Release build (arm64 and x86_64) with an ad hoc signature.
+      - name: Universal build
+        run: |
+          rustup target add aarch64-apple-darwin x86_64-apple-darwin
+          MEETING_RECORDER_PLAIN_DMG=1 scripts/make-dmg.sh
+          BIN="build/rel/Build/Products/Release/Meeting Recorder.app/Contents/MacOS/Meeting Recorder"
+          archs="$(lipo -archs "$BIN")"
+          echo "$archs"
+          case " $archs " in *" arm64 "*) ;; *) echo "::error::no arm64 slice" >&2; exit 1 ;; esac
+          case " $archs " in *" x86_64 "*) ;; *) echo "::error::no x86_64 slice" >&2; exit 1 ;; esac
+      # The Release app has no data-folder override: the runner is discarded after the job, so its data is scratch.
+      - name: Launch the x86_64 slice for 10 seconds
+        run: |
+          sw_vers -productVersion
+          BIN="build/rel/Build/Products/Release/Meeting Recorder.app/Contents/MacOS/Meeting Recorder"
+          LOG="$RUNNER_TEMP/launch.log"
+          "$BIN" > "$LOG" 2>&1 &
+          PID=$!
+          sleep 10
+          kill -0 "$PID" || { cat "$LOG"; echo "::error::Meeting Recorder exited at launch" >&2; exit 1; }
+          file "$BIN"
+          ps -o pid,command -p "$PID"
+          kill "$PID"
+          wait "$PID" || true

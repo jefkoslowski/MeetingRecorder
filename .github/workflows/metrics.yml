@@ -1,0 +1,60 @@
+name: Metrics
+
+# Keeps the launch numbers past GitHub's 14-day traffic window, as dated JSON on the orphan branch `metrics`.
+# Scheduled and dispatched workflows run only from the default branch.
+on:
+  schedule:
+    - cron: "17 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: metrics
+  cancel-in-progress: false
+
+jobs:
+  save:
+    runs-on: ubuntu-latest
+    env:
+      REPO: ${{ github.repository }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check out the metrics branch (created empty on the first run)
+        run: |
+          if git ls-remote --exit-code --heads origin metrics >/dev/null; then
+            git fetch origin metrics
+            git worktree add -B metrics ../metrics origin/metrics
+          else
+            git worktree add --detach ../metrics
+            git -C ../metrics checkout --orphan metrics
+            git -C ../metrics rm -rf --quiet .
+          fi
+      - name: Save release download counts
+        run: scripts/metrics.sh downloads ../metrics
+      # A missing token fails this step, but the commit below still runs so the downloads are kept.
+      - name: Save traffic
+        id: traffic
+        continue-on-error: true
+        env:
+          METRICS_TOKEN: ${{ secrets.METRICS_TOKEN }}
+        run: scripts/metrics.sh traffic ../metrics
+      - name: Commit and push to metrics
+        run: |
+          cd ../metrics
+          git config user.name jefkoslowski
+          git config user.email 86096+jefkoslowski@users.noreply.github.com
+          git add -A
+          if git diff --cached --quiet; then
+            echo "Nothing new to save."
+          else
+            git commit -m "chore(metrics): save $(date -u +%F)"
+            git push origin metrics
+          fi
+      - name: Fail when traffic was not saved
+        if: steps.traffic.outcome == 'failure'
+        run: |
+          echo "::error::Traffic was not saved; see the Save traffic step. Downloads were saved."
+          exit 1
