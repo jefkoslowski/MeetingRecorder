@@ -3718,6 +3718,39 @@
           }
         }
       }
+    },
+    "About Meeting Recorder": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sobre o Meeting Recorder"
+          }
+        }
+      }
+    },
+    "Version %@ (%@)": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Versão %@ (%@)"
+          }
+        }
+      }
+    },
+    "Based on omarchy-meeting-recorder by Jankees van Woezik": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Baseado em omarchy-meeting-recorder, de Jankees van Woezik"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

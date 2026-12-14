@@ -91,6 +91,7 @@ struct MeetingRecorderApp: App {
         .defaultSize(width: 1_080, height: 680)
         .commands {
             MeetingCommands()
+            AboutCommand()
             CommandMenu("Recording") {
                 Button("Start Recording") { controller.start() }
                     .keyboardShortcut("r", modifiers: .command).disabled(controller.phase != .idle)
@@ -109,6 +110,14 @@ struct MeetingRecorderApp: App {
                     .keyboardShortcut("j", modifiers: [.control, .command])
             }
         }
+
+        // A window rather than the standard panel, so the buttons later parts add (licenses, support, updates) have a place.
+        Window("About Meeting Recorder", id: "about") {
+            AboutView()
+        }
+        .windowResizability(.contentSize)
+        .windowStyle(.hiddenTitleBar)
+        .restorationBehavior(.disabled)
 
         Settings {
             SettingsView()
@@ -133,5 +142,16 @@ extension MeetingRecorderApp {
         guard panel.runModal() == .OK else { return }
         NSApp.activate()
         TranscriptionService.shared.pendingImports.append(contentsOf: panel.urls)
+    }
+}
+
+/// Replaces the app menu's standard About panel with the About window.
+struct AboutCommand: Commands {
+    @Environment(\.openWindow) private var openWindow
+
+    var body: some Commands {
+        CommandGroup(replacing: .appInfo) {
+            Button("About Meeting Recorder") { openWindow(id: "about") }
+        }
     }
 }

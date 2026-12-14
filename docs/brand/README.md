@@ -33,5 +33,5 @@ Space Grotesk Bold (SIL Open Font License) for the wordmark, as outlines only. M
 - Use the light files on light backgrounds and the dark files on dark ones. Do not put the light wordmark on a dark background.
 - Do not recolour, stretch, rotate or re-letter the icon or the wordmark, and do not set the wordmark in a font.
 - The waveform between the words is always the icon's seven bars, in their order.
-- Keep clear space around the logo equal to the height of one bar's width times four (about a quarter of the icon's height).
+- Keep clear space around the logo of at least a quarter of the icon's height.
 - The app name is "Meeting Recorder" in running text.

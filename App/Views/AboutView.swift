@@ -1,0 +1,40 @@
+import SwiftUI
+
+/// The About window: the icon, the wordmark, the version and where the app comes from.
+struct AboutView: View {
+    private static let info = Bundle.main.infoDictionary
+    private let version = Self.info?["CFBundleShortVersionString"] as? String ?? "?"
+    private let build = Self.info?["CFBundleVersion"] as? String ?? "?"
+
+    var body: some View {
+        VStack(spacing: 12) {
+            Image(nsImage: NSApp.applicationIconImage)
+                .resizable()
+                .frame(width: 96, height: 96)
+                .accessibilityHidden(true)
+            // The asset has a light and a dark drawing; its accessibility label is the app name because the drawing is text.
+            Image("Wordmark")
+                .resizable()
+                .scaledToFit()
+                .frame(height: 30)
+                .accessibilityLabel("Meeting Recorder")
+            Text("Version \(version) (\(build))")
+                .foregroundStyle(.secondary)
+            Text("Based on omarchy-meeting-recorder by Jankees van Woezik")
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+            AboutActions()
+        }
+        .font(.callout)
+        .padding(.horizontal, 32)
+        .padding(.vertical, 28)
+        .frame(width: 440)
+    }
+}
+
+/// The row of buttons below the credit. Licenses…, Support… and Check for Updates… join it as their parts land.
+struct AboutActions: View {
+    var body: some View {
+        HStack { }
+    }
+}
