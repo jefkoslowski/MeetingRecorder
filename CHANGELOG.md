@@ -37,3 +37,6 @@ First public version. Earlier work is not listed.
 ### Notes
 
 - The disk image is signed with the project's own certificate and is not notarized by Apple. See the README for the first-open steps.
+
+[Unreleased]: https://github.com/jefkoslowski/MeetingRecorder/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/jefkoslowski/MeetingRecorder/releases/tag/v0.1.0

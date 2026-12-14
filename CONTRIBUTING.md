@@ -28,7 +28,8 @@ Some files are generated. Do not edit them by hand:
 
 - `MeetingRecorder.xcodeproj` comes from `xcodegen generate` and is not committed.
 - `App/Resources/ThirdPartyNotices.txt` comes from `scripts/gen-notices.sh`. `scripts/test.sh` fails when it is stale.
-- `Packages/CCore/include/meeting_core.h` mirrors `core/src/ffi.rs`. Keep the two in step when you add a function.
+
+`Packages/CCore/include/meeting_core.h` is not generated: it is written by hand. When you add or rename a function in `core/src/ffi.rs`, change the header to match. A test checks the function names only, so check the types yourself.
 
 ## Design
 

@@ -37,10 +37,13 @@ the app explains how to allow it in System Settings.
 
 ## Transcription
 
-- Three engines turn the audio into words with times: whisper.cpp (its large-v3-turbo model), Apple's
-  SpeechAnalyzer, and Parakeet v3 (through FluidAudio). Choose one in Settings.
-- A speech model downloads only when you start its download in Settings or from the start view. The download
-  is shown with its size and progress; nothing downloads by itself.
+- Three engines turn the audio into words with times: whisper.cpp, Apple's SpeechAnalyzer, and Parakeet v3 (through
+  FluidAudio). Choose one in Settings, Transcription. The whisper.cpp engine offers ten models, from tiny to large-v3,
+  and uses large-v3-turbo unless you pick another.
+- A speech model is downloaded in two ways. You can start its download in Settings, Transcription, or from the banner in the
+  recording window. A transcription also downloads a missing model or the Apple language assets itself, the first time it needs
+  them, with its size and progress shown. The speaker model is fetched the same way when speakers are worked out.
+  Updates are the only other download.
 - Speakers come from NVIDIA's Nemotron 3 Diarization on the Neural Engine, through FluidAudio. When its model is not on
   your Mac yet, it is fetched from Hugging Face before the speakers are worked out.
 - The transcript is written as `transcript.md`, with a `## Chapters` list at the top when chapters exist.
@@ -48,11 +51,12 @@ the app explains how to allow it in System Settings.
 ## Chapters
 
 For meetings of 3 minutes or longer, your coding agent (Claude Code or Codex, as in the original) divides the
-transcript. It runs headless with every tool turned off, because the transcript is untrusted text. The transcript
-text goes to the provider of that agent, through the agent you installed, and nowhere else. Chapters show in the
-inspector, as headings in the transcript, as markers on the waveform (the title on hover) and as a `## Chapters`
-list at the top of `transcript.md`. Without an agent, or under 3 minutes, the Make Chapters control does not appear.
-Choose the agent in Settings.
+transcript. This runs automatically as soon as a transcript is finished, whenever Claude Code or Codex is installed.
+The agent runs headless with every tool turned off, because the transcript is untrusted text. The transcript
+text goes to the provider of that agent, through the agent you installed, and nowhere else. There is no switch in
+Settings to stop it; without either agent, nothing is sent. Chapters show in the inspector, as headings in the
+transcript, as markers on the waveform (the title on hover) and as a `## Chapters` list at the top of `transcript.md`.
+Under 3 minutes, or without an agent, the Make Chapters control does not appear. Settings, Chapters chooses the agent.
 
 ## Actions
 
@@ -99,12 +103,13 @@ a transcription, and puts the old version back if the new one does not confirm t
 ## Support
 
 The menu bar item has Support Meeting Recorder…, which opens a window with GitHub Sponsors and Ko-fi. On a Mac whose
-region is Brazil it also shows Pix. Links open in your browser; the app sends nothing. One reminder appears after 14 days.
+region is Brazil it also shows Pix, drawn on the Mac with a Copy button for its code. Sponsors and Ko-fi open in your
+browser; Pix opens nothing. The app sends nothing. One reminder appears after 14 days.
 
 ## Settings and languages
 
-Settings holds microphones, the transcription engine and its models, the coding agent for chapters, Actions and Updates.
-The app is in English and Brazilian Portuguese.
+Settings has four panes: Transcription (the engine and its models), Actions, Chapters (the coding agent) and Updates.
+Microphones and computer audio are chosen in the Recording menu. The app is in English and Brazilian Portuguese.
 
 ## Accessibility
 

@@ -70,11 +70,11 @@ A build you made yourself carries no download flag, so it opens without the step
 
 The recorder sends nothing. Recording, saving, the library and transcription all run on your Mac, and the app holds no account. Meeting Recorder uses the network for these things only:
 
-- **Speech and speaker models.** When you start a model's download in Settings or from the start view, the model comes from Hugging Face. The speaker model is fetched from Hugging Face the first time a transcript needs speakers and it is not on your Mac yet.
-- **Apple's speech assets.** The Apple engine downloads a language's speech assets from Apple when they are not installed.
+- **Speech and speaker models.** A speech model comes from Hugging Face when you start its download in Settings or in the recording window's banner, and also when a transcription needs a model that is not on your Mac yet. The speaker model is fetched from Hugging Face the same way, when speakers are needed and it is missing.
+- **Apple's speech assets.** The Apple engine downloads a language's speech assets from Apple when a transcription needs them and they are not installed.
 - **Update checks.** A release build checks once a day, and when you choose Check for Updates, for a newer version on GitHub Releases. A newer version's disk image is downloaded from GitHub Releases. You can turn the check off in Settings > Updates.
-- **Chapters.** When you make chapters, the transcript text goes to the provider of the coding agent you installed, Claude Code or Codex, through that agent, which runs on your Mac with every tool turned off.
-- **Support links.** Sponsors, Ko-fi and Pix open in your browser; the app sends nothing for them.
+- **Chapters.** When a transcript is finished for a meeting of 3 minutes or longer, and Claude Code or Codex is installed, the transcript text is sent automatically to the provider of that agent, through the agent, which runs on your Mac with every tool turned off. Without either agent nothing is sent, and there is no switch to turn this off other than removing the agent.
+- **Support links.** Sponsors and Ko-fi open in your browser. Pix is drawn on your Mac and its code is copied to the clipboard; nothing is sent for it. The app sends nothing for any of them.
 
 ## Learn more
 
