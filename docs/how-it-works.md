@@ -109,7 +109,7 @@ browser; Pix opens nothing. The app sends nothing. One reminder appears after 14
 ## Settings and languages
 
 Settings has four panes: Transcription (the engine and its models), Actions, Chapters (the coding agent) and Updates.
-Microphones and computer audio are chosen in the Recording menu. The app is in English and Brazilian Portuguese.
+Microphones and computer audio are chosen in the Recording options menu beside the Record button in the toolbar. The app is in English and Brazilian Portuguese.
 
 ## Accessibility
 
