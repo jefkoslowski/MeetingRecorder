@@ -82,7 +82,7 @@ struct MenuBarContent: View {
         Button("Show Window") { NSApp.activate(); if !LibraryWindows.shared.bringForward() { openWindow(id: "main") } }
         Button(controller.compactVisible ? "Hide Compact Panel" : "Show Compact Panel") { controller.compactVisible.toggle() }
         Divider()
-        Button { NSApp.activate(); openWindow(id: "support") } label: { SupportLabel() }
+        Button { NSApp.activate(); openWindow(id: "support") } label: { Label("Support Meeting Recorder…", systemImage: "heart").labelStyle(.titleAndIcon) }
         Divider()
         Button("Quit Meeting Recorder") { NSApp.terminate(nil) }
     }

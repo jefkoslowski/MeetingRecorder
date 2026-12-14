@@ -125,20 +125,14 @@ final class SupportRouter {
     func show() { NSApp.activate(); open?() }
 }
 
-/// The menu item and the About button share this label: the heart is a symbol, never an emoji.
-struct SupportLabel: View {
-    var body: some View {
-        Label("Support Meeting Recorder…", systemImage: "heart")
-    }
-}
-
 /// "Support Meeting Recorder…" in the app menu, after Settings…, before Services.
 struct SupportCommand: Commands {
     @Environment(\.openWindow) private var openWindow
 
     var body: some Commands {
         CommandGroup(before: .systemServices) {
-            Button { NSApp.activate(); openWindow(id: "support") } label: { SupportLabel() }
+            // The title and symbol go straight to the Button: a Label wrapped in a custom view draws no icon in a menu.
+            Button { NSApp.activate(); openWindow(id: "support") } label: { Label("Support Meeting Recorder…", systemImage: "heart").labelStyle(.titleAndIcon) }
         }
     }
 }
