@@ -7,7 +7,9 @@ if TranscriptionWorker.isWorkerCommand {
 } else {
     // Before anything reads a setting: the models are built when the app struct is, and the command line reads them too.
     SettingsMigration.run()
-    if TranscriptionCommandLine.requested {
+    if HardenedProof.requested {
+        HardenedProof.runMain()
+    } else if TranscriptionCommandLine.requested {
         TranscriptionCommandLine.runMain()
     } else {
         MeetingRecorderApp.main()

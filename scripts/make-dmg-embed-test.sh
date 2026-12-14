@@ -3,6 +3,8 @@
 # with a scratch update key (both keys embedded and signature intact), again with the same key (a reused build folder must not fail),
 # and without a key (neither embedded, nothing left over from the earlier runs).
 set -u
+# No Finder layout here: the proof is about the update keys, and a desktop session is not needed.
+export MEETING_RECORDER_PLAIN_DMG=1
 cd "$(dirname "$0")/.."
 W=$(mktemp -d); trap 'rm -rf "$W"' EXIT
 fails=0

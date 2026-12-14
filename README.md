@@ -62,7 +62,7 @@ Requires macOS 26 or later on Apple silicon.
 The app is signed ad hoc, or with a self-made certificate when the disk image was made with one. It has no Apple
 Developer ID and is not notarized, so macOS blocks it the first time. This is expected.
 
-1. Open `Meeting-Recorder-<version>.dmg` and drag Meeting Recorder onto Applications.
+1. Open `Meeting-Recorder.dmg` and drag Meeting Recorder onto Applications.
 2. Open Meeting Recorder from Applications. macOS says it cannot verify the app; choose Done.
 3. Open System Settings > Privacy & Security, scroll to Security, and choose Open Anyway next to Meeting Recorder.
    Confirm with your password or Touch ID, then choose Open Anyway on the next prompt. You do this once per downloaded copy.
@@ -79,39 +79,49 @@ unless the build was signed with the same certificate as before.
 ### Making the disk image
 
 ```sh
-scripts/make-dmg.sh      # build/Meeting-Recorder-<version>.dmg, signed ad hoc
+scripts/make-dmg.sh             # dry run: build/Meeting-Recorder.dmg, universal, signed ad hoc, not for release
+scripts/make-dmg.sh --sign      # your own certificate and update key; also writes build/feed.json and feed.json.sig
+scripts/make-dmg.sh --notarize  # Developer ID and a notarytool profile; dormant until an Apple account exists
 ```
+
+The image has no version in its name, so `releases/latest/download/Meeting-Recorder.dmg` is a permanent link. The app
+is universal (arm64 and x86_64: the Rust core, whisper.cpp and Opus are built for both) and the script fails unless
+`lipo` lists both. The window is 660 x 400 with a drawn background and an arrow, the app on the left and Applications on
+the right; Finder writes that layout, so it needs a desktop session (`MEETING_RECORDER_PLAIN_DMG=1` skips it in a dry run).
 
 An ad hoc signature changes with every build, so macOS asks for microphone and system-audio access again after each
 update. To keep those permissions, sign every release with the same self-made certificate:
 
 ```sh
 scripts/release-keys.sh ~/MeetingRecorderRelease      # once: certificate, keychain and password in that folder
-SIGN_KEYCHAIN=~/MeetingRecorderRelease/release.keychain-db scripts/make-dmg.sh
+swift scripts/update-tool.swift keygen ~/MeetingRecorderRelease/update-signing.key   # once; prints the public key
+SIGN_KEYCHAIN=~/MeetingRecorderRelease/release.keychain-db scripts/make-dmg.sh --sign
 ```
 
 `release-keys.sh` makes a 10-year certificate named "Meeting Recorder Release" in a keychain of its own, kept off your
 login keychain and its search list. Keep the folder outside the repository and back it up: a new certificate is a new
 identity to macOS. `make-dmg.sh` puts that keychain on the search list only while `codesign` runs and then puts the list
-back. `SIGN_IDENTITY="Name or SHA-1" scripts/make-dmg.sh` signs with a certificate already in your own keychains instead.
+back.
 
-The script builds Release with the hardened runtime and no debugger entitlement, signs the app and the disk image
-(no timestamp server, no notarization), checks the signature and packs the app with an Applications link. It stops if the
-named certificate is missing or expired. It reads no keychain unless you give `SIGN_KEYCHAIN` or `SIGN_IDENTITY`.
+A signed run refuses to build when the version has a suffix or differs between `project.yml`, `core/Cargo.toml` and
+`core/Cargo.lock`, and when the third-party notices are stale or miss a crate. It then checks that the app carries
+`LICENSE`, `OriginalLicense.txt` and `ThirdPartyNotices.txt`, that its entitlements are exactly audio-input and camera
+(`scripts/check-entitlements.sh`), and that the signature has the hardened runtime flag and the expected Authority.
+`scripts/release-checks-test.sh` and `scripts/check-entitlements-test.sh` prove those refusals; `scripts/test.sh` runs both.
+`scripts/hardened-proof.sh` runs the features the hardened runtime could block (microphone, system audio, camera, actions,
+the coding agent, model download, transcription) in a build signed the same way. `docs/releasing.md` has the whole release.
 
 ### Updates
 
 A release build looks for a newer version once a day and when you choose Check for Updates…. The switch is in Settings, Updates,
 and is on by default. The build holds an update address and the public half of an Ed25519 key; a build from source holds
 neither and never checks. The update list (`feed.json`, with `feed.json.sig` beside it) names one stable version, its DMG
-address and the DMG's SHA-256. The app checks the signature first, then the DMG's hash, then that the app inside is Meeting
-Recorder at the promised, newer version with an intact code signature. It never installs during a recording or a
-transcription, and puts the old version back if the new one does not confirm that it started within 60 seconds.
+address and the DMG's SHA-256, taken after the image is signed. The app checks the signature first, then the DMG's hash,
+then that the app inside is Meeting Recorder at the promised, newer version with an intact code signature. It never
+installs during a recording or a transcription, and puts the old version back if the new one does not confirm that it
+started within 60 seconds. `scripts/make-dmg.sh --sign` writes both files; `scripts/make-feed.sh` makes them for any image.
 
 ```sh
-swift scripts/update-tool.swift keygen ~/MeetingRecorderRelease/update-signing.key   # once; prints the public key
-SIGN_KEYCHAIN=~/MeetingRecorderRelease/release.keychain-db scripts/make-dmg.sh   # embeds the update address and key when update-signing.key sits beside the keychain (or pass UPDATE_SIGNING_KEY)
-scripts/make-feed.sh build/Meeting-Recorder-0.1.0.dmg 0.1.0 <dmg-download-url> ~/MeetingRecorderRelease/update-signing.key build/feed "Release notes."
 scripts/update-restart-proof.sh                      # installs an update into a scratch copy, then proves the rollback
 ```
 

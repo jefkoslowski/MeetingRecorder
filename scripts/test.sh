@@ -9,6 +9,9 @@ test "$(shasum -a 256 LICENSE | cut -d' ' -f1)" = 3972dc9744f6499f0f9b2dbf76696f
 grep -q '^license = "GPL-3.0-or-later"$' core/Cargo.toml || { echo "error: core/Cargo.toml does not name GPL-3.0-or-later" >&2; exit 1; }
 # The license notices that ship in the app are generated from Cargo.lock and core/notices; fail when they are stale.
 scripts/gen-notices.sh --check
+# The release checks (version, universal binaries, resources, hardened runtime, entitlements) refuse what they must.
+scripts/check-entitlements-test.sh
+scripts/release-checks-test.sh
 (cd core && RUSTFLAGS="-D warnings" cargo test --release)
 swift test --package-path Packages/AudioEncoder
 xcodegen generate
