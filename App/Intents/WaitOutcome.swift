@@ -8,8 +8,8 @@ enum WaitOutcome: Equatable {
 
     enum Finished: Equatable { case finished, failed(String), stopped }
 
-    /// `finished` is the state the service holds for this folder, nil when the service has moved on to another meeting
-    /// or never saw this one; then only the transcript on disk says whether it was transcribed.
+    /// `finished` is how the run for this folder ended, nil when none was recorded; then only the transcript on disk
+    /// says whether it was transcribed.
     static func resolve(finished: Finished?, transcriptOnDisk: Bool) -> WaitOutcome {
         switch finished {
         case .finished: return .done
@@ -36,9 +36,11 @@ final class RunLedger {
         outcomes[key] = nil
     }
 
-    /// Called as the run's last step, after chapters and automatic actions.
-    func finish(_ folder: URL, _ outcome: WaitOutcome.Finished) {
+    /// Called as the run's last step, after chapters and automatic actions. A run that a newer one on the same folder
+    /// replaced (Transcribe Again while its chapters ran) records nothing, so it cannot end the newer run early.
+    func finish(_ folder: URL, _ outcome: WaitOutcome.Finished, task: Task<Void, Never>?) {
         let key = Self.key(folder)
+        guard tasks[key] == task else { return }
         outcomes[key] = outcome
         tasks[key] = nil
     }

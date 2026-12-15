@@ -39,7 +39,9 @@ final class TranscriptionService {
             if !isRunning {
                 self.folder = folder
                 meetingName = Self.name(of: folder)
-                fail(String(localized: "This meeting has no audio to transcribe."))
+                let message = String(localized: "This meeting has no audio to transcribe.")
+                ledger.finish(folder, .failed(message), task: nil)
+                fail(message)
             }
             return
         }
@@ -130,14 +132,14 @@ final class TranscriptionService {
             await AfterTranscript.run(meeting: folder)
             outcome = .finished
         } catch is CancellationError {
-            cancelled()
+            state = .idle
         } catch TranscriptionError.cancelled {
-            cancelled()
+            state = .idle
         } catch {
             outcome = .failed(error.localizedDescription)
-            fail(error.localizedDescription)
+            state = .failed(error.localizedDescription)
         }
-        ledger.finish(folder, outcome)
+        ledger.finish(folder, outcome, task: mine)
         // Another transcription may have started while chapters and actions ran; it owns the task and the wake lock now.
         if task == mine { end() } else if let myActivity { ProcessInfo.processInfo.endActivity(myActivity) }
     }

@@ -33,6 +33,9 @@ import Testing
 
 /// Intent: a recording's Wait for Meeting waits through chapters and actions, and what a window does to the
 /// service's state (dismissing the finished transcript, starting another meeting) never changes a run's outcome.
+/// Lets a run's body name its own task, which exists only after the body is written.
+@MainActor final class TaskBox { var task: Task<Void, Never>? }
+
 @MainActor @Suite struct RunLedgerTests {
     let folder = URL(fileURLWithPath: "/tmp/ledger-a/202612151507 Weekly")
     let other = URL(fileURLWithPath: "/tmp/ledger-b/202612151530 Review")
@@ -40,11 +43,13 @@ import Testing
     @Test func waitingReturnsOnlyAfterTheRunHasFinished() async {
         let ledger = RunLedger()
         var steps: [String] = []
+        let box = TaskBox()
         let run = Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(50))
             steps.append("actions done")
-            ledger.finish(folder, .finished)
+            ledger.finish(folder, .finished, task: box.task)
         }
+        box.task = run
         ledger.begin(folder, task: run)
         let outcome = await ledger.wait(for: folder)
         #expect(steps == ["actions done"])
@@ -53,19 +58,41 @@ import Testing
 
     @Test func aFinishedRunStaysDoneForALateWaiter() async {
         let ledger = RunLedger()
-        ledger.begin(folder, task: Task {})
-        ledger.finish(folder, .finished)
+        let run = Task {}
+        ledger.begin(folder, task: run)
+        ledger.finish(folder, .finished, task: run)
         #expect(await ledger.wait(for: folder) == .done)
     }
 
     @Test func aRunThatFailedWhileAnotherMeetingStartedStillReportsItsOwnFailure() async {
         let ledger = RunLedger()
-        let first = Task { @MainActor in try? await Task.sleep(for: .milliseconds(50)); ledger.finish(folder, .failed("No audio")) }
+        let firstBox = TaskBox(), secondBox = TaskBox()
+        let first = Task { @MainActor in try? await Task.sleep(for: .milliseconds(50)); ledger.finish(folder, .failed("No audio"), task: firstBox.task) }
+        firstBox.task = first
         ledger.begin(folder, task: first)
-        let second = Task { @MainActor in ledger.finish(other, .finished) }
+        let second = Task { @MainActor in ledger.finish(other, .finished, task: secondBox.task) }
+        secondBox.task = second
         ledger.begin(other, task: second)
         #expect(await ledger.wait(for: folder) == .failed("No audio"))
         #expect(await ledger.wait(for: other) == .done)
+    }
+
+    @Test func aRunReplacedOnTheSameFolderCannotEndTheNewerRunEarly() async {
+        let ledger = RunLedger()
+        let older = Task {}
+        ledger.begin(folder, task: older)
+        let newerBox = TaskBox()
+        let newer = Task { @MainActor in try? await Task.sleep(for: .milliseconds(50)); ledger.finish(folder, .failed("No audio"), task: newerBox.task) }
+        newerBox.task = newer
+        ledger.begin(folder, task: newer)
+        ledger.finish(folder, .finished, task: older)
+        #expect(await ledger.wait(for: folder) == .failed("No audio"))
+    }
+
+    @Test func aMeetingWithNoAudioReportsThatMessage() async {
+        let ledger = RunLedger()
+        ledger.finish(folder, .failed("This meeting has no audio to transcribe."), task: nil)
+        #expect(await ledger.wait(for: folder) == .failed("This meeting has no audio to transcribe."))
     }
 
     @Test func aFolderReachedThroughALinkIsTheSameMeeting() async throws {
@@ -75,8 +102,9 @@ import Testing
         try FileManager.default.createSymbolicLink(at: link, withDestinationURL: real)
         defer { try? FileManager.default.removeItem(at: real); try? FileManager.default.removeItem(at: link) }
         let ledger = RunLedger()
-        ledger.begin(real, task: Task {})
-        ledger.finish(real, .finished)
+        let run = Task {}
+        ledger.begin(real, task: run)
+        ledger.finish(real, .finished, task: run)
         #expect(await ledger.wait(for: link) == .done)
     }
 }
