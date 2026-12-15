@@ -565,25 +565,51 @@ extension Core {
     }
 }
 
-// MARK: - Chapters, actions and imports (core/src/chapters.rs, actions.rs, agent.rs)
+// MARK: - Chapters, actions and imports (core/src/chapters.rs, actions.rs)
 
 extension Core {
-    /// A coding agent that can run without tools: `id` is "claude" or "codex".
-    struct Agent: Decodable, Hashable, Identifiable, Sendable {
-        var id: String
+    /// The model chapters are made with: pinned by revision and SHA-256 in the core.
+    struct ChaptersModel: Decodable, Equatable, Sendable {
         var name: String
-        var program: String
+        var file: String
+        var url: String
+        var sizeBytes: Int64
+        var sha256: String
+        var license: String
+        var contextTokens: Int
+        /// How much transcript one title request may hold.
+        var budgetTokens: Int
     }
 
-    static func installedAgents() -> [Agent] {
-        decode([Agent].self, run { text(mc_agents(NSHomeDirectory())) }) ?? []
-    }
+    static let chaptersModel: ChaptersModel = {
+        guard let model = decode(ChaptersModel.self, run { text(mc_chapters_model()) }) else { fatalError("The core has no chapters model") }
+        return model
+    }()
 
     static func chaptersEligible(durationSecs: Int) -> Bool { mc_chapters_eligible(Int64(durationSecs)) }
 
-    /// Blocking, for minutes: run it off the main thread.
-    static func makeChapters(of meeting: URL, with agent: Agent) -> Result<Void, MeetingError> {
-        outcome(run { text(mc_chapters_make(meeting.path, agent.id, agent.program, utcOffset())) }).map { _ in }
+    /// Runs the model on this Mac for one part of a transcript.
+    protocol ChapterTitler: AnyObject {
+        /// The model's answer to `prompt`, or nil when the model cannot run.
+        func answer(_ prompt: String) -> String?
+    }
+
+    /// Blocking, for as long as the model takes: run it off the main thread.
+    static func makeChapters(of meeting: URL, titler: any ChapterTitler) -> Result<Void, MeetingError> {
+        let ask: MCTitleFn = { user, prompt, out, capacity in
+            guard let user, let prompt, let out, capacity > 0 else { return -1 }
+            let titler = Unmanaged<AnyObject>.fromOpaque(user).takeUnretainedValue() as! any ChapterTitler
+            guard let answer = titler.answer(String(cString: prompt)) else { return -1 }
+            let bytes = Array(answer.utf8.prefix(capacity - 1))
+            bytes.withUnsafeBytes { if let base = $0.baseAddress { memcpy(out, base, $0.count) } }
+            out[bytes.count] = 0
+            return Int64(bytes.count)
+        }
+        // The core calls back only while mc_chapters_make runs; `titler` is kept alive across it.
+        return withExtendedLifetime(titler) {
+            let user = Unmanaged.passUnretained(titler as AnyObject).toOpaque()
+            return outcome(run { text(mc_chapters_make(meeting.path, Int64(chaptersModel.budgetTokens), ask, user, utcOffset())) }).map { _ in }
+        }
     }
 
     struct Action: Codable, Hashable, Identifiable, Sendable {

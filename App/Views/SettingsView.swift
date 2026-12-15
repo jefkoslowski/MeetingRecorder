@@ -13,7 +13,7 @@ struct SettingsView: View {
                 ActionsSettings().frame(width: 560, height: 560)
             }
             Tab("Chapters", systemImage: "list.bullet.indent", value: "chapters") {
-                ChaptersSettings().frame(width: 560, height: 220)
+                ChaptersSettings().frame(width: 560, height: 300)
             }
             Tab("Updates", systemImage: "arrow.triangle.2.circlepath", value: "updates") {
                 UpdatesSettings().frame(width: 560, height: 260)
@@ -55,27 +55,46 @@ private struct UpdatesSettings: View {
     }
 }
 
-/// Which coding agent makes chapters. It runs with every tool off.
+/// Whether chapters are made after each transcript, and the model that makes them. The model runs on this Mac.
 private struct ChaptersSettings: View {
     @Bindable private var service = ChaptersService.shared
+    @AppStorage(ChaptersService.automaticKey) private var automatic = true
+    @State private var confirmingRemoval = false
+
+    private var modelSize: String { ModelSize.text(megabytes: Int(Core.chaptersModel.sizeBytes / 1_000_000)) }
 
     var body: some View {
         Form {
             Section {
-                if service.agents.isEmpty {
-                    Text("No supported coding agent was found. Install Claude Code or Codex to make chapters.")
-                        .foregroundStyle(.secondary)
-                } else {
-                    Picker("Coding agent", selection: Binding(get: { service.agent?.id ?? "" }, set: { service.preferredID = $0 })) {
-                        ForEach(service.agents) { Text($0.name).tag($0.id) }
+                Toggle("Make chapters after each transcript", isOn: $automatic)
+                LabeledContent("Model") {
+                    Text(verbatim: "\(Core.chaptersModel.name), \(modelSize)").foregroundStyle(.secondary)
+                }
+                if let reason = service.unavailableReason {
+                    Text(reason).foregroundStyle(.secondary)
+                }
+                switch service.modelState {
+                case .downloading(let fraction):
+                    HStack {
+                        ProgressView(value: fraction).accessibilityLabel("Downloading the chapters model")
+                        Button("Cancel") { service.cancelDownload() }
                     }
+                case .missing, .failed:
+                    if service.hasEnoughMemory { Button("Download the model (\(modelSize))") { service.startDownload() } }
+                case .ready:
+                    Button("Remove the model", role: .destructive) { confirmingRemoval = true }
                 }
             } footer: {
-                Text("After a transcript is done, meetings of 3 minutes or longer are divided into chapters by your coding agent. It runs with every tool turned off and only reads the transcript. Without an agent, the chapters control does not appear.")
+                Text("Meetings of 3 minutes or longer are divided into chapters by a small language model that runs only on this Mac. Making chapters never uses the network, and the transcript is never sent anywhere. The inspector's Make Chapters button works whether this is on or off.")
             }
         }
         .formStyle(.grouped)
         .onAppear { service.refresh() }
+        .confirmationDialog("Remove the chapters model?", isPresented: $confirmingRemoval) {
+            Button("Remove", role: .destructive) { service.removeModel() }
+        } message: {
+            Text("The file is deleted from this Mac. Chapters can be made again after you download it again.")
+        }
     }
 }
 

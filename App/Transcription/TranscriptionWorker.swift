@@ -8,8 +8,9 @@ import Foundation
 enum TranscriptionWorker {
     static let transcribeCommand = "transcribe-worker"
     static let downloadParakeetCommand = "download-parakeet-worker"
+    static let chaptersCommand = "chapters-worker"
 
-    private static let workerCommands: Set<String> = [transcribeCommand, downloadParakeetCommand]
+    private static let workerCommands: Set<String> = [transcribeCommand, downloadParakeetCommand, chaptersCommand]
 
     /// True when this process itself was launched as a headless worker or CLI invocation.
     static var isWorkerOrCLI: Bool {
@@ -104,6 +105,19 @@ enum TranscriptionWorker {
         }
     }
 
+    /// Makes a meeting's chapters in a short-lived worker, which loads the chapters model, runs it on this Mac and exits,
+    /// so the model's Metal and malloc memory never stays in the app.
+    static func makeChapters(of meeting: URL) async throws {
+        guard let executable = Bundle.main.executableURL else { throw TranscriptionError.failed(String(localized: "Something went wrong.")) }
+        do {
+            _ = try await WorkerRunner.run(executable: executable, arguments: [chaptersCommand, meeting.path]) { _ in }
+        } catch WorkerRunner.RunnerError.cancelled {
+            throw CancellationError()
+        } catch WorkerRunner.RunnerError.failed(let message) {
+            throw TranscriptionError.failed(message)
+        }
+    }
+
     // MARK: Worker entry point (runs before AppKit starts)
 
     static func runWorkerMain() -> Never {
@@ -124,10 +138,13 @@ enum TranscriptionWorker {
                 code = await executeTranscribe(requestLine: requestLine, writer: writer)
             case downloadParakeetCommand:
                 code = await executeDownloadParakeet(writer: writer)
+            case chaptersCommand:
+                code = executeChapters(meeting: URL(fileURLWithPath: CommandLine.arguments.count > 2 ? CommandLine.arguments[2] : ""), writer: writer)
             default:
                 code = 2
             }
             WhisperEngine.releaseAll()
+            LlamaTitler.releaseAll()
             exit(code)
         }
         dispatchMain()
@@ -169,6 +186,25 @@ enum TranscriptionWorker {
             return 1
         } catch TranscriptionError.cancelled {
             return 1
+        } catch {
+            writer.send(.failure(error.localizedDescription))
+            return 1
+        }
+    }
+
+    private static func executeChapters(meeting: URL, writer: EventWriter) -> Int32 {
+        let model = Core.chaptersModel
+        do {
+            let titler = try LlamaTitler(file: ModelStore.path(of: model), contextTokens: model.contextTokens)
+            defer { titler.close() }
+            switch Core.makeChapters(of: meeting, titler: titler) {
+            case .success:
+                writer.send(.output(json: "", language: ""))
+                return 0
+            case .failure(let error):
+                writer.send(.failure(error.localizedDescription))
+                return 1
+            }
         } catch {
             writer.send(.failure(error.localizedDescription))
             return 1

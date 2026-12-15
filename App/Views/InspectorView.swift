@@ -42,10 +42,10 @@ struct InspectorView: View {
                         }
                         .buttonStyle(.plain)
                     }
-                    // Absent, not disabled, when there is no agent to make chapters or the meeting is under 3 minutes.
-                    if chapters.canMake(durationSecs: info.manifest.durationSecs, hasTranscript: model.hasTranscript), let agent = chapters.agent {
+                    // Absent, not disabled, when the model cannot run or the meeting is under 3 minutes.
+                    if chapters.canMake(durationSecs: info.manifest.durationSecs, hasTranscript: model.hasTranscript) {
                         if chapters.isMaking(model.url) {
-                            HStack { ProgressView().controlSize(.small); Text("Making chapters with \(agent.name)…") }
+                            HStack { ProgressView().controlSize(.small); Text("Making chapters…") }
                         } else {
                             Button(info.manifest.chapters.isEmpty ? "Make Chapters" : "Make Chapters Again") {
                                 Task { await chapters.make(meeting: model.url) }

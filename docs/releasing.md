@@ -57,7 +57,7 @@ When an Apple Developer account exists, `scripts/make-dmg.sh --notarize` does th
 then the release is signed with your own certificate and macOS asks the user to choose Open Anyway the first time.
 
 Before a release that touches capture, speech or actions, run `scripts/hardened-proof.sh`. It proves the microphone,
-system audio, camera, Shortcut and script actions, the coding agent, the model download and transcription in a build signed
+system audio, camera, Shortcut and script actions, the chapters model (downloaded and run for real), the model download and transcription in a build signed
 with the release entitlements.
 
 ## 5. Tag

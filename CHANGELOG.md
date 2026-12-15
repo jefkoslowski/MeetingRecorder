@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Chapters are made by a small language model that runs only on your Mac (Qwen3.5-2B, a 1.28 GB download from Settings, Chapters), not by Claude Code or Codex. The transcript is never sent anywhere, and making chapters uses no network. The transcript is cut into parts of 5 minutes or a twelfth of the meeting, each part gets one title, and neighbours with the same title are joined, for at most 12 chapters.
+- `scripts/hardened-proof.sh` proves the chapters feature with the real model in place of the coding agent.
+
+### Added
+
+- Settings > Chapters has a switch, Make chapters after each transcript, on by default. When it is off, no chapters are made automatically and the inspector's Make Chapters button still works. When the model cannot run, Settings says why and the inspector shows no button.
+
+### Removed
+
+- The coding agent picker in Settings > Chapters, the Claude Code and Codex integration, and the `chaptersAgent` setting.
+
 ### Fixed
 
 - The app's own words match what it does. The Updates footer in Settings says Meeting Recorder checks GitHub for a newer version shortly after it starts and then every 24 hours while it is open (it said once a day), and the welcome sheet says the microphone and the Mac's audio are recorded as separate tracks. The Brazilian Portuguese texts and `docs/how-it-works.md` say the same.

@@ -28,11 +28,11 @@ jobs:
             ~/.cargo/git
             core/target
           key: cargo-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('core/Cargo.lock') }}
-      # The keys name the pinned tags and hash the build scripts that set them, so a change to either changes the key.
+      # The keys name the pinned tags (whisper.cpp and llama.cpp) and hash the build scripts that set them, so a change to either changes the key.
       - uses: actions/cache@v4
         with:
           path: build/whisper
-          key: whisper-v1.9.6-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('core/Cargo.lock', 'scripts/build-whisper.sh') }}
+          key: whisper-v1.9.6-llama-b13335-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('core/Cargo.lock', 'scripts/build-whisper.sh') }}
       - uses: actions/cache@v4
         with:
           path: build/opus
@@ -61,7 +61,7 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: build/whisper
-          key: whisper-v1.9.6-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('core/Cargo.lock', 'scripts/build-whisper.sh') }}
+          key: whisper-v1.9.6-llama-b13335-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('core/Cargo.lock', 'scripts/build-whisper.sh') }}
       - uses: actions/cache@v4
         with:
           path: build/opus

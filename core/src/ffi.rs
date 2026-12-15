@@ -6,7 +6,6 @@
 //! `Packages/CCore/include/meeting_core.h` are exactly the functions below (names only, not types).
 
 use crate::actions;
-use crate::agent;
 use crate::chapters;
 use crate::export::{self, ExportError};
 use crate::library;
@@ -22,7 +21,7 @@ use crate::session::{self, SessionRecord};
 use crate::track::RecTrack;
 use crate::transcribe::{self, Job, Word};
 use crate::{languages, result, stt_models};
-use std::ffi::{c_char, CStr, CString};
+use std::ffi::{c_char, c_void, CStr, CString};
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard};
@@ -458,28 +457,53 @@ pub extern "C" fn mc_trim_prepare(dir: *const c_char, start_us: i64, until_us: i
     })
 }
 
-/// The coding agents that can be run without tools and are installed: `[{"id","name","program"}]`.
-#[no_mangle]
-pub extern "C" fn mc_agents(home: *const c_char) -> *mut c_char {
-    guard("mc_agents", || cstr("[]".into()), || {
-        let list: Vec<_> = agent::installed(&path(home)).into_iter().map(|a| serde_json::json!({ "id": a.id, "name": a.name, "program": a.program.to_string_lossy() })).collect();
-        cstr(serde_json::Value::Array(list).to_string())
-    })
-}
-
 /// Whether a meeting of this many seconds gets chapters.
 #[no_mangle]
 pub extern "C" fn mc_chapters_eligible(duration_secs: i64) -> bool {
     guard("mc_chapters_eligible", || false, || chapters::eligible(duration_secs))
 }
 
-/// Makes the chapters of a meeting with the agent `id` run from `program`, and saves them in the manifest and transcript.
-/// Blocking, for minutes: `{"ok": ""}` or `{"error": message}`.
+/// The model chapters are made with: `{"name","file","url","size_bytes","sha256","license","context_tokens","budget_tokens"}`.
 #[no_mangle]
-pub extern "C" fn mc_chapters_make(dir: *const c_char, agent_id: *const c_char, program: *const c_char, utc_offset_secs: i64) -> *mut c_char {
+pub extern "C" fn mc_chapters_model() -> *mut c_char {
+    guard("mc_chapters_model", || cstr("{}".into()), || {
+        let m = &chapters::model::QWEN;
+        let mut value = serde_json::to_value(m).unwrap_or_default();
+        value["budget_tokens"] = m.part_budget_tokens().into();
+        cstr(value.to_string())
+    })
+}
+
+/// Asks the model for the answer to `prompt`: writes it, NUL-terminated, into `out` (`cap` bytes) and returns its
+/// length, or -1 when the model cannot run.
+pub type TitleFn = extern "C" fn(user: *mut c_void, prompt: *const c_char, out: *mut c_char, cap: usize) -> i64;
+
+struct CTitler {
+    ask: TitleFn,
+    user: *mut c_void,
+}
+
+impl chapters::Titler for CTitler {
+    fn answer(&mut self, prompt: &str) -> Result<String, String> {
+        let prompt = CString::new(prompt.replace('\0', "")).unwrap_or_default();
+        let mut out = vec![0u8; 4096];
+        let n = (self.ask)(self.user, prompt.as_ptr(), out.as_mut_ptr().cast(), out.len());
+        if n < 0 {
+            return Err("The chapters model could not run".into());
+        }
+        out.truncate((n as usize).min(out.len() - 1));
+        Ok(String::from_utf8_lossy(&out).into_owned())
+    }
+}
+
+/// Makes the chapters of a meeting with the model behind `ask` and saves them in the manifest and transcript;
+/// `budget_tokens` is how much transcript one call takes. Blocking: `{"ok": ""}` or `{"error": message}`.
+#[no_mangle]
+pub extern "C" fn mc_chapters_make(dir: *const c_char, budget_tokens: i64, ask: TitleFn, user: *mut c_void, utc_offset_secs: i64) -> *mut c_char {
     guard("mc_chapters_make", || cstr(ERROR_JSON.into()), || {
-        let Some(agent) = agent::by_id(&s(agent_id), path(program)) else { return cstr(r#"{"error":"Unknown agent"}"#.into()) };
-        result_json(chapters::make(&path(dir), &agent, utc_offset_secs).map(|_| String::new()))
+        let mut titler = CTitler { ask, user };
+        let budget = usize::try_from(budget_tokens).unwrap_or(0).max(1);
+        result_json(chapters::make(&path(dir), &mut titler, chapters::model::QWEN.name, budget, utc_offset_secs).map(|_| String::new()))
     })
 }
 

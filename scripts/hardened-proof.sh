@@ -1,9 +1,9 @@
 #!/bin/bash
 # Proves the features the hardened runtime could block, in a build signed the way a release is: the hardened runtime
 # flag and exactly the audio-input and camera entitlements (checked by scripts/check-entitlements.sh). Features: microphone, system audio
-# (the Core Audio process tap), camera, Shortcut and script actions, the coding agent (a stand-in program, not a real model),
+# (the Core Audio process tap), camera, Shortcut and script actions, chapters (the real model, downloaded into the scratch home),
 # model download and transcription (both over scratch data).
-#   scripts/hardened-proof.sh [log-folder]       FEATURES="actions agent" runs only some
+#   scripts/hardened-proof.sh [log-folder]       FEATURES="actions chapters" runs only some
 # The build is a copy with the HARDENED_PROOF hooks, a scratch bundle ID and an ad hoc signature, so the real app's settings
 # and permissions are never read or changed. It runs with a scratch home (HOME and CFFIXED_USER_HOME), and transcription
 # runs with --speakers 1 so the speaker model is not fetched. Microphone, system audio and
@@ -13,7 +13,7 @@ set -u
 cd "$(dirname "$0")/.."
 OUT="${1:-}"
 [ -z "$OUT" ] || mkdir -p "$OUT"
-FEATURES=${FEATURES:-"actions agent download transcription mic tap camera"}
+FEATURES=${FEATURES:-"actions chapters download transcription mic tap camera"}
 ID=io.github.jefkoslowski.meetingrecorder.hardenedproof
 xcodegen generate >/dev/null 2>&1
 log="${TMPDIR:-/tmp}/mr-hardened-build.log"

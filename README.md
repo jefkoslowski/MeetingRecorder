@@ -26,7 +26,7 @@ Meeting Recorder records your microphone and the audio your Mac plays, in the sa
 
 - **Both sides of the call.** Your microphones and the other people's audio are recorded as separate tracks, through a Core Audio process tap that leaves out the app itself.
 - **Transcripts on your Mac.** Whisper, Apple's speech engine or Parakeet turns the audio into words, with speakers and times. You edit the transcript in place.
-- **Chapters from your coding agent.** For meetings of three minutes or longer, Claude Code or Codex, if you have one installed, divides the transcript into chapters.
+- **Chapters made on your Mac.** For meetings of three minutes or longer, a small language model that runs only on your Mac divides the transcript into chapters. Nothing is sent anywhere, and a switch in Settings turns the automatic step off.
 - **A library that reads your folder.** Meetings live in `~/Documents/Meetings`; the app shows them in a sidebar and Finder changes appear at once.
 - **Menu bar, shortcuts and Siri.** Start, pause and stop from the menu bar, a compact panel or App Intents.
 
@@ -73,7 +73,7 @@ The recorder sends nothing. Recording, saving, the library and transcription all
 - **Speech and speaker models.** A speech model comes from Hugging Face when you start its download in Settings or in the recording window's banner, and also when a transcription needs a model that is not on your Mac yet. The speaker model is fetched from Hugging Face the same way, when speakers are needed and it is missing.
 - **Apple's speech assets.** The Apple engine downloads a language's speech assets from Apple when a transcription needs them and they are not installed.
 - **Update checks.** A release build checks shortly after it starts and then every 24 hours while it is open, and when you choose Check for Updates, for a newer version on GitHub Releases. A newer version's disk image is downloaded from GitHub Releases. You can turn the check off in Settings > Updates.
-- **Chapters.** When a transcript is finished for a meeting of 3 minutes or longer, and Claude Code or Codex is installed, the transcript text is sent automatically to the provider of that agent, through the agent, which runs on your Mac with every tool turned off. Without either agent nothing is sent, and there is no switch to turn this off other than removing the agent.
+- **The chapters model.** Chapters are made by a model that runs only on your Mac: the transcript is never sent anywhere, and making chapters uses no network. The model file (1.28 GB, Qwen3.5-2B from Hugging Face) is downloaded when you ask for it in Settings > Chapters.
 - **Support links.** Sponsors and Ko-fi open in your browser. Pix is drawn on your Mac and its code is copied to the clipboard; nothing is sent for it. The app sends nothing for any of them.
 
 ## Learn more
@@ -103,4 +103,4 @@ It is a native port of [omarchy-meeting-recorder](https://github.com/jankeesvw/o
 
 Meeting Recorder is a native macOS port of omarchy-meeting-recorder 1.9.0 by Jankees van Woezik (MIT). The folder naming and the `.meeting-recorder` manifest are the original's, byte for byte.
 
-Built with [FluidAudio](https://github.com/FluidInference/FluidAudio) for Parakeet and speaker diarization, [whisper.cpp](https://github.com/ggml-org/whisper.cpp) for the Whisper engine, and [Opus](https://opus-codec.org) for the Ogg Opus reader. Space Grotesk and Manrope (SIL Open Font License) are used in the brand. The reverse-engineering skill under `.claude/skills` is [morluto/rea](https://github.com/morluto/rea) (MIT).
+Built with [FluidAudio](https://github.com/FluidInference/FluidAudio) for Parakeet and speaker diarization, [whisper.cpp](https://github.com/ggml-org/whisper.cpp) for the Whisper engine, [llama.cpp](https://github.com/ggml-org/llama.cpp) for the chapters model, and [Opus](https://opus-codec.org) for the Ogg Opus reader. Space Grotesk and Manrope (SIL Open Font License) are used in the brand. The reverse-engineering skill under `.claude/skills` is [morluto/rea](https://github.com/morluto/rea) (MIT).

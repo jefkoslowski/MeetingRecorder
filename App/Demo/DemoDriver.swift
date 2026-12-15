@@ -107,7 +107,7 @@ final class DemoDriver {
 
     // MARK: Chapters
 
-    /// The call is under three minutes, so the real chapter step offers nothing and no agent runs. The demo writes the three
+    /// The call is under three minutes, so the real chapter step offers nothing and no model runs. The demo writes the three
     /// chapter titles itself, on lines of the real transcript, into the manifest the library reads.
     private func writeChapters(in folder: URL, transcript: URL) throws {
         let text = try String(contentsOf: transcript, encoding: .utf8)

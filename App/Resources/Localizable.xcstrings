@@ -430,17 +430,6 @@
         }
       }
     },
-    "After a transcript is done, meetings of 3 minutes or longer are divided into chapters by your coding agent. It runs with every tool turned off and only reads the transcript. Without an agent, the chapters control does not appear.": {
-      "extractionState": "manual",
-      "localizations": {
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Depois que a transcrição termina, as reuniões de 3 minutos ou mais são divididas em capítulos pelo seu agente de código. Ele roda com todas as ferramentas desligadas e só lê a transcrição. Sem um agente, o controle de capítulos não aparece."
-          }
-        }
-      }
-    },
     "After each transcript": {
       "extractionState": "manual",
       "localizations": {
@@ -789,17 +778,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Código ou nome, como th ou tailandês"
-          }
-        }
-      }
-    },
-    "Coding agent": {
-      "extractionState": "manual",
-      "localizations": {
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Agente de código"
           }
         }
       }
@@ -1552,17 +1530,6 @@
         }
       }
     },
-    "Making chapters with %@…": {
-      "extractionState": "manual",
-      "localizations": {
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Criando capítulos com %@…"
-          }
-        }
-      }
-    },
     "Meeting": {
       "extractionState": "manual",
       "localizations": {
@@ -1867,17 +1834,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Nenhuma fala foi reconhecida nesta reunião."
-          }
-        }
-      }
-    },
-    "No supported coding agent was found. Install Claude Code or Codex to make chapters.": {
-      "extractionState": "manual",
-      "localizations": {
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nenhum agente de código compatível foi encontrado. Instale o Claude Code ou o Codex para criar capítulos."
           }
         }
       }
@@ -4870,6 +4826,171 @@
           "stringUnit": {
             "state": "translated",
             "value": "Esta cópia foi compilada a partir do código-fonte e por isso nunca procura atualizações. As versões publicadas no GitHub procuram."
+          }
+        }
+      }
+    },
+    "Make chapters after each transcript": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Criar capítulos após cada transcrição"
+          }
+        }
+      }
+    },
+    "The chapters model is not on this Mac yet.": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O modelo de capítulos ainda não está neste Mac."
+          }
+        }
+      }
+    },
+    "The chapters model is downloading.": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O modelo de capítulos está sendo baixado."
+          }
+        }
+      }
+    },
+    "The chapters model could not be downloaded: %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível baixar o modelo de capítulos: %@"
+          }
+        }
+      }
+    },
+    "This Mac has too little memory to run the chapters model.": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este Mac tem pouca memória para rodar o modelo de capítulos."
+          }
+        }
+      }
+    },
+    "Downloading the chapters model": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Baixando o modelo de capítulos"
+          }
+        }
+      }
+    },
+    "Download the model (%@)": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Baixar o modelo (%@)"
+          }
+        }
+      }
+    },
+    "Meetings of 3 minutes or longer are divided into chapters by a small language model that runs only on this Mac. Making chapters never uses the network, and the transcript is never sent anywhere. The inspector's Make Chapters button works whether this is on or off.": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reuniões de 3 minutos ou mais são divididas em capítulos por um pequeno modelo de linguagem que roda só neste Mac. Criar capítulos nunca usa a rede, e a transcrição nunca é enviada a lugar nenhum. O botão Criar capítulos do inspetor funciona com esta opção ligada ou desligada."
+          }
+        }
+      }
+    },
+    "Making chapters…": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Criando capítulos…"
+          }
+        }
+      }
+    },
+    "The chapters model could not be loaded. Download it again from Settings.": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível carregar o modelo de capítulos. Baixe-o de novo em Ajustes."
+          }
+        }
+      }
+    },
+    "There is not enough memory to run the chapters model.": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não há memória suficiente para rodar o modelo de capítulos."
+          }
+        }
+      }
+    },
+    "Remove the model": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remover o modelo"
+          }
+        }
+      }
+    },
+    "Remove the chapters model?": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remover o modelo de capítulos?"
+          }
+        }
+      }
+    },
+    "The file is deleted from this Mac. Chapters can be made again after you download it again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O arquivo é apagado deste Mac. Os capítulos podem ser criados de novo depois que você baixar o modelo outra vez."
+          }
+        }
+      }
+    },
+    "Model": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modelo"
           }
         }
       }
