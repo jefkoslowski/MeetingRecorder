@@ -36,7 +36,7 @@
 @font-face{font-family:"Manrope";font-weight:700;font-style:normal;font-display:swap;src:url(fonts/manrope-700.woff2) format("woff2")}
 :root{--ink:#14162E;--paper:#F4F5FF;--text:#2A2C42;--mute:#4A4E6A;--wave:#4A52A0;--line:#D9DCEC;--card:#fff;--soft:#C9CEFF;--top:#33385C;--bottom:#0D0F24}
 *{box-sizing:border-box}
-html{scroll-behavior:smooth}
+html{scroll-behavior:smooth;scroll-padding-top:64px}
 body{margin:0;font-family:Manrope,-apple-system,BlinkMacSystemFont,sans-serif;color:var(--text);background:var(--paper);-webkit-font-smoothing:antialiased}
 a{color:inherit}
 img,video{max-width:100%;height:auto;min-width:0}
@@ -186,7 +186,7 @@ footer span{max-width:360px}
    <li><b>Speech and speaker models.</b> A speech model comes from Hugging Face when you start its download, and also when a transcription needs a model that is not on your Mac yet. The speaker model is fetched from Hugging Face the same way, when speakers are needed and it is missing.</li>
    <li><b>Apple's speech assets.</b> The Apple engine downloads a language's speech assets from Apple when a transcription needs them and they are not installed.</li>
    <li><b>Update checks.</b> A release build checks once a day, and when you choose Check for Updates, for a newer version on GitHub Releases. A newer version's disk image is downloaded from GitHub Releases. You can turn the check off in Settings.</li>
-   <li><b>Chapters.</b> When a transcript is finished for a meeting of three minutes or longer, and Claude Code or Codex is installed, the transcript text is sent to the provider of that agent, through the agent, which runs on your Mac with every tool turned off. Without either agent, nothing is sent.</li>
+   <li><b>Chapters.</b> When a transcript is finished for a meeting of three minutes or longer, and Claude Code or Codex is installed, the transcript text is sent automatically to the provider of that agent, through the agent, which runs on your Mac with every tool turned off. Without either agent, nothing is sent, and there is no switch to turn this off other than removing the agent.</li>
    <li><b>Support links.</b> GitHub Sponsors and Ko-fi open in your browser. The app sends nothing for them.</li>
   </ul>
  </div>
@@ -204,7 +204,7 @@ footer span{max-width:360px}
  </ol>
  <p class="note">With Homebrew, run <code>brew install --cask jefkoslowski/tap/meeting-recorder</code> and follow the first-open steps it prints.</p>
  <p class="note">If you prefer the Terminal, clear the download flag and then open Meeting Recorder from Applications: <code>xattr -dr com.apple.quarantine "/Applications/Meeting Recorder.app"</code></p>
- <p class="note">You only do this once. Later versions arrive inside the app.</p>
+ <p class="note">On macOS 15 and later, Control-click › Open does not bypass this check. You only do this once. Later versions arrive inside the app.</p>
 </div></section>
 
 <section id="support"><div class="wrap support">
