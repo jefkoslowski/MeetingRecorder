@@ -4,7 +4,7 @@ import Foundation
 /// Features the hardened runtime could block, run for scripts/hardened-proof.sh in a build signed with the release entitlements.
 /// Compiled only into that proof build (the HARDENED_PROOF flag); a release build has none of it.
 ///
-///     hardened-proof mic | tap | camera | actions | agent | download
+///     hardened-proof mic | tap | camera | actions | chapters | download
 ///
 /// Each prints one `proof <feature>: ok ...` line and exits 0, or prints why not and exits 1. Transcription needs no hook:
 /// the proof build's own `transcribe-file` command is the real path.
@@ -111,27 +111,34 @@ enum HardenedProof {
             let bad = Core.runFromStart(Core.Action(id: "proof-bad", name: "Failing", kind: .script, target: "echo broken >&2; exit 3", auto: false, start: true))
             guard case .failure = bad else { return fail(feature, "a failing script was reported as done") }
             return ok(feature, "script output returned, a failing script reported its error, /usr/bin/shortcuts listed \(names.count) shortcuts and a Shortcut action reported: \(shortcutError.localizedDescription)")
-        case "agent":
-            // A stand-in program takes the agent's place: it proves the app launches an outside program with the agent's
-            // arguments and reads its answer under the hardened runtime. A real model is not called.
-            let root = FileManager.default.temporaryDirectory.appendingPathComponent("hardened-proof-agent-\(UUID().uuidString)")
+        case "chapters":
+            // The real model: llama.cpp maps the model file and runs it on the GPU, which the hardened runtime could block.
+            // The model is downloaded into the scratch home first, as a user's first run does.
+            let root = FileManager.default.temporaryDirectory.appendingPathComponent("hardened-proof-chapters-\(UUID().uuidString)")
             defer { try? FileManager.default.removeItem(at: root) }
             let meeting = root.appendingPathComponent("202601011200 Weekly")
             try? FileManager.default.createDirectory(at: meeting, withIntermediateDirectories: true)
-            let manifest = "{\"title\":\"Weekly\",\"started_at\":1767268800,\"duration_secs\":240}"
-            let transcript = "# Weekly\n\n- **Duration:** 04:00\n\n## Transcript\n\n**[00:00] You:** Hello.\n\n**[01:05] Remote:** Prices next.\n\n**[03:10] You:** Bye.\n\n"
-            let program = root.appendingPathComponent("claude")
+            let manifest = "{\"title\":\"Weekly\",\"started_at\":1767268800,\"duration_secs\":600}"
+            var transcript = "# Weekly\n\n- **Duration:** 10:00\n\n## Transcript\n\n"
+            let lines = ["Good afternoon. My colleagues and I remain squarely focused on achieving our dual mandate.",
+                         "We decided to reduce our policy rate by one-half percentage point, to a range of 4.75 to 5 percent.",
+                         "The labor market has cooled from its formerly overheated state, and inflation has eased substantially."]
+            for i in 0..<20 { transcript += "**[\(Core.formatElapsed(i * 30))] \(i % 2 == 0 ? "Chair" : "Guest"):** \(lines[i % lines.count])\n\n" }
             do {
                 try manifest.write(to: meeting.appendingPathComponent("Weekly.meeting-recorder"), atomically: true, encoding: .utf8)
                 try transcript.write(to: meeting.appendingPathComponent("transcript.md"), atomically: true, encoding: .utf8)
-                try "#!/bin/sh\ncat >/dev/null\necho '[{\"start\":\"00:00\",\"title\":\"Hello\"},{\"start\":\"01:05\",\"title\":\"Prices\"}]'\n".write(to: program, atomically: true, encoding: .utf8)
-                try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: program.path)
-            } catch { return fail(feature, "could not set up the scratch meeting: \(error)") }
-            let made = Core.makeChapters(of: meeting, with: Core.Agent(id: "claude", name: "Claude Code", program: program.path))
+                try await ModelStore.download(Core.chaptersModel, progress: { _ in })
+            } catch { return fail(feature, "could not set up: \(error)") }
+            let file = ModelStore.path(of: Core.chaptersModel)
+            let made: Result<Void, Core.MeetingError>
+            do {
+                let titler = try LlamaTitler(file: file, contextTokens: Core.chaptersModel.contextTokens)
+                defer { titler.close() }
+                made = Core.makeChapters(of: meeting, titler: titler)
+            } catch { return fail(feature, "the model did not load: \(error.localizedDescription)") }
             guard case .success = made else { return fail(feature, "chapters were not made: \(made)") }
             let saved = (try? String(contentsOf: meeting.appendingPathComponent("transcript.md"), encoding: .utf8)) ?? ""
-            let real = Core.installedAgents().map(\.id).joined(separator: ",")
-            return saved.contains("- [01:05] Prices") ? ok(feature, "chapters saved; installed agents found: \(real.isEmpty ? "none" : real)") : fail(feature, "the chapter list is not in transcript.md")
+            return saved.contains("## Chapters\n\n- [00:00] ") ? ok(feature, "the \(Core.chaptersModel.name) model ran on this Mac and the chapter list is in transcript.md") : fail(feature, "the chapter list is not in transcript.md")
         case "download":
             guard let model = Core.whisperModels.min(by: { $0.sizeMB < $1.sizeMB }) else { return fail(feature, "no model is listed") }
             do { try await ModelStore.download(model, progress: { _ in }) } catch { return fail(feature, "\(model.name): \(error.localizedDescription)") }

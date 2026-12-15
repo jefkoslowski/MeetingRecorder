@@ -1,7 +1,13 @@
 import CryptoKit
 import Foundation
 
-/// The whisper models on disk and their download: a `.part` file that only takes the model's place when its SHA-256 is
+/// A model file the app downloads from a pinned address and checks against a pinned SHA-256.
+protocol DownloadableModel { var name: String { get }; var file: String { get }; var url: String { get }; var sha256: String { get } }
+
+extension Core.WhisperModel: DownloadableModel {}
+extension Core.ChaptersModel: DownloadableModel {}
+
+/// The whisper and chapters models on disk and their download: a `.part` file that only takes the model's place when its SHA-256 is
 /// the one pinned in the core, because the file is a model that native code is about to parse.
 enum ModelStore {
     enum DownloadError: LocalizedError {
@@ -21,11 +27,11 @@ enum ModelStore {
         AppPaths.applicationSupport.appendingPathComponent("Meeting Recorder/Models", isDirectory: true)
     }
 
-    static func path(of model: Core.WhisperModel) -> URL { directory.appendingPathComponent(model.file) }
-    static func isInstalled(_ model: Core.WhisperModel) -> Bool { FileManager.default.fileExists(atPath: path(of: model).path) }
+    static func path(of model: some DownloadableModel) -> URL { directory.appendingPathComponent(model.file) }
+    static func isInstalled(_ model: some DownloadableModel) -> Bool { FileManager.default.fileExists(atPath: path(of: model).path) }
 
     /// Downloads the model with progress (0...1). Cancelling the task removes the partial file.
-    static func download(_ model: Core.WhisperModel, progress: @escaping @Sendable (Double) -> Void) async throws {
+    static func download(_ model: some DownloadableModel, progress: @escaping @Sendable (Double) -> Void) async throws {
         #if DEMO_MODE
         // The demo's model folder links the person's installed model; a download would write into their own folder.
         throw DownloadError.failed("the demo does not download models")

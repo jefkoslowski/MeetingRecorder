@@ -40,7 +40,7 @@ the app explains how to allow it in System Settings.
 - Three engines turn the audio into words with times: whisper.cpp, Apple's SpeechAnalyzer, and Parakeet v3 (through
   FluidAudio). Choose one in Settings, Transcription. The whisper.cpp engine offers ten models, from tiny to large-v3,
   and uses large-v3-turbo unless you pick another.
-- A speech model is downloaded in two ways. You can start its download in Settings, Transcription, or from the banner in the
+- A speech model is downloaded in two ways (the chapters model is downloaded from Settings, Chapters). You can start its download in Settings, Transcription, or from the banner in the
   recording window. A transcription also downloads a missing model or the Apple language assets itself, the first time it needs
   them, with its size and progress shown. The speaker model is fetched the same way when speakers are worked out.
   Updates are the only other download.
@@ -50,13 +50,21 @@ the app explains how to allow it in System Settings.
 
 ## Chapters
 
-For meetings of 3 minutes or longer, your coding agent (Claude Code or Codex, as in the original) divides the
-transcript. This runs automatically as soon as a transcript is finished, whenever Claude Code or Codex is installed.
-The agent runs headless with every tool turned off, because the transcript is untrusted text. The transcript
-text goes to the provider of that agent, through the agent you installed, and nowhere else. There is no switch in
-Settings to stop it; without either agent, nothing is sent. Chapters show in the inspector, as headings in the
-transcript, as markers on the waveform (the title on hover) and as a `## Chapters` list at the top of `transcript.md`.
-Under 3 minutes, or without an agent, the Make Chapters control does not appear. Settings, Chapters chooses the agent.
+For meetings of 3 minutes or longer, a small language model (Qwen3.5-2B, Apache-2.0, 1.28 GB) divides the transcript. It
+runs only on your Mac, through llama.cpp on the GPU, and making chapters never uses the network: the transcript goes
+nowhere. The model is a file you download once, from Settings, Chapters, and the app checks it against a pinned SHA-256.
+The core cuts the transcript into consecutive parts of 5 minutes or one twelfth of the meeting, whichever is longer, and
+fewer when a part would not fit the model's context. It asks the model for one title of 2 to 6 words per part, cleans each
+title (markdown, numbering and quotes removed), joins neighbouring parts with the same title, joins a short last part to the
+one before it, and keeps at most 12 chapters. Each chapter starts at its part's first line. The titles are written in the
+language of the transcript. `chapters_by` in the manifest names the model.
+
+Settings, Chapters has a switch, Make chapters after each transcript, on by default. When it is on, chapters are made
+as soon as a transcript is finished. When it is off, none are, and the Make Chapters button in the inspector still works.
+When the model is not on your Mac, or the Mac has too little memory to run it, Settings says why in one sentence and the
+inspector shows no Make Chapters button. Chapters show in the inspector, as headings in the transcript, as markers on the
+waveform (the title on hover) and as a `## Chapters` list at the top of `transcript.md`. Under 3 minutes the button does
+not appear either.
 
 ## Actions
 
@@ -108,7 +116,7 @@ browser; Pix opens nothing. The app sends nothing. One reminder appears after 14
 
 ## Settings and languages
 
-Settings has four panes: Transcription (the engine and its models), Actions, Chapters (the coding agent) and Updates.
+Settings has four panes: Transcription (the engine and its models), Actions, Chapters (the switch and the chapters model) and Updates.
 Microphones and computer audio are chosen in the Recording options menu beside the Record button in the toolbar. The app is in English and Brazilian Portuguese.
 
 ## Accessibility

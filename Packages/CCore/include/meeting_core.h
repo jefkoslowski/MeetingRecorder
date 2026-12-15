@@ -83,12 +83,14 @@ size_t mc_block_peaks(const float *samples, size_t count, size_t per_peak, float
 void mc_peak_columns(const float *peaks, size_t count, double from, double to, float *out, size_t columns);
 // Plans a trimmed copy: {"staging","folder","files","start_us","duration_us"} or {"error": message}.
 char *mc_trim_prepare(const char *dir, int64_t start_us, int64_t until_us, const char *title, int64_t utc_offset_secs);
-// The coding agents that can be run without tools and are installed: [{"id","name","program"}].
-char *mc_agents(const char *home);
 // Whether a meeting of this many seconds gets chapters.
 bool mc_chapters_eligible(int64_t duration_secs);
-// Makes a meeting's chapters with an agent (blocking, minutes) and saves them in the manifest and transcript; {"ok": ""} or {"error": message}.
-char *mc_chapters_make(const char *dir, const char *agent_id, const char *program, int64_t utc_offset_secs);
+// The model chapters are made with: {"name","file","url","size_bytes","sha256","license","context_tokens","budget_tokens"}.
+char *mc_chapters_model(void);
+// Answers `prompt` with the model that runs on this Mac: writes the answer, NUL-terminated, into `out` (`cap` bytes) and returns its length, or -1 when the model cannot run.
+typedef int64_t (*MCTitleFn)(void *user, const char *prompt, char *out, size_t cap);
+// Makes a meeting's chapters, one title per part from `ask` (blocking), and saves them in the manifest and transcript; {"ok": ""} or {"error": message}.
+char *mc_chapters_make(const char *dir, int64_t budget_tokens, MCTitleFn ask, void *user, int64_t utc_offset_secs);
 // The saved actions: [{"id","name","kind","target","auto","start"}].
 char *mc_actions_load(const char *file);
 // Saves the actions; {"ok": ""} or {"error": message}.

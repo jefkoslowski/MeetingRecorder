@@ -3,7 +3,6 @@
 //! captures audio, encodes AAC/FLAC and draws the UI; it reaches this crate through `ffi`.
 
 pub mod actions;
-pub mod agent;
 pub mod chapters;
 pub mod diarize;
 pub mod export;

@@ -483,11 +483,11 @@ mod tests {
             parse_entries(file, &std::fs::read_to_string(path).unwrap()).unwrap().into_iter().map(|l| l.title).collect()
         };
         let external = titles("external.txt").join("|");
-        for name in ["FluidAudio 0.18.7", "NemoTextProcessing", "LuxTTS English G2P", "Kokoro ANE v3", "whisper.cpp and ggml", "libogg", "libopus", "opusfile"] {
+        for name in ["FluidAudio 0.18.7", "NemoTextProcessing", "LuxTTS English G2P", "Kokoro ANE v3", "whisper.cpp 1.9.6, llama.cpp b13335 and ggml", "libogg", "libopus", "opusfile"] {
             assert!(external.contains(name), "{name} is missing from external.txt");
         }
         let models = titles("models.txt").join("|");
-        for name in ["Whisper models", "Parakeet TDT 0.6B v3", "Nemotron 3 Diarization"] {
+        for name in ["Whisper models", "Parakeet TDT 0.6B v3", "Nemotron 3 Diarization", "Qwen3.5-2B"] {
             assert!(models.contains(name), "{name} is missing from models.txt");
         }
     }

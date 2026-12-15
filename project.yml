@@ -118,7 +118,7 @@ targets:
         GENERATE_INFOPLIST_FILE: NO
         ENABLE_USER_SCRIPT_SANDBOXING: NO
         OTHER_LDFLAGS: "-L$(SRCROOT)/core/target/universal -lmeeting_core -L$(SRCROOT)/build/whisper/lib -lwhisper_all -L$(SRCROOT)/build/opus/lib -lopusfile -lopus -logg -lc++ -framework Accelerate -framework Metal -framework MetalKit -Wl,-no_compact_unwind"
-        SWIFT_INCLUDE_PATHS: "$(SRCROOT)/Packages/CWhisper $(SRCROOT)/Packages/COpus"
+        SWIFT_INCLUDE_PATHS: "$(SRCROOT)/Packages/CLlama $(SRCROOT)/Packages/CWhisper $(SRCROOT)/Packages/COpus"
         OTHER_SWIFT_FLAGS: "-Xcc -I$(SRCROOT)/build/whisper/include -Xcc -I$(SRCROOT)/build/opus/include -Xcc -I$(SRCROOT)/build/opus/include/opus"
       configs:
         Demo:

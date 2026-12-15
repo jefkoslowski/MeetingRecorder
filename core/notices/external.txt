@@ -436,11 +436,11 @@ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 See the License for the specific language governing permissions and
 limitations under the License.
 
-@@@ whisper.cpp and ggml 1.9.6
+@@@ whisper.cpp 1.9.6, llama.cpp b13335 and ggml
 offered: MIT
 used: MIT
-source: https://github.com/ggml-org/whisper.cpp
-note: whisper.cpp runs the Whisper models, and ggml is the tensor library it is built on; both are built from this tag and carry this one license.
+source: https://github.com/ggml-org/llama.cpp
+note: whisper.cpp runs the Whisper models, llama.cpp runs the small language model that makes chapters, and ggml is the tensor library both are built on (one copy, from llama.cpp). All three are built from these tags and carry this one license; whisper.cpp is at https://github.com/ggml-org/whisper.cpp.
 
 MIT License
 

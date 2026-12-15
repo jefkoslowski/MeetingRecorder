@@ -8,6 +8,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @MainActor func applicationWillTerminate(_ notification: Notification) {
         TranscriptionWorker.terminateAll()
         WhisperEngine.releaseAll()
+        LlamaTitler.releaseAll()
     }
 
     @MainActor func applicationDidFinishLaunching(_ notification: Notification) {

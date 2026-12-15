@@ -14,8 +14,7 @@ The crate `meeting-core` builds a static library, `libmeeting_core.a`. It has no
 - `library`: folder scan, rename, speakers, trim and import staging; `waveform`: peaks
 - `webcam`: camera choice, and the `webcam.mp4` plan (parts joined, or padded with black)
 - `notes`: paragraphs, the lit one, next and previous
-- `agent`: runs Claude Code or Codex with every tool turned off
-- `chapters` and `actions`: the Shortcut and script runner, and the action list
+- `chapters`: splits a transcript into parts, asks a model for one title per part through a callback, and cleans, merges and caps them; the pinned chapters model; `actions`: the Shortcut and script runner, and the action list
 - `update`: the signed update list, version order, SHA-256 and bundle checks, the install gate, the signing line, and the helper script that swaps the app and rolls back
 - Release scripts: `scripts/make-dmg.sh` builds the universal app and `build/Meeting-Recorder.dmg` (no version in the name) in three modes: dry (ad hoc), `--sign` (own certificate, writes `feed.json` and `feed.json.sig`) and `--notarize` (dormant). `scripts/release-checks.sh` holds its refusals (version, lipo, resources, runtime flag, Authority) and `scripts/check-entitlements.sh` requires exactly audio-input and camera. `scripts/hardened-proof.sh` runs the features the hardened runtime could block. [docs/releasing.md](docs/releasing.md) is the whole release.
 

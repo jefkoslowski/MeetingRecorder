@@ -2,48 +2,101 @@ import AppKit
 import Foundation
 import Observation
 
-/// Makes a meeting's chapters with the coding agent the user chose. The agent runs with every tool off
-/// (see `core/src/agent.rs`), so a transcript cannot make it do anything but answer. With no agent
-/// installed, or a meeting under three minutes, there is nothing to offer and the interface leaves the control out.
+/// Makes a meeting's chapters with a small language model that runs on this Mac (see `core/src/chapters.rs`).
+/// The model is a file the user downloads once; making chapters never uses the network. Without the model, or for a
+/// meeting under three minutes, there is nothing to offer and the interface leaves the control out.
 @MainActor @Observable
 final class ChaptersService {
     static let shared = ChaptersService()
-    private static let key = "chaptersAgent"
+    /// Whether chapters are made by themselves after each transcript. On unless the user turned it off.
+    static let automaticKey = "chaptersAutomatic"
+    /// The model needs about this much memory beside the system; a Mac with less does not run it.
+    private static let minimumMemory: UInt64 = 4 << 30
 
-    private(set) var agents: [Core.Agent] = []
+    enum ModelState: Equatable {
+        case ready
+        case missing
+        case downloading(Double?)
+        case failed(String)
+    }
+
+    private(set) var modelState: ModelState = .missing
     private(set) var making: Set<URL> = []
     private(set) var lastError: String?
+    private var download: Task<Void, Never>?
 
-    /// The id of the agent the user picked in Settings; the first installed one until they pick.
-    var preferredID: String? {
-        didSet { UserDefaults.standard.set(preferredID, forKey: Self.key) }
+    init() { refresh() }
+
+    static var automatic: Bool { UserDefaults.standard.object(forKey: automaticKey) as? Bool ?? true }
+
+    /// The file is the size the core pins, so a half-written or replaced file does not count.
+    func refresh() {
+        if case .downloading = modelState { return }
+        let model = Core.chaptersModel
+        let size = (try? FileManager.default.attributesOfItem(atPath: ModelStore.path(of: model).path)[.size] as? Int64) ?? nil
+        modelState = size == model.sizeBytes ? .ready : .missing
     }
 
-    init() {
-        preferredID = UserDefaults.standard.string(forKey: Self.key)
-        refresh()
+    /// Why chapters cannot be made, in one sentence; nil when they can.
+    var unavailableReason: String? {
+        if ProcessInfo.processInfo.physicalMemory < Self.minimumMemory {
+            return String(localized: "This Mac has too little memory to run the chapters model.")
+        }
+        switch modelState {
+        case .ready: return nil
+        case .missing: return String(localized: "The chapters model is not on this Mac yet.")
+        case .downloading: return String(localized: "The chapters model is downloading.")
+        case .failed(let why): return String(localized: "The chapters model could not be downloaded: \(why)")
+        }
     }
 
-    var agent: Core.Agent? { agents.first { $0.id == preferredID } ?? agents.first }
-
-    /// An agent can be installed while the app runs, so this is read again whenever the app comes to the front.
-    func refresh() { agents = Core.installedAgents() }
+    var isAvailable: Bool { unavailableReason == nil }
 
     func isMaking(_ meeting: URL) -> Bool { making.contains(meeting.standardizedFileURL) }
 
     /// Whether the chapters control is offered for this meeting.
     func canMake(durationSecs: Int, hasTranscript: Bool) -> Bool {
-        agent != nil && hasTranscript && Core.chaptersEligible(durationSecs: durationSecs)
+        isAvailable && hasTranscript && Core.chaptersEligible(durationSecs: durationSecs)
     }
+
+    func startDownload() {
+        guard download == nil, !isAvailable else { return }
+        modelState = .downloading(0)
+        download = Task {
+            do {
+                try await ModelStore.download(Core.chaptersModel) { fraction in
+                    Task { @MainActor in ChaptersService.shared.modelState = .downloading(fraction) }
+                }
+                modelState = .ready
+            } catch is CancellationError {
+                modelState = .missing
+            } catch {
+                modelState = .failed(error.localizedDescription)
+            }
+            download = nil
+        }
+    }
+
+    func cancelDownload() { download?.cancel() }
 
     /// Makes the chapters, saves them in the meeting and returns whether they were made.
     @discardableResult
     func make(meeting: URL) async -> Bool {
         let key = meeting.standardizedFileURL
-        guard let agent, !making.contains(key) else { return false }
+        guard isAvailable, !making.contains(key) else { return false }
         making.insert(key)
         lastError = nil
-        let result = await Task.detached(priority: .utility) { Core.makeChapters(of: key, with: agent) }.value
+        let model = Core.chaptersModel
+        let file = ModelStore.path(of: model)
+        let result = await Task.detached(priority: .utility) { () -> Result<Void, Core.MeetingError> in
+            do {
+                let titler = try LlamaTitler(file: file, contextTokens: model.contextTokens)
+                defer { titler.close() }
+                return Core.makeChapters(of: key, titler: titler)
+            } catch {
+                return .failure(Core.MeetingError(message: error.localizedDescription))
+            }
+        }.value
         making.remove(key)
         switch result {
         case .success:
@@ -127,8 +180,8 @@ final class ActionsStore {
     }
 }
 
-/// What follows a finished transcription: chapters when an agent can make them, then the automatic actions,
-/// so those see the chapters.
+/// What follows a finished transcription: chapters when the switch in Settings is on and the model can make them,
+/// then the automatic actions, so those see the chapters.
 enum AfterTranscript {
     @MainActor
     static func run(meeting: URL) async {
@@ -136,7 +189,7 @@ enum AfterTranscript {
         let hasTranscript = FileManager.default.fileExists(atPath: meeting.appendingPathComponent("transcript.md").path)
         guard hasTranscript else { return }
         let duration = Core.openMeeting(meeting)?.manifest.durationSecs ?? 0
-        if chapters.canMake(durationSecs: duration, hasTranscript: true) { await chapters.make(meeting: meeting) }
+        if ChaptersService.automatic, chapters.canMake(durationSecs: duration, hasTranscript: true) { await chapters.make(meeting: meeting) }
         await ActionsStore.shared.runAutomatic(on: meeting)
     }
 }
