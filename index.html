@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Meeting Recorder — Record meetings. Keep them on your Mac.</title>
+<meta name="description" content="Meeting Recorder records a meeting on your Mac and keeps the audio, transcript and chapters there. Free and open source. Requires macOS 26 or later.">
+<meta property="og:title" content="Meeting Recorder — Record meetings. Keep them on your Mac.">
+<meta property="og:description" content="A native meeting recorder for macOS. Recordings and transcripts stay on your Mac.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Meeting Recorder">
+<meta property="og:url" content="https://jefkoslowski.github.io/MeetingRecorder/">
+<meta property="og:image" content="https://jefkoslowski.github.io/MeetingRecorder/share.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Meeting Recorder logo and the line Record meetings. Keep them on your Mac.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Meeting Recorder — Record meetings. Keep them on your Mac.">
+<meta name="twitter:description" content="A native meeting recorder for macOS. Recordings and transcripts stay on your Mac.">
+<meta name="twitter:image" content="https://jefkoslowski.github.io/MeetingRecorder/share.png">
+<meta name="twitter:image:alt" content="Meeting Recorder logo and the line Record meetings. Keep them on your Mac.">
+<link rel="canonical" href="https://jefkoslowski.github.io/MeetingRecorder/">
+<meta name="theme-color" content="#14162E">
+<link rel="icon" type="image/svg+xml" href="icon.svg">
+<link rel="icon" href="favicon.ico" sizes="32x32">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preload" href="fonts/space-grotesk-700.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/manrope-400.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+@font-face{font-family:"Space Grotesk";font-weight:500;font-style:normal;font-display:swap;src:url(fonts/space-grotesk-500.woff2) format("woff2")}
+@font-face{font-family:"Space Grotesk";font-weight:700;font-style:normal;font-display:swap;src:url(fonts/space-grotesk-700.woff2) format("woff2")}
+@font-face{font-family:"Manrope";font-weight:400;font-style:normal;font-display:swap;src:url(fonts/manrope-400.woff2) format("woff2")}
+@font-face{font-family:"Manrope";font-weight:500;font-style:normal;font-display:swap;src:url(fonts/manrope-500.woff2) format("woff2")}
+@font-face{font-family:"Manrope";font-weight:600;font-style:normal;font-display:swap;src:url(fonts/manrope-600.woff2) format("woff2")}
+@font-face{font-family:"Manrope";font-weight:700;font-style:normal;font-display:swap;src:url(fonts/manrope-700.woff2) format("woff2")}
+:root{--ink:#14162E;--paper:#F4F5FF;--text:#2A2C42;--mute:#4A4E6A;--wave:#4A52A0;--line:#D9DCEC;--card:#fff;--soft:#C9CEFF;--top:#33385C;--bottom:#0D0F24}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;font-family:Manrope,-apple-system,BlinkMacSystemFont,sans-serif;color:var(--text);background:var(--paper);-webkit-font-smoothing:antialiased}
+a{color:inherit}
+img,video{max-width:100%;height:auto;min-width:0}
+.wrap{max-width:1080px;margin:0 auto;padding:0 28px}
+.wrap>*{min-width:0}
+.display{font-family:"Space Grotesk",Manrope,sans-serif}
+
+nav{position:sticky;top:0;z-index:10;background:var(--ink);border-bottom:1px solid rgba(244,245,255,.08)}
+nav .wrap{display:flex;align-items:center;justify-content:space-between;height:64px;gap:16px}
+.brand{display:flex;align-items:center;gap:10px;text-decoration:none;color:#F4F5FF;font-family:"Space Grotesk",sans-serif;font-weight:700;font-size:18px;letter-spacing:-.02em}
+.brand img{width:32px;height:32px;border-radius:8px}
+nav ul{display:flex;gap:22px;list-style:none;margin:0;padding:0;font-size:15px;font-weight:600}
+nav ul a{color:var(--soft);text-decoration:none}
+nav ul a:hover{color:#F4F5FF}
+.menu{display:none;background:transparent;border:1px solid rgba(244,245,255,.35);border-radius:10px;color:#F4F5FF;font:600 15px Manrope,sans-serif;padding:8px 14px;cursor:pointer}
+a:focus-visible,button:focus-visible{outline:2px solid var(--soft);outline-offset:3px}
+
+.hero{background:linear-gradient(180deg,var(--top) 0%,var(--bottom) 100%);color:#F4F5FF}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:48px;align-items:center;padding-top:72px;padding-bottom:80px}
+.logo{width:100%;max-width:460px;height:auto;display:block;margin:0 0 22px}
+h1{font-family:"Space Grotesk",sans-serif;font-weight:700;font-size:clamp(36px,5vw,58px);line-height:1.02;letter-spacing:-.03em;margin:0 0 18px;color:#F4F5FF}
+.lede{font-size:18px;line-height:1.55;color:var(--soft);max-width:540px;margin:0 0 28px}
+.lede b{color:#F4F5FF;font-weight:700}
+.cta{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;padding:13px 20px;border-radius:999px;font-weight:700;font-size:15.5px;text-decoration:none;line-height:1.2}
+.btn svg{width:18px;height:18px;flex:none}
+.btn.primary{background:#F4F5FF;color:var(--ink)}
+.btn.ghost{border:1px solid rgba(244,245,255,.4);color:#F4F5FF}
+.btn.ink{background:var(--ink);color:#F4F5FF}
+.btn.line{border:1px solid var(--line);color:var(--ink)}
+.hint{margin:22px 0 0;font-size:15px;line-height:1.5;color:var(--soft);max-width:540px}
+.wave{display:flex;align-items:flex-end;justify-content:center;gap:14px;height:280px}
+.wave span{display:block;width:22px;height:var(--h);border-radius:999px;background:#F4F5FF}
+
+section{padding:88px 0}
+.kicker{font-family:"Space Grotesk",sans-serif;font-weight:700;font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:var(--wave);margin:0 0 12px}
+h2{font-family:"Space Grotesk",sans-serif;font-weight:700;font-size:clamp(30px,4vw,44px);letter-spacing:-.025em;line-height:1.08;margin:0 0 14px;color:var(--ink)}
+.sub{font-size:18px;line-height:1.55;color:var(--mute);max-width:640px;margin:0}
+.beats{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:40px}
+.beat{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:22px}
+.beat b{display:block;font-family:"Space Grotesk",sans-serif;font-size:20px;color:var(--ink);margin-bottom:8px}
+.beat p{margin:0;font-size:15.5px;line-height:1.55;color:var(--mute)}
+
+.shot{display:block;width:100%;max-width:800px;height:auto;margin:36px auto 0;border-radius:20px;background:var(--ink)}
+
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:40px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:24px}
+.card h3{font-family:"Space Grotesk",sans-serif;font-size:20px;margin:0 0 8px;color:var(--ink);letter-spacing:-.02em}
+.card p{margin:0;font-size:15.5px;line-height:1.55;color:var(--mute)}
+.privacy{max-width:760px;margin:36px 0 0;font-size:16px;line-height:1.6;color:var(--text)}
+.privacy ul{margin:12px 0 0;padding:0 0 0 1.2em}
+.privacy li{margin:8px 0}
+.privacy b{color:var(--ink)}
+
+.steps{counter-reset:s;list-style:none;margin:32px 0 0;padding:0;display:grid;gap:12px;max-width:760px}
+.steps li{counter-increment:s;display:flex;gap:16px;align-items:flex-start;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px 18px;font-size:16.5px;line-height:1.5;color:var(--text)}
+.steps li::before{content:counter(s);flex:none;width:30px;height:30px;border-radius:9px;background:var(--ink);color:#F4F5FF;display:flex;align-items:center;justify-content:center;font-family:"Space Grotesk",sans-serif;font-weight:700}
+.note{max-width:760px;font-size:15.5px;line-height:1.55;color:var(--mute);margin:18px 0 0}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.92em;background:#E7E9F8;color:var(--ink);padding:2px 6px;border-radius:6px;overflow-wrap:anywhere}
+
+.support{display:grid;grid-template-columns:1.2fr .8fr;gap:36px;align-items:center}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:28px;display:flex;flex-direction:column;gap:12px}
+.panel .btn{width:100%}
+
+footer{background:var(--ink);color:var(--soft);font-size:14px;line-height:1.5;padding:36px 0}
+footer a{color:var(--soft);text-decoration:underline;text-underline-offset:3px}
+footer .wrap{display:flex;justify-content:space-between;align-items:flex-start;gap:18px 28px;flex-wrap:wrap}
+footer span{max-width:360px}
+
+@media (max-width:900px){
+ .wrap{padding:0 20px}
+ .cta{flex-direction:column;align-items:stretch}
+ .cta .btn{width:100%}
+ .menu{display:block}
+ nav ul{display:none;position:absolute;top:64px;left:0;right:0;flex-direction:column;gap:0;padding:6px 20px 16px;background:var(--ink);border-bottom:1px solid rgba(244,245,255,.08)}
+ nav.open ul{display:flex}
+ nav ul a{display:block;padding:12px 0;font-size:17px}
+ .hero .wrap{grid-template-columns:minmax(0,1fr);padding-top:48px;padding-bottom:56px;gap:28px}
+ .wave{height:140px;gap:10px}
+ .wave span{width:14px}
+ .beats,.grid,.support{grid-template-columns:1fr}
+ section{padding:64px 0}
+ .shot{border-radius:14px}
+}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+
+<nav><div class="wrap">
+ <a class="brand" href="#top"><img src="icon.svg" alt="" width="32" height="32">Meeting Recorder</a>
+ <button class="menu" type="button" aria-expanded="false" aria-controls="site-menu">Menu</button>
+ <ul id="site-menu">
+  <li><a href="#how">How it works</a></li>
+  <li><a href="#features">Features</a></li>
+  <li><a href="#install">Install</a></li>
+  <li><a href="#support">Support</a></li>
+  <li><a href="https://github.com/jefkoslowski/MeetingRecorder">GitHub</a></li>
+ </ul>
+</div></nav>
+
+<header class="hero" id="top"><div class="wrap">
+ <div>
+  <img class="logo" src="logo-dark.svg" alt="Meeting Recorder" width="460" height="63">
+  <h1>Record meetings. Keep them on your Mac.</h1>
+  <p class="lede">Meeting Recorder records your microphone and the audio your Mac plays, then turns the meeting into a transcript with speakers and chapters. <b>The recording stays in a folder on your Mac.</b></p>
+  <div class="cta">
+   <a class="btn primary" href="https://github.com/jefkoslowski/MeetingRecorder/releases/latest/download/Meeting-Recorder.dmg"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0-5-5m5 5 5-5M5 21h14"/></svg>Download for macOS</a>
+   <a class="btn ghost" href="https://github.com/jefkoslowski/MeetingRecorder"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5a11.5 11.5 0 0 0-3.64 22.42c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.37-3.88-1.37-.52-1.33-1.28-1.69-1.28-1.69-1.05-.71.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.41-2.69 5.38-5.26 5.67.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .5Z"/></svg>View on GitHub</a>
+  </div>
+  <p class="hint">Free and open source · Requires macOS 26 or later on Apple silicon or Intel</p>
+ </div>
+ <div class="wave" aria-hidden="true">
+  <span style="--h:21%"></span><span style="--h:48%"></span><span style="--h:76%"></span><span style="--h:100%"></span><span style="--h:67%"></span><span style="--h:43%"></span><span style="--h:24%"></span>
+ </div>
+</div></header>
+
+<section id="how"><div class="wrap">
+ <p class="kicker">How it works</p>
+ <h2>Record. Transcribe. Keep the folder.</h2>
+ <p class="sub">Meeting Recorder is a native Mac app. It does not join the call, and it does not upload the recording.</p>
+ <div class="beats">
+  <div class="beat"><b>Record both sides</b><p>Your microphone and the audio your Mac plays are saved as separate tracks, through a Core Audio process tap that leaves the app itself out.</p></div>
+  <div class="beat"><b>Transcribe on the Mac</b><p>Whisper, Apple's speech engine or Parakeet turns the audio into words, with speakers and times. You can edit the transcript in place.</p></div>
+  <div class="beat"><b>Keep it on your Mac</b><p>Each meeting is a folder in Documents, under Meetings. The library reads that folder, and Finder changes show up at once.</p></div>
+ </div>
+ <video class="shot" id="demo-video" width="800" height="600" autoplay muted loop playsinline preload="metadata" poster="demo-poster.png" aria-label="Meeting Recorder started from the menu bar, a transcript with speakers and chapters, and a click on a line that plays from it"><source src="demo.mp4" type="video/mp4"></video>
+</div></section>
+
+<section id="features" style="padding-top:0"><div class="wrap">
+ <p class="kicker">Features</p>
+ <h2>What the app does.</h2>
+ <p class="sub">Each of these is in the app. Nothing here is a plan for a later version.</p>
+ <div class="grid">
+  <div class="card"><h3>Both sides of the call</h3><p>One or several microphones, and the audio the Mac plays, as separate tracks. The tap follows the default output device and excludes Meeting Recorder.</p></div>
+  <div class="card"><h3>Transcripts on your Mac</h3><p>Choose Whisper, Apple's speech engine or Parakeet. Speakers are labelled, and you can edit a line, find text, or play from a line.</p></div>
+  <div class="card"><h3>Chapters</h3><p>For a meeting of three minutes or longer, Claude Code or Codex, if you have one installed, divides the transcript into chapters. The agent runs with every tool off.</p></div>
+  <div class="card"><h3>A library of your folder</h3><p>Meetings live in ~/Documents/Meetings. The sidebar lists them by day. Rename a meeting and the folder follows.</p></div>
+  <div class="card"><h3>Menu bar and Siri</h3><p>Start, pause and stop from the menu bar, a compact panel, or Shortcuts, Spotlight and Siri.</p></div>
+  <div class="card"><h3>Optional camera</h3><p>A meeting can keep a silent webcam.mp4 beside the audio. It needs camera permission, and it is cut with the meeting when you trim.</p></div>
+  <div class="card"><h3>Trim, and keep the original</h3><p>Drag across the waveform and save the selection as a new meeting. The original meeting is left untouched.</p></div>
+  <div class="card"><h3>Updates that can roll back</h3><p>A signed update installs itself, and the old version returns if the new one does not start within 60 seconds. Turn checks off in Settings.</p></div>
+  <div class="card"><h3>English and Brazilian Portuguese</h3><p>The app follows the language of your Mac. The download is one universal disk image, for Apple silicon and Intel.</p></div>
+ </div>
+ <div class="privacy" id="privacy"><b>Privacy.</b> The recorder sends nothing. Recording, saving, the library and transcription run on your Mac, and the app holds no account. Meeting Recorder uses the network for these things only:
+  <ul>
+   <li><b>Speech and speaker models.</b> A speech model comes from Hugging Face when you start its download, and also when a transcription needs a model that is not on your Mac yet. The speaker model is fetched from Hugging Face the same way, when speakers are needed and it is missing.</li>
+   <li><b>Apple's speech assets.</b> The Apple engine downloads a language's speech assets from Apple when a transcription needs them and they are not installed.</li>
+   <li><b>Update checks.</b> A release build checks once a day, and when you choose Check for Updates, for a newer version on GitHub Releases. A newer version's disk image is downloaded from GitHub Releases. You can turn the check off in Settings.</li>
+   <li><b>Chapters.</b> When a transcript is finished for a meeting of three minutes or longer, and Claude Code or Codex is installed, the transcript text is sent to the provider of that agent, through the agent, which runs on your Mac with every tool turned off. Without either agent, nothing is sent.</li>
+   <li><b>Support links.</b> GitHub Sponsors and Ko-fi open in your browser. The app sends nothing for them.</li>
+  </ul>
+ </div>
+</div></section>
+
+<section id="install"><div class="wrap">
+ <p class="kicker">Install</p>
+ <h2>Download, then open it once the long way.</h2>
+ <p class="sub">Meeting Recorder requires macOS 26 or later on an Apple silicon or Intel Mac. The download is signed by the developer and is not notarized by Apple, so macOS asks you to allow it the first time.</p>
+ <ol class="steps">
+  <li><span>Download <a href="https://github.com/jefkoslowski/MeetingRecorder/releases/latest/download/Meeting-Recorder.dmg">Meeting-Recorder.dmg</a> and drag Meeting Recorder to Applications.</span></li>
+  <li><span>Open Meeting Recorder. macOS says it could not verify the app. Click <b>Done</b>.</span></li>
+  <li><span>Open <b>System Settings &gt; Privacy &amp; Security</b>, scroll to Security and click <b>Open Anyway</b>. Enter your Mac password or use Touch ID if macOS asks.</span></li>
+  <li><span>On the next warning, click <b>Open Anyway</b> again. Then follow the short first-run setup.</span></li>
+ </ol>
+ <p class="note">With Homebrew, run <code>brew install --cask jefkoslowski/tap/meeting-recorder</code> and follow the first-open steps it prints.</p>
+ <p class="note">If you prefer the Terminal, clear the download flag and then open Meeting Recorder from Applications: <code>xattr -dr com.apple.quarantine "/Applications/Meeting Recorder.app"</code></p>
+ <p class="note">You only do this once. Later versions arrive inside the app.</p>
+</div></section>
+
+<section id="support"><div class="wrap support">
+ <div>
+  <p class="kicker">Support</p>
+  <h2>Free, and open source.</h2>
+  <p class="sub">Meeting Recorder is free. If it saves you time every week, consider sponsoring its development, or give once.</p>
+ </div>
+ <div class="panel">
+  <a class="btn ink" href="https://github.com/sponsors/jefkoslowski">Sponsor on GitHub</a>
+  <a class="btn line" href="https://ko-fi.com/jefkoslowski">Give once on Ko-fi</a>
+  <a class="btn line" href="https://github.com/jefkoslowski/MeetingRecorder/releases/latest/download/Meeting-Recorder.dmg">Download for macOS</a>
+ </div>
+</div></section>
+
+<footer><div class="wrap">
+ <span>© 2026 Jeferson Koslowski. Open source under the <a href="https://github.com/jefkoslowski/MeetingRecorder/blob/main/LICENSE">GPL-3.0 license</a>.</span>
+ <span><a href="https://github.com/jefkoslowski/MeetingRecorder/releases/latest">Version 0.1.0</a> · <a href="https://github.com/jefkoslowski/MeetingRecorder/blob/main/CHANGELOG.md">Changelog</a> · <a href="https://github.com/jefkoslowski/MeetingRecorder/issues">Issues</a> · <a href="#privacy">Privacy</a></span>
+ <span>Based on omarchy-meeting-recorder by Jankees van Woezik; not affiliated with it.</span>
+</div></footer>
+
+<script>
+(function(){var nav=document.querySelector('nav'),b=nav.querySelector('.menu');
+ function set(o){nav.classList.toggle('open',o);b.setAttribute('aria-expanded',o?'true':'false')}
+ b.addEventListener('click',function(){set(!nav.classList.contains('open'))});
+ nav.querySelectorAll('ul a').forEach(function(a){a.addEventListener('click',function(){set(false)})});
+ document.addEventListener('keydown',function(e){if(e.key==='Escape')set(false)});
+})();
+(function(){var v=document.getElementById('demo-video');
+ if(window.matchMedia('(prefers-reduced-motion: reduce)').matches){v.removeAttribute('autoplay');v.removeAttribute('loop');v.pause();v.controls=true}
+})();
+</script>
+</body>
+</html>
