@@ -47,7 +47,7 @@ private struct UpdatesSettings: View {
                 }
             } footer: {
                 Text(updater.isConfigured
-                     ? "Meeting Recorder asks GitHub once a day whether a newer version exists. It sends nothing about you, checks the update's signature before installing, and never installs during a recording or a transcription."
+                     ? "Meeting Recorder checks GitHub for a newer version shortly after it starts and then every 24 hours while it is open. It sends nothing about you, checks the update's signature before installing, and never installs during a recording or a transcription."
                      : "This copy was built from source, so it never looks for updates. Release builds from GitHub do.")
             }
         }

@@ -13,7 +13,7 @@ struct OnboardingView: View {
                 .accessibilityHidden(true)
             VStack(spacing: 8) {
                 Text("Welcome to Meeting Recorder").font(.title.bold()).multilineTextAlignment(.center)
-                Text("It records your microphone and the audio your Mac plays as two separate tracks, and saves them in your Documents folder. Everything stays on this Mac.")
+                Text("Your microphone and the audio your Mac plays are recorded as separate tracks and saved in your Documents folder. Everything stays on this Mac.")
                     .foregroundStyle(.secondary).multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
             }

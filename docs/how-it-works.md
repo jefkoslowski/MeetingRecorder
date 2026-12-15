@@ -92,7 +92,7 @@ description alone.
 
 ## Updates
 
-A release build checks for a newer version once a day and when you choose Check for Updates. The switch is in
+A release build checks GitHub for a newer version shortly after it starts and then every 24 hours while it is open, and when you choose Check for Updates. The switch is in
 Settings, Updates, and is on by default. A build from source has no update address and never checks.
 
 The update list (`feed.json`, with `feed.json.sig` beside it) names one stable version, its disk image address and the

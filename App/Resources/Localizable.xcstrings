@@ -1365,13 +1365,13 @@
         }
       }
     },
-    "It records your microphone and the audio your Mac plays as two separate tracks, and saves them in your Documents folder. Everything stays on this Mac.": {
+    "Your microphone and the audio your Mac plays are recorded as separate tracks and saved in your Documents folder. Everything stays on this Mac.": {
       "extractionState": "manual",
       "localizations": {
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ele grava seu microfone e o áudio que o Mac reproduz em duas faixas separadas e salva na pasta Documentos. Tudo fica neste Mac."
+            "value": "Seu microfone e o áudio que o Mac reproduz são gravados em faixas separadas e salvos na pasta Documentos. Tudo fica neste Mac."
           }
         }
       }
@@ -4852,13 +4852,13 @@
         }
       }
     },
-    "Meeting Recorder asks GitHub once a day whether a newer version exists. It sends nothing about you, checks the update's signature before installing, and never installs during a recording or a transcription.": {
+    "Meeting Recorder checks GitHub for a newer version shortly after it starts and then every 24 hours while it is open. It sends nothing about you, checks the update's signature before installing, and never installs during a recording or a transcription.": {
       "extractionState": "manual",
       "localizations": {
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "O Meeting Recorder pergunta ao GitHub uma vez por dia se existe uma versão mais nova. Ele não envia nada sobre você, confere a assinatura da atualização antes de instalar e nunca instala durante uma gravação ou uma transcrição."
+            "value": "O Meeting Recorder procura uma versão mais nova no GitHub logo depois de abrir e depois a cada 24 horas enquanto está aberto. Ele não envia nada sobre você, confere a assinatura da atualização antes de instalar e nunca instala durante uma gravação ou uma transcrição."
           }
         }
       }

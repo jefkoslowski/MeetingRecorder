@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The app's own words match what it does. The Updates footer in Settings says Meeting Recorder checks GitHub for a newer version shortly after it starts and then every 24 hours while it is open (it said once a day), and the welcome sheet says the microphone and the Mac's audio are recorded as separate tracks. The Brazilian Portuguese texts and `docs/how-it-works.md` say the same.
 - A recording keeps its last few milliseconds of audio. Converting a device's audio to 48 kHz holds some frames back, up to about 10 ms, and those frames were lost when the recording stopped; each input now hands them to its track before the file closes.
 
 ## [0.1.0] - 2026-12-14
