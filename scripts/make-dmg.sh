@@ -190,7 +190,10 @@ ln -s /Applications "$stage/Applications"
 dmg=build/Meeting-Recorder.dmg
 rm -f "$dmg"
 if [ -n "${MEETING_RECORDER_PLAIN_DMG:-}" ]; then
-  hdiutil create -volname "Meeting Recorder" -srcfolder "$stage" -format UDZO -ov "$dmg" >/dev/null
+  # Left to size the image itself, hdiutil made one too small for the universal app on an Intel Mac ("No space left on
+  # device" with over 100 GiB free on the disk), so the volume is HFS+ with an explicit size, as in dmg-layout.sh.
+  SIZE_MB=$(( $(du -sm "$stage" | cut -f1) + 20 ))
+  hdiutil create -volname "Meeting Recorder" -srcfolder "$stage" -fs HFS+ -size "${SIZE_MB}m" -format UDZO -ov "$dmg" >/dev/null
 else
   # The window layout (background, icon positions) is written by Finder into the volume's .DS_Store, so the image is
   # built read-write, laid out, then converted to the compressed read-only one that ships.
