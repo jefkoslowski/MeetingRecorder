@@ -12,6 +12,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @MainActor func applicationDidFinishLaunching(_ notification: Notification) {
         TranscriptionHub.shared.engine = LocalTranscriptionEngine()
+        TranscriptionHub.shared.afterTranscript = { await AfterTranscript.run(meeting: $0) }
         #if DEMO_MODE
         // The reminder and the updater would write to the real Application Support folder and reach the network.
         DemoDriver.shared.start()

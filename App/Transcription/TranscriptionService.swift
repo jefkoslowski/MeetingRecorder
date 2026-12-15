@@ -26,6 +26,7 @@ final class TranscriptionService {
     var pendingImports: [URL] = []
 
     private var task: Task<Void, Never>?
+    private let ledger = RunLedger()
     private var activity: NSObjectProtocol?
     private let settings = TranscriptionSettings.shared
 
@@ -76,21 +77,7 @@ final class TranscriptionService {
     /// Returns once the meeting's transcription, chapters and automatic actions are done. Throws, with a message
     /// for the person, when it failed, was stopped, or was never started for this folder.
     func waitUntilDone(_ meeting: URL) async throws {
-        let key = meeting.standardizedFileURL
-        let ours = folder?.standardizedFileURL == key
-        if ours, let task { await task.value }
-        var finished: WaitOutcome.Finished?
-        if ours {
-            switch state {
-            case .finished: finished = .finished
-            case .failed(let message): finished = .failed(message)
-            case .idle, .running: finished = .stopped
-            }
-        }
-        let onDisk = FileManager.default.fileExists(atPath: key.appendingPathComponent("transcript.md").path)
-        if case .failed(let message) = WaitOutcome.resolve(finished: finished, transcriptOnDisk: onDisk) {
-            throw TranscriptionError.failed(message)
-        }
+        if case .failed(let message) = await ledger.wait(for: meeting) { throw TranscriptionError.failed(message) }
     }
 
     func dismiss() {
@@ -103,7 +90,9 @@ final class TranscriptionService {
         meetingName = name
         self.folder = folder
         begin()
-        task = Task { [weak self] in await self?.execute(folder: folder, sources: sources, language: language, speakers: speakers) }
+        let run = Task { [weak self] in await self?.execute(folder: folder, sources: sources, language: language, speakers: speakers) }
+        task = run
+        ledger.begin(folder, task: run)
     }
 
     private func begin() {
@@ -121,6 +110,10 @@ final class TranscriptionService {
     }
 
     private func execute(folder: URL, sources: Core.Sources, language: String, speakers: Int) async {
+        let mine = task
+        let myActivity = activity
+        if let mine { ledger.begin(folder, task: mine) }
+        var outcome = WaitOutcome.Finished.stopped
         let engine = settings.engine
         let model = settings.whisperModelInfo
         let label = settings.modelLabel
@@ -135,14 +128,18 @@ final class TranscriptionService {
             state = .finished
             progress = 1
             await AfterTranscript.run(meeting: folder)
+            outcome = .finished
         } catch is CancellationError {
             cancelled()
         } catch TranscriptionError.cancelled {
             cancelled()
         } catch {
+            outcome = .failed(error.localizedDescription)
             fail(error.localizedDescription)
         }
-        end()
+        ledger.finish(folder, outcome)
+        // Another transcription may have started while chapters and actions ran; it owns the task and the wake lock now.
+        if task == mine { end() } else if let myActivity { ProcessInfo.processInfo.endActivity(myActivity) }
     }
 
     private func cancelled() {

@@ -24,7 +24,7 @@ final class TranscriptionHub {
 
     var engine: (any TranscriptionEngine)?
     /// What runs once a transcript is written. The one place it runs for Shortcuts, so the engine must not repeat it.
-    var afterTranscript: @MainActor (URL) async -> Void = { await AfterTranscript.run(meeting: $0) }
+    var afterTranscript: @MainActor (URL) async -> Void = { _ in }
     private(set) var running: [URL: Task<Void, Never>] = [:]
     private(set) var lastError: String?
     private var idleWaiters: [() -> Void] = []

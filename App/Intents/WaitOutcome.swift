@@ -19,3 +19,34 @@ enum WaitOutcome: Equatable {
         }
     }
 }
+
+/// Which transcription runs are going and how each ended, per meeting folder. Wait for Meeting reads it, so what a
+/// window does to the service's on-screen state (dismissing it, starting another meeting) cannot change a run's outcome.
+@MainActor
+final class RunLedger {
+    private var tasks: [URL: Task<Void, Never>] = [:]
+    private var outcomes: [URL: WaitOutcome.Finished] = [:]
+
+    /// A meeting opened through a link or from Finder reaches its folder by another path, so paths are compared resolved.
+    nonisolated static func key(_ folder: URL) -> URL { folder.resolvingSymlinksInPath().standardizedFileURL }
+
+    func begin(_ folder: URL, task: Task<Void, Never>) {
+        let key = Self.key(folder)
+        tasks[key] = task
+        outcomes[key] = nil
+    }
+
+    /// Called as the run's last step, after chapters and automatic actions.
+    func finish(_ folder: URL, _ outcome: WaitOutcome.Finished) {
+        let key = Self.key(folder)
+        outcomes[key] = outcome
+        tasks[key] = nil
+    }
+
+    func wait(for folder: URL) async -> WaitOutcome {
+        let key = Self.key(folder)
+        if let task = tasks[key] { await task.value }
+        let onDisk = FileManager.default.fileExists(atPath: key.appendingPathComponent("transcript.md").path)
+        return WaitOutcome.resolve(finished: outcomes[key], transcriptOnDisk: onDisk)
+    }
+}
