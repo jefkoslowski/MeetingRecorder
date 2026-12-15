@@ -167,7 +167,7 @@ struct LibraryWindow: View {
             ToolbarSpacer(.fixed)
             ToolbarItem {
                 Button { NotesStore.shared.toggle() } label: {
-                    Label("Meeting Notes", systemImage: NotesStore.shared.isOpen ? "note.text.badge.plus" : "note.text")
+                    Label(NotesStore.shared.isOpen ? "Close Meeting Notes" : "Open Meeting Notes", systemImage: NotesStore.shared.isOpen ? "note.text.badge.plus" : "note.text")
                 }
                 .help(NotesStore.shared.isOpen ? "Close the meeting notes" : "Open meeting notes beside the recorder")
             }
@@ -179,7 +179,7 @@ struct LibraryWindow: View {
                     .help("Share the transcript")
                     .disabled(!model.hasTranscript)
                 ActionsMenu(model: model)
-                Button { inspectorShown.toggle() } label: { Label("Inspector", systemImage: "sidebar.trailing") }
+                Button { inspectorShown.toggle() } label: { Label(inspectorShown ? "Hide Inspector" : "Show Inspector", systemImage: "sidebar.trailing") }
                     .help("Show or hide the inspector")
                 }
             }

@@ -16,15 +16,23 @@ struct ModelBanner: View {
                 Label(title(engine), systemImage: "arrow.down.circle").font(.headline)
                 Text(detail(engine)).font(.callout).foregroundStyle(.secondary)
                 if case .failed(let why) = models.status(of: engine, language: language) { Text(why).font(.callout).foregroundStyle(.orange) }
-                Button("Download") { models.download(engine, language: language) }
+                Button("Download") { models.download(engine, language: language) }.accessibilityLabel(Text("Download \(modelName(engine))"))
             }
         case .downloading(let fraction):
             VStack(alignment: .leading, spacing: 8) {
                 Label(title(engine), systemImage: "arrow.down.circle").font(.headline)
                 if let fraction { ProgressView(value: fraction) { Text("Downloading…") } currentValueLabel: { Text(fraction, format: .percent.precision(.fractionLength(0))) } }
                 else { ProgressView { Text("Preparing…") } }
-                Button("Cancel", role: .cancel) { models.cancel(engine) }
+                Button("Cancel", role: .cancel) { models.cancel(engine) }.accessibilityLabel(Text("Cancel download of \(modelName(engine))"))
             }
+        }
+    }
+
+    private func modelName(_ engine: Core.EngineKind) -> String {
+        switch engine {
+        case .whisper: "Whisper \(settings.whisperModel)"
+        case .parakeet: "Parakeet v3"
+        case .apple: String(localized: "Apple speech recognition")
         }
     }
 

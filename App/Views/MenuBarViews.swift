@@ -17,6 +17,9 @@ struct MenuBarLabel: View {
                 Image(systemName: "waveform.circle")
             }
         }
+        // Without these the item is named after its symbol; it is named for the app and says whether it records or is paused.
+        .accessibilityLabel("Meeting Recorder")
+        .accessibilityValue(controller.isRecording ? (controller.phase == .paused ? Text("Paused \(controller.clock)") : Text("Recording \(controller.clock)")) : Text(""))
         .task { SupportRouter.shared.open = { openWindow(id: "support") } }
         .task { controller.openMainWindow = { if !LibraryWindows.shared.bringForward() { openWindow(id: "main") } } }
     }
@@ -47,7 +50,7 @@ struct MenuBarLabel: View {
             return true
         }
         image.isTemplate = false
-        image.accessibilityDescription = String(localized: "Recording")
+        image.accessibilityDescription = paused ? String(localized: "Paused") : String(localized: "Recording")
         return image
     }
 }

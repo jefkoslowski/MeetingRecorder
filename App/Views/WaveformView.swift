@@ -81,19 +81,54 @@ struct MeetingWaveform: View {
             if focused && !pointerFocus { RoundedRectangle(cornerRadius: 6).strokeBorder(Color.accentColor, lineWidth: 2).allowsHitTesting(false) }
         }
         .onChange(of: focused) { _, now in if !now { pointerFocus = false } }
-        .onKeyPress(.leftArrow) { pointerFocus = false; onSeek(max(position - 5, 0)); return .handled }
-        .onKeyPress(.rightArrow) { pointerFocus = false; onSeek(min(position + 5, duration)); return .handled }
-        .accessibilityElement()
-        .accessibilityLabel("Waveform")
-        .accessibilityHint("Adjust to move 5 seconds. Left and right arrow keys also move.")
-        .accessibilityValue("\(Core.formatElapsed(Int(position))) of \(Core.formatElapsed(Int(duration)))")
-        .accessibilityAdjustableAction { direction in
-            switch direction {
-            case .increment: onSeek(min(position + 5, duration))
-            case .decrement: onSeek(max(position - 5, 0))
-            @unknown default: break
-            }
+        // Arrows move the playhead; Shift with an arrow stretches a range from the playhead, the keyboard's way to the
+        // range a drag selects. Escape clears it.
+        .onKeyPress(keys: [.leftArrow]) { press in
+            pointerFocus = false
+            if press.modifiers.contains(.shift) { extendSelection(by: -5) } else { onSeek(max(position - 5, 0)) }
+            return .handled
         }
+        .onKeyPress(keys: [.rightArrow]) { press in
+            pointerFocus = false
+            if press.modifiers.contains(.shift) { extendSelection(by: 5) } else { onSeek(min(position + 5, duration)) }
+            return .handled
+        }
+        .onKeyPress(.escape) { guard selection != nil else { return .ignored }; selection = nil; return .handled }
+        // A slider for assistive technology: the playhead is its value, and the range has actions of its own.
+        .accessibilityRepresentation {
+            Slider(value: Binding(get: { min(max(position, 0), max(duration, 1)) }, set: { onSeek($0) }), in: 0...max(duration, 1), step: 5)
+                .accessibilityLabel("Waveform")
+                .accessibilityHint("Adjust to move 5 seconds. Left and right arrow keys also move; Shift with an arrow selects a range.")
+                .accessibilityValue(Text(valueText))
+                .accessibilityAction(named: "Start range at playhead") { setRange(start: position) }
+                .accessibilityAction(named: "End range at playhead") { setRange(end: position) }
+                .accessibilityAction(named: "Clear range") { selection = nil }
+        }
+    }
+
+    private var valueText: String {
+        let spot = "\(Core.formatElapsed(Int(position))) of \(Core.formatElapsed(Int(duration)))"
+        guard let selection else { return spot }
+        return String(localized: "\(spot), range \(Core.formatElapsed(Int(selection.lowerBound))) to \(Core.formatElapsed(Int(selection.upperBound))) selected")
+    }
+
+    /// The edge of the range that Shift-arrows move; the other edge stays where the range began.
+    @State private var keyRange: (anchor: Double, edge: Double)?
+
+    private func extendSelection(by delta: Double) {
+        var range = keyRange ?? (anchor: position, edge: position)
+        // A range made another way (a drag, the actions) starts a new keyboard range at the playhead.
+        if let selection, keyRange.map({ min($0.anchor, $0.edge)...max($0.anchor, $0.edge) }) != selection { range = (anchor: position, edge: position) }
+        else if selection == nil { range = (anchor: position, edge: position) }
+        range.edge = min(max(range.edge + delta, 0), duration)
+        keyRange = range
+        selection = min(range.anchor, range.edge)...max(range.anchor, range.edge)
+        onSeek(range.edge)
+    }
+
+    private func setRange(start: Double? = nil, end: Double? = nil) {
+        let a = start ?? selection?.lowerBound ?? 0, b = end ?? selection?.upperBound ?? duration
+        selection = min(a, b)...max(a, b)
     }
 
     /// The chapter whose marker is within a few points of `x`.

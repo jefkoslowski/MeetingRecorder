@@ -21,7 +21,7 @@ struct RecorderPane: View {
                 NotesPanel(store: notes).frame(minWidth: 280, idealWidth: 400, maxWidth: 560)
             }
         }
-        .navigationTitle(LocalizedStringKey(controller.phase != .idle ? "Recording" : "Meeting Recorder"))
+        .navigationTitle(LocalizedStringKey(controller.phase == .paused ? "Paused" : (controller.phase != .idle ? "Recording" : "Meeting Recorder")))
     }
 }
 

@@ -167,6 +167,7 @@ private struct TurnRow: View {
         .accessibilityElement(children: .combine)
         .accessibilityLabel("\(Core.formatElapsed(turn.startMs / 1000)), \(turn.speaker): \(turn.text)")
         .accessibilityAddTraits(isCurrent ? .isSelected : [])
+        .accessibilityAction(.default) { model.play(from: turn) }
         .accessibilityAction(named: "Play from here") { model.play(from: turn) }
         .accessibilityAction(named: "Edit") { beginEditing() }
         .accessibilityAction(named: "Give to next speaker") { model.giveToNext(turn: turn.id, undoManager: undoManager) }

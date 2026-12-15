@@ -20,7 +20,7 @@ struct OnboardingView: View {
 
             VStack(spacing: 0) {
                 permission(
-                    icon: "mic", title: "Microphone",
+                    icon: "mic", title: "Microphone", allow: "Allow microphone access",
                     text: "Records your side of the meeting.",
                     granted: controller.micPermission == .authorized,
                     requested: false,
@@ -29,7 +29,7 @@ struct OnboardingView: View {
                     settings: "Privacy_Microphone")
                 Divider().padding(.leading, 46)
                 permission(
-                    icon: "speaker.wave.2", title: "System audio",
+                    icon: "speaker.wave.2", title: "System audio", allow: "Allow system audio access",
                     text: "Records what the other people say, from any app. macOS asks once; if you decline, turn it on under Privacy & Security › Screen & System Audio Recording.",
                     granted: false,
                     requested: systemAudioRequested,
@@ -55,9 +55,9 @@ struct OnboardingView: View {
     }
 
     @ViewBuilder
-    private func permission(icon: String, title: LocalizedStringKey, text: LocalizedStringKey, granted: Bool, requested: Bool, denied: Bool, action: @escaping () -> Void, settings: String) -> some View {
+    private func permission(icon: String, title: LocalizedStringKey, allow: LocalizedStringKey, text: LocalizedStringKey, granted: Bool, requested: Bool, denied: Bool, action: @escaping () -> Void, settings: String) -> some View {
         HStack(alignment: .top, spacing: 14) {
-            Image(systemName: icon).font(.title2).frame(width: 32).foregroundStyle(.tint)
+            Image(systemName: icon).font(.title2).frame(width: 32).foregroundStyle(.tint).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 4) {
                 Text(title).font(.headline)
                 Text(text).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
@@ -78,7 +78,7 @@ struct OnboardingView: View {
                     NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?\(settings)")!)
                 }
             } else {
-                Button("Allow", action: action)
+                Button("Allow", action: action).accessibilityLabel(Text(allow))
             }
         }
         .padding(.vertical, 10)

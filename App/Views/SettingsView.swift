@@ -122,6 +122,9 @@ private struct ActionsSettings: View {
                         if action.start { Text("Start view").font(.caption).foregroundStyle(.secondary) }
                     }
                     .tag(action.id)
+                    // Dragging is not the only way to reorder: VoiceOver gets the same moves, and so do the buttons below.
+                    .accessibilityAction(named: "Move up") { move(action, by: -1) }
+                    .accessibilityAction(named: "Move down") { move(action, by: 1) }
                 }
                 .onMove { from, to in
                     var list = store.actions
@@ -154,6 +157,17 @@ private struct ActionsSettings: View {
                     .buttonStyle(.borderless)
                     .disabled(selected == nil)
                     .accessibilityLabel("Remove action")
+                Divider().frame(height: 14)
+                Button { if let selected { move(selected, by: -1) } } label: { Image(systemName: "chevron.up").frame(width: 28, height: 22) }
+                    .buttonStyle(.borderless)
+                    .disabled(selected == nil || store.actions.first?.id == selection)
+                    .accessibilityLabel("Move action up")
+                    .help("Move the action up")
+                Button { if let selected { move(selected, by: 1) } } label: { Image(systemName: "chevron.down").frame(width: 28, height: 22) }
+                    .buttonStyle(.borderless)
+                    .disabled(selected == nil || store.actions.last?.id == selection)
+                    .accessibilityLabel("Move action down")
+                    .help("Move the action down")
                 Spacer()
             }
             .padding(.horizontal, 4).padding(.vertical, 3)
@@ -161,6 +175,13 @@ private struct ActionsSettings: View {
         }
         .clipShape(RoundedRectangle(cornerRadius: 8))
         .overlay(RoundedRectangle(cornerRadius: 8).stroke(.separator))
+    }
+
+    private func move(_ action: Core.Action, by step: Int) {
+        var list = store.actions
+        guard let from = list.firstIndex(where: { $0.id == action.id }), list.indices.contains(from + step) else { return }
+        list.swapAt(from, from + step)
+        store.replace(list)
     }
 
     private func add(_ kind: Core.Action.Kind, name: String, target: String) {
@@ -262,6 +283,7 @@ struct TranscriptionSettingsView: View {
                 ForEach(settings.languages.filter { !Core.languages().map(\.code).contains($0.code) }) { language in
                     LabeledContent(language.label) {
                         Button("Remove", role: .destructive) { settings.removeLanguage(language.code) }.buttonStyle(.link)
+                            .accessibilityLabel(Text("Remove \(language.label)"))
                     }
                 }
                 HStack {
@@ -300,7 +322,7 @@ struct TranscriptionSettingsView: View {
 }
 
 private struct ModelRow<Accessory: View>: View {
-    var title: LocalizedStringKey
+    var title: String
     var detail: String?
     var engine: Core.EngineKind
     @ViewBuilder var accessory: Accessory
@@ -321,16 +343,16 @@ private struct ModelRow<Accessory: View>: View {
     @ViewBuilder private var status: some View {
         switch models.status(of: engine, language: "auto") {
         case .ready: Label("Downloaded", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
-        case .missing: Button("Download") { models.download(engine, language: "auto") }
+        case .missing: Button("Download") { models.download(engine, language: "auto") }.accessibilityLabel(Text("Download \(title)"))
         case .downloading(let fraction):
             HStack {
                 if let fraction { ProgressView(value: fraction).frame(width: 120) } else { ProgressView().controlSize(.small) }
-                Button("Cancel", role: .cancel) { models.cancel(engine) }
+                Button("Cancel", role: .cancel) { models.cancel(engine) }.accessibilityLabel(Text("Cancel download of \(title)"))
             }
         case .failed(let why):
             VStack(alignment: .trailing) {
                 Text(why).font(.caption).foregroundStyle(.orange)
-                Button("Try again") { models.download(engine, language: "auto") }
+                Button("Try again") { models.download(engine, language: "auto") }.accessibilityLabel(Text("Try downloading \(title) again"))
             }
         }
     }

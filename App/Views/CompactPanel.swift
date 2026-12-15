@@ -55,6 +55,7 @@ struct CompactView: View {
                     Image(systemName: paused ? "pause.circle.fill" : "record.circle.fill")
                         .foregroundStyle(paused ? Color.secondary : Color.red).accessibilityHidden(true)
                     Text(controller.clock).font(.title3.monospacedDigit())
+                        .accessibilityLabel(paused ? Text("Paused \(controller.clock)") : Text("Recording \(controller.clock)"))
                     VStack(spacing: 3) {
                         ForEach(controller.inputNames, id: \.id) { input in
                             if let wave = controller.waves[input.id] {
