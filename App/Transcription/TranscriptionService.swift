@@ -90,7 +90,7 @@ final class TranscriptionService {
         meetingName = name
         self.folder = folder
         begin()
-        let run = Task { [weak self] in await self?.execute(folder: folder, sources: sources, language: language, speakers: speakers) }
+        let run = Task<Void, Never> { [weak self] in await self?.execute(folder: folder, sources: sources, language: language, speakers: speakers) }
         task = run
         ledger.begin(folder, task: run)
     }
