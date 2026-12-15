@@ -139,6 +139,7 @@ targets:
       - path: App/Transcription/ModelGate.swift
       - path: App/Transcription/WorkerProtocol.swift
       - path: App/Audio/PCMConverter.swift
+      - path: App/Audio/CaptureFeed.swift
       - path: App/Views/LicenseTexts.swift
       - path: App/Support/SupportPlacement.swift
       - path: App/Support/QRImage.swift

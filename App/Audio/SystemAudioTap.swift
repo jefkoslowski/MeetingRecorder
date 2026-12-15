@@ -19,6 +19,7 @@ final class SystemAudioTap: @unchecked Sendable {
 
     private var running = false
     private var builtRate = 0.0
+    private var feed: CaptureFeed?
 
     @discardableResult
     func start() -> Bool {
@@ -101,16 +102,19 @@ final class SystemAudioTap: @unchecked Sendable {
         // The IO callback delivers frames at the aggregate's rate; the tap's own format property can disagree.
         if let rate = nominalRate() { asbd.mSampleRate = rate }
         builtRate = asbd.mSampleRate
-        guard status == noErr, let format = AVAudioFormat(streamDescription: &asbd), let converter = PCMConverter(from: format) else {
+        let sink = sink
+        guard status == noErr, let format = AVAudioFormat(streamDescription: &asbd),
+              let feed = CaptureFeed(format: format, deliver: { samples, hostTime in sink.receive(samples, hostTime: hostTime) })
+        else {
             failureText = String(localized: "The Mac's audio format could not be read."); teardownLocked(); return false
         }
+        self.feed = feed
 
-        let sink = sink
         status = AudioDeviceCreateIOProcIDWithBlock(&procID, aggregateID, queue) { _, input, inputTime, _, _ in
             // The buffer list belongs to Core Audio for this call only; convert before returning.
             guard let buffer = AVAudioPCMBuffer(pcmFormat: format, bufferListNoCopy: input, deallocator: nil) else { return }
             let stamp = inputTime.pointee
-            sink.receive(converter.convert(buffer), hostTime: stamp.mFlags.contains(.hostTimeValid) ? stamp.mHostTime : 0)
+            feed.receive(buffer, hostTime: stamp.mFlags.contains(.hostTimeValid) ? stamp.mHostTime : 0)
         }
         guard status == noErr else { failureText = String(localized: "The Mac's audio could not be captured (error \(status))."); teardownLocked(); return false }
         sink.rearm()
@@ -132,10 +136,15 @@ final class SystemAudioTap: @unchecked Sendable {
         procID = nil
         aggregateID = AudioObjectID(kAudioObjectUnknown)
         destroyTap()
+        feed = nil
     }
 
     func stop() {
         stopObserving?(); stopObserving = nil
-        lock.lock(); running = false; teardownLocked(); lock.unlock()
+        lock.lock(); defer { lock.unlock() }
+        running = false
+        let feed = feed
+        teardownLocked()
+        feed?.finish()
     }
 }

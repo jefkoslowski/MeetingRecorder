@@ -340,13 +340,18 @@ final class RecorderController {
     func stopMonitoring() {
         guard monitoring, !isRecording else { return }
         monitoring = false
-        mics.forEach { $0.stop() }; mics = []
-        tap?.stop(); tap = nil
+        stopAudioInputs()
         // Without a tap there is nothing to be silent or to have failed; the last values would keep a hint on screen.
         computerAudioSilent = false; computerAudioFailure = nil; silentMics = []
         sinks = []; inputNames = []; waves = [:]; waveRings = [:]
         stopTimers()
         syncCamera()
+    }
+
+    /// Each input hands its track the frames its converter still held back as it stops.
+    private func stopAudioInputs() {
+        mics.forEach { $0.stop() }; mics = []
+        tap?.stop(); tap = nil
     }
 
     /// Only restarts inputs that are already running: with nothing on screen needing live waves, a changed choice waits for the next recording.
@@ -534,6 +539,10 @@ final class RecorderController {
         #if DEMO_MODE
         DemoMode.feed.stop()
         #endif
+        // The inputs stop before the tracks end, so the frames their converters still held back reach the files. The fill
+        // timer stops first, because it restarts a microphone it finds stopped.
+        stopTimers()
+        stopAudioInputs()
         sinks.forEach { $0.track.end() }
         session = nil
         if let dir = sessionDirectory { NotesStore.shared.keepCopy(in: dir) }

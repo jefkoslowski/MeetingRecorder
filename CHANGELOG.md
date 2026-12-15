@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- A recording keeps its last few milliseconds of audio. Converting a device's audio to 48 kHz holds some frames back, up to about 10 ms, and those frames were lost when the recording stopped; each input now hands them to its track before the file closes.
+
 ## [0.1.0] - 2026-12-14
 
 First public version. Earlier work is not listed.

@@ -33,8 +33,31 @@ final class PCMConverter: @unchecked Sendable {
             if supplied.value { status.pointee = .noDataNow; return nil }
             supplied.value = true; status.pointee = .haveData; return buffer
         }
-        guard error == nil, let data = out.floatChannelData?[0] else { return [] }
-        return (0..<Int(out.frameLength)).map { Int16(max(-1, min(1, data[$0])) * 32767) }
+        guard error == nil else { return [] }
+        return Self.samples(of: out)
+    }
+
+    /// Everything the converter still holds back, as if the input had ended. A conversion keeps some frames back until
+    /// more input arrives, so without this the last milliseconds before a stop never reach the track. Call it once, when no
+    /// more buffers will come.
+    func flush() -> [Int16] {
+        guard let out = outputBuffer ?? AVAudioPCMBuffer(pcmFormat: output, frameCapacity: 4_096) else { return [] }
+        var samples: [Int16] = []
+        // Each call fills at most one output buffer; `.haveData` with frames means more may remain.
+        while true {
+            out.frameLength = 0
+            var error: NSError?
+            let status = converter.convert(to: out, error: &error) { _, status in status.pointee = .endOfStream; return nil }
+            guard error == nil else { break }
+            samples += Self.samples(of: out)
+            guard status == .haveData, out.frameLength > 0 else { break }
+        }
+        return samples
+    }
+
+    private static func samples(of buffer: AVAudioPCMBuffer) -> [Int16] {
+        guard let data = buffer.floatChannelData?[0] else { return [] }
+        return (0..<Int(buffer.frameLength)).map { Int16(max(-1, min(1, data[$0])) * 32767) }
     }
 }
 

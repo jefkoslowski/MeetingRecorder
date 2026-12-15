@@ -9,6 +9,7 @@ final class MicCapture: @unchecked Sendable {
     private var observer: NSObjectProtocol?
     private let lock = NSLock()
     private var running = false
+    private var feed: CaptureFeed?
 
     init(microphone: Core.Microphone) {
         uid = microphone.id
@@ -30,17 +31,16 @@ final class MicCapture: @unchecked Sendable {
         // A Bluetooth headset changes its format when its microphone opens (about 16 kHz instead of 48 kHz). A tap
         // installed with a format read just before can then mismatch the hardware, which raises an Objective-C
         // exception that Swift cannot catch and aborts the app. Passing no format takes whatever the node has,
-        // and the converter follows the format of the buffers.
-        nonisolated(unsafe) var converter: PCMConverter?
-        nonisolated(unsafe) var converted: AVAudioFormat?
+        // and the feed converts each format the buffers come in.
+        let feed = CaptureFeed { samples, hostTime in sink.receive(samples, hostTime: hostTime) }
         engine.inputNode.installTap(onBus: 0, bufferSize: 1024, format: nil) { buffer, when in
-            if converted != buffer.format { converter = PCMConverter(from: buffer.format); converted = buffer.format }
-            if let converter { sink.receive(converter.convert(buffer), hostTime: when.isHostTimeValid ? when.hostTime : 0) }
+            feed.receive(buffer, hostTime: when.isHostTimeValid ? when.hostTime : 0)
         }
         sink.rearm()
         engine.prepare()
         do { try engine.start() } catch { engine.inputNode.removeTap(onBus: 0); return false }
         running = true
+        self.feed = feed
         // A route change stops the engine; the next retry rebuilds it.
         observer = NotificationCenter.default.addObserver(forName: .AVAudioEngineConfigurationChange, object: engine, queue: nil) { [weak self] _ in
             self?.markStopped()
@@ -65,6 +65,9 @@ final class MicCapture: @unchecked Sendable {
         observer = nil
         engine.inputNode.removeTap(onBus: 0)
         engine.stop()
+        // An engine that stopped on its own (a route change) held frames from before then, which do not belong at the end.
+        if running { feed?.finish() }
+        feed = nil
         running = false
     }
 }
