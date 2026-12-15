@@ -2938,6 +2938,39 @@
         }
       }
     },
+    "The meeting was saved, but it was not transcribed: %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A reunião foi salva, mas não foi transcrita: %@"
+          }
+        }
+      }
+    },
+    "The transcription was stopped before it finished.": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A transcrição foi interrompida antes de terminar."
+          }
+        }
+      }
+    },
+    "This meeting was not transcribed.": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta reunião não foi transcrita."
+          }
+        }
+      }
+    },
     "The file could not be imported: %@": {
       "extractionState": "manual",
       "localizations": {

@@ -73,6 +73,26 @@ final class TranscriptionService {
 
     func cancel() { task?.cancel() }
 
+    /// Returns once the meeting's transcription, chapters and automatic actions are done. Throws, with a message
+    /// for the person, when it failed, was stopped, or was never started for this folder.
+    func waitUntilDone(_ meeting: URL) async throws {
+        let key = meeting.standardizedFileURL
+        let ours = folder?.standardizedFileURL == key
+        if ours, let task { await task.value }
+        var finished: WaitOutcome.Finished?
+        if ours {
+            switch state {
+            case .finished: finished = .finished
+            case .failed(let message): finished = .failed(message)
+            case .idle, .running: finished = .stopped
+            }
+        }
+        let onDisk = FileManager.default.fileExists(atPath: key.appendingPathComponent("transcript.md").path)
+        if case .failed(let message) = WaitOutcome.resolve(finished: finished, transcriptOnDisk: onDisk) {
+            throw TranscriptionError.failed(message)
+        }
+    }
+
     func dismiss() {
         if !isRunning { state = .idle }
     }
