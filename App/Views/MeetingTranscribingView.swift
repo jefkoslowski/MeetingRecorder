@@ -6,7 +6,7 @@ extension TranscriptionService {
 
     /// A meeting opened from Finder or Spotlight may reach its folder through a link, so paths are compared resolved.
     func isSameFolder(_ meeting: URL) -> Bool {
-        folder?.resolvingSymlinksInPath().standardizedFileURL == meeting.resolvingSymlinksInPath().standardizedFileURL
+        folder.map(RunLedger.key) == RunLedger.key(meeting)
     }
 
     /// The failure of the last transcription, when it was this meeting's.

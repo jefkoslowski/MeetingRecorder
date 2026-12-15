@@ -23,6 +23,8 @@ final class TranscriptionHub {
     static let shared = TranscriptionHub()
 
     var engine: (any TranscriptionEngine)?
+    /// What runs once a transcript is written. The one place it runs for Shortcuts, so the engine must not repeat it.
+    var afterTranscript: @MainActor (URL) async -> Void = { _ in }
     private(set) var running: [URL: Task<Void, Never>] = [:]
     private(set) var lastError: String?
     private var idleWaiters: [() -> Void] = []
@@ -38,7 +40,7 @@ final class TranscriptionHub {
         running[key] = Task { [weak self] in
             do {
                 try await engine.transcribe(meeting: key, language: language)
-                if !Task.isCancelled { await AfterTranscript.run(meeting: key) }
+                if !Task.isCancelled, let self { await self.afterTranscript(key) }
             } catch is CancellationError {} catch {
                 self?.lastError = error.localizedDescription
             }

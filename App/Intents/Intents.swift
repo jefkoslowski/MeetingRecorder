@@ -41,7 +41,7 @@ struct ToggleCompactPanelIntent: AppIntent {
 
 /// What an intent says when it cannot give a meeting.
 enum MeetingIntentError: Error, CustomLocalizedStringResourceConvertible {
-    case noMeetings, notRecording, nothingSaved, noTranscription, unreadableFile(String)
+    case noMeetings, notRecording, nothingSaved, noTranscription, unreadableFile(String), transcriptionFailed(String)
 
     var localizedStringResource: LocalizedStringResource {
         switch self {
@@ -50,6 +50,7 @@ enum MeetingIntentError: Error, CustomLocalizedStringResourceConvertible {
         case .nothingSaved: "The recording ended without saving a meeting."
         case .noTranscription: "Transcription is not available in this version of the app yet."
         case .unreadableFile(let why): "The file could not be imported: \(why)"
+        case .transcriptionFailed(let why): "The meeting was saved, but it was not transcribed: \(why)"
         }
     }
 }
@@ -83,10 +84,10 @@ struct WaitForMeetingIntent: AppIntent {
         while controller.phase != .idle { try await Task.sleep(for: .milliseconds(200)) }
         guard let folder = controller.lastSaved, folder != before else { throw MeetingIntentError.nothingSaved }
         if !audioOnly {
-            let hub = TranscriptionHub.shared
-            // Transcription starts a moment after the save, so give it that moment before deciding there is none.
-            for _ in 0..<15 where !hub.isTranscribing(folder) { try await Task.sleep(for: .milliseconds(200)) }
-            await hub.waitUntilDone(folder)
+            // The recorder starts the transcription as it saves, before the phase turns idle, so it is already there.
+            do { try await TranscriptionService.shared.waitUntilDone(folder) } catch {
+                throw MeetingIntentError.transcriptionFailed(error.localizedDescription)
+            }
         }
         return .result(value: folderFile(folder))
     }
