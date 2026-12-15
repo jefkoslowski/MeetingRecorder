@@ -66,7 +66,11 @@ S
 for _ in 1 2 3 4 5 6 7 8 9 10; do [ -f "$MOUNT/.DS_Store" ] && break; sleep 1; done
 [ -f "$MOUNT/.DS_Store" ] || { echo "Finder did not write the window layout" >&2; exit 1; }
 sync
+# The rename moves the mount point, so the volume is detached by its device node, which the rename does not change.
+DEV=$(diskutil info "$MOUNT" | sed -n 's/^ *Device Node: *//p')
+[ -n "$DEV" ] || { echo "could not read the device of the layout volume" >&2; exit 1; }
 diskutil rename "$MOUNT" "Meeting Recorder" >/dev/null
+MOUNT=$DEV
 hdiutil detach -quiet "$MOUNT"
 MOUNT=
 hdiutil convert -quiet "$WORK/rw.dmg" -format UDZO -o "$OUT"
