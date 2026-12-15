@@ -3,7 +3,7 @@
 A release is a version bump, a signed universal disk image, a tag, a GitHub release with three assets, and two follow-up
 edits (the Homebrew cask and the website footer). Do it from a clean checkout of `main`. The signing folder
 (`release.keychain-db`, `keychain.password`, `MeetingRecorderRelease.p12` and `update-signing.key`) lives outside the
-repository; see "Making the disk image" in the README for how it is made. Keep a copy of it: a new certificate is a new
+repository; see "Signing and releases" in [CONTRIBUTING.md](../CONTRIBUTING.md) for how it is made. Keep a copy of it: a new certificate is a new
 identity to macOS, and a lost update key means every installed copy has to be updated by hand once.
 
 Set these once per shell. `X.Y.Z` stands for the new version, with no `v` and no suffix.
