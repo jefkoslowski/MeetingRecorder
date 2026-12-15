@@ -10,7 +10,7 @@ import Foundation
 /// Markdown or JSON goes to standard output. It runs inside the app, which Apple's speech assets need, with no window.
 @MainActor
 enum TranscriptionCommandLine {
-    nonisolated static let commands: Set<String> = ["transcribe", "transcribe-file", "diarize", "chapters"]
+    nonisolated static let commands: Set<String> = ["transcribe", "transcribe-file", "diarize", "chapters", "after-transcript"]
 
     nonisolated static var requested: Bool {
         let args = CommandLine.arguments
@@ -58,6 +58,10 @@ enum TranscriptionCommandLine {
                 let service = ChaptersService.shared
                 if let why = service.unavailableReason { fail(why); return 1 }
                 guard await service.make(meeting: positional[0]) else { fail(service.lastError ?? "Chapters could not be made"); return 1 }
+                for chapter in Core.openMeeting(positional[0])?.manifest.chapters ?? [] { write("[\(Core.formatElapsed(chapter.startMs / 1000))] \(chapter.title)") }
+            case "after-transcript":
+                guard positional.count == 1 else { fail("usage: after-transcript <meeting folder>"); return 2 }
+                await AfterTranscript.run(meeting: positional[0])
                 for chapter in Core.openMeeting(positional[0])?.manifest.chapters ?? [] { write("[\(Core.formatElapsed(chapter.startMs / 1000))] \(chapter.title)") }
             default:
                 guard positional.count == 1 else { fail("usage: diarize <audio> [--speakers N]"); return 2 }
