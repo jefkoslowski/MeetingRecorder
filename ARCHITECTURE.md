@@ -27,7 +27,7 @@ Tests are `cargo test` next to the code.
 ## The Swift app: `App/`
 
 - `App/` holds the SwiftUI app and AppKit where needed: AVAudioEngine capture, the Core Audio process tap, MenuBarExtra, the compact panel, App Intents and the views. Logic that parses, mixes, ranks, names, schedules or decides belongs in `core/`.
-- `App/Library` (the library model, the folder watcher, Spotlight and the trimmer) and `App/Player` (AVAudioEngine playback and waveform loading) hold the meeting window's Apple-framework parts.
+- `App/Library` (the library model, the folder watcher, Spotlight, the trimmer and `LlamaTitler`, which runs the chapters model in a short-lived worker) and `App/Player` (AVAudioEngine playback and waveform loading) hold the meeting window's Apple-framework parts.
 - `App/Support` is the Support window: GitHub Sponsors, Ko-fi, and Pix on a Brazil-region Mac, with the QR drawn by CoreImage, and the 14-day notice. Links open in the browser; nothing is sent.
 - `App/Update` holds the update side: the download, mounting, the helper launch and the dialog.
 - `App/Transcription` holds the speech engines: whisper.cpp through `CWhisper`, Apple's SpeechAnalyzer, and Parakeet v3 through FluidAudio. It also holds the speaker model (FluidAudio), the model downloads, audio decoding (AVFoundation, and Ogg Opus through `COpus`) and `TranscriptionService`. Engines only turn audio into words with times; the core builds everything else.

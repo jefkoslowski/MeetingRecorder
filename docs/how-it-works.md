@@ -54,7 +54,7 @@ For meetings of 3 minutes or longer, a small language model (Qwen3.5-2B, Apache-
 runs only on your Mac, through llama.cpp on the GPU, and making chapters never uses the network: the transcript goes
 nowhere. The model is a file you download once, from Settings, Chapters, and the app checks it against a pinned SHA-256.
 The core cuts the transcript into consecutive parts of 5 minutes or one twelfth of the meeting, whichever is longer, and
-fewer when a part would not fit the model's context. It asks the model for one title of 2 to 6 words per part, cleans each
+more when a part would not fit the model's context (counted in UTF-8 bytes, so Chinese, Russian and other scripts are cut as well). It asks the model for one title of 2 to 6 words per part, cleans each
 title (markdown, numbering and quotes removed), joins neighbouring parts with the same title, joins a short last part to the
 one before it, and keeps at most 12 chapters. Each chapter starts at its part's first line. The titles are written in the
 language of the transcript. `chapters_by` in the manifest names the model.

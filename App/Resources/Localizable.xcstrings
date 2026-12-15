@@ -4950,6 +4950,50 @@
           }
         }
       }
+    },
+    "Remove the model": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remover o modelo"
+          }
+        }
+      }
+    },
+    "Remove the chapters model?": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remover o modelo de capítulos?"
+          }
+        }
+      }
+    },
+    "The file is deleted from this Mac. Chapters can be made again after you download it again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O arquivo é apagado deste Mac. Os capítulos podem ser criados de novo depois que você baixar o modelo outra vez."
+          }
+        }
+      }
+    },
+    "Model": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modelo"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

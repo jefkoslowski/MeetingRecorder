@@ -22,7 +22,6 @@ enum TranscriptionCommandLine {
         Task.detached(priority: .userInitiated) {
             let code = await run(args)
             WhisperEngine.releaseAll()
-            LlamaTitler.releaseAll()
             exit(code)
         }
         dispatchMain()

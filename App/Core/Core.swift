@@ -597,7 +597,7 @@ extension Core {
     /// Blocking, for as long as the model takes: run it off the main thread.
     static func makeChapters(of meeting: URL, titler: any ChapterTitler) -> Result<Void, MeetingError> {
         let ask: MCTitleFn = { user, prompt, out, capacity in
-            guard let user, let prompt, let out else { return -1 }
+            guard let user, let prompt, let out, capacity > 0 else { return -1 }
             let titler = Unmanaged<AnyObject>.fromOpaque(user).takeUnretainedValue() as! any ChapterTitler
             guard let answer = titler.answer(String(cString: prompt)) else { return -1 }
             let bytes = Array(answer.utf8.prefix(capacity - 1))
@@ -605,8 +605,11 @@ extension Core {
             out[bytes.count] = 0
             return Int64(bytes.count)
         }
-        let user = Unmanaged.passUnretained(titler as AnyObject).toOpaque()
-        return outcome(run { text(mc_chapters_make(meeting.path, Int64(chaptersModel.budgetTokens), ask, user, utcOffset())) }).map { _ in }
+        // The core calls back only while mc_chapters_make runs; `titler` is kept alive across it.
+        return withExtendedLifetime(titler) {
+            let user = Unmanaged.passUnretained(titler as AnyObject).toOpaque()
+            return outcome(run { text(mc_chapters_make(meeting.path, Int64(chaptersModel.budgetTokens), ask, user, utcOffset())) }).map { _ in }
+        }
     }
 
     struct Action: Codable, Hashable, Identifiable, Sendable {

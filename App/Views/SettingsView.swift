@@ -59,24 +59,30 @@ private struct UpdatesSettings: View {
 private struct ChaptersSettings: View {
     @Bindable private var service = ChaptersService.shared
     @AppStorage(ChaptersService.automaticKey) private var automatic = true
+    @State private var confirmingRemoval = false
+
+    private var modelSize: String { ModelSize.text(megabytes: Int(Core.chaptersModel.sizeBytes / 1_000_000)) }
 
     var body: some View {
         Form {
             Section {
                 Toggle("Make chapters after each transcript", isOn: $automatic)
+                LabeledContent("Model") {
+                    Text(verbatim: "\(Core.chaptersModel.name), \(modelSize)").foregroundStyle(.secondary)
+                }
                 if let reason = service.unavailableReason {
                     Text(reason).foregroundStyle(.secondary)
-                    switch service.modelState {
-                    case .downloading(let fraction):
-                        HStack {
-                            ProgressView(value: fraction).accessibilityLabel("Downloading the chapters model")
-                            Button("Cancel") { service.cancelDownload() }
-                        }
-                    case .missing, .failed:
-                        Button("Download the model (\(ModelSize.text(megabytes: Int(Core.chaptersModel.sizeBytes / 1_000_000))))") { service.startDownload() }
-                    case .ready:
-                        EmptyView()
+                }
+                switch service.modelState {
+                case .downloading(let fraction):
+                    HStack {
+                        ProgressView(value: fraction).accessibilityLabel("Downloading the chapters model")
+                        Button("Cancel") { service.cancelDownload() }
                     }
+                case .missing, .failed:
+                    if service.hasEnoughMemory { Button("Download the model (\(modelSize))") { service.startDownload() } }
+                case .ready:
+                    Button("Remove the model", role: .destructive) { confirmingRemoval = true }
                 }
             } footer: {
                 Text("Meetings of 3 minutes or longer are divided into chapters by a small language model that runs only on this Mac. Making chapters never uses the network, and the transcript is never sent anywhere. The inspector's Make Chapters button works whether this is on or off.")
@@ -84,6 +90,11 @@ private struct ChaptersSettings: View {
         }
         .formStyle(.grouped)
         .onAppear { service.refresh() }
+        .confirmationDialog("Remove the chapters model?", isPresented: $confirmingRemoval) {
+            Button("Remove", role: .destructive) { service.removeModel() }
+        } message: {
+            Text("The file is deleted from this Mac. Chapters can be made again after you download it again.")
+        }
     }
 }
 

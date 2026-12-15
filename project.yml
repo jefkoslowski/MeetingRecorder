@@ -45,7 +45,7 @@ targets:
       - package: AudioEncoder
       - package: FluidAudio
         product: FluidAudio
-    # whisper.cpp (Metal) and libogg/libopus/opusfile are built from pinned tags into build/, and linked as static libraries.
+    # whisper.cpp and llama.cpp (Metal, sharing one ggml) and libogg/libopus/opusfile are built from pinned tags into build/, and linked as static libraries.
     # The Rust core is a static library built by cargo; the C interface comes from the CCore package.
     preBuildScripts:
       - name: Build whisper.cpp

@@ -18,9 +18,10 @@ const MAX_TITLE_CHARS: usize = 80;
 const MAX_TITLE_WORDS: usize = 6;
 /// A part covers at least this long, and `duration / MAX_CHAPTERS` for a long meeting.
 const MIN_PART_MS: i64 = 5 * 60 * 1000;
-/// Characters per token assumed when counting a part against the model's budget. Portuguese and English text
-/// run near 4; 3 keeps a part under the budget with room to spare, since the budget is the model's context.
-const CHARS_PER_TOKEN: usize = 3;
+/// UTF-8 bytes per token assumed when counting a part against the model's budget. Portuguese and English run near
+/// 4 bytes a token and Chinese, Japanese and Cyrillic text near 3 and 4, so 3 keeps a part under the budget with room
+/// to spare for the scripts Whisper also writes; the budget is the model's context, which a longer part would overflow.
+const BYTES_PER_TOKEN: usize = 3;
 
 /// The model the app downloads for chapters, pinned by revision and SHA-256 like the speech models: the file is
 /// parsed by native code, so a download that differs is thrown away.
@@ -91,19 +92,25 @@ struct Part {
 /// pass `budget_tokens`. A part starts at its first line.
 fn split(segments: &[Segment], duration_ms: i64, budget_tokens: usize) -> Vec<Part> {
     let part_ms = (duration_ms / MAX_CHAPTERS as i64).max(MIN_PART_MS);
-    let max_chars = budget_tokens.max(1) * CHARS_PER_TOKEN;
+    let max_bytes = budget_tokens.max(1) * BYTES_PER_TOKEN;
     let mut parts: Vec<Part> = Vec::new();
     for segment in segments {
         // Without the speaker: a title is about what was said, and the model copied names into its titles.
         let line = format!("{}\n", segment.text);
-        let full = |p: &Part| segment.start_ms - p.start_ms >= part_ms || p.text.chars().count() + line.chars().count() > max_chars;
+        let full = |p: &Part| segment.start_ms - p.start_ms >= part_ms || p.text.len() + line.len() > max_bytes;
         if parts.last().is_none_or(full) {
             parts.push(Part { start_ms: segment.start_ms, text: String::new() });
         }
         let part = parts.last_mut().expect("a part was just pushed");
         // One line longer than the budget is cut, so the model never gets more than its context holds.
-        let room = max_chars.saturating_sub(part.text.chars().count());
-        part.text.extend(line.chars().take(room));
+        let mut room = max_bytes.saturating_sub(part.text.len());
+        for c in line.chars() {
+            if c.len_utf8() > room {
+                break;
+            }
+            room -= c.len_utf8();
+            part.text.push(c);
+        }
     }
     parts
 }
@@ -126,9 +133,14 @@ pub fn clean_title(answer: &str) -> Option<String> {
     let plain: String = line.chars().filter(|c| !matches!(c, '*' | '_' | '`' | '#' | '"' | '“' | '”')).collect();
     let plain = plain.trim();
     let plain = ["Title:", "Título:", "Titulo:"].iter().find_map(|p| plain.strip_prefix(p)).unwrap_or(plain);
-    let words: Vec<&str> = plain.split_whitespace().take(MAX_TITLE_WORDS).collect();
-    // A title cut at 6 words must not end on a word that needs the next one.
-    let keep = words.len() - words.iter().rev().take_while(|w| DANGLING.contains(&transcript::fold(w).as_str())).count().min(words.len().saturating_sub(1));
+    let all: Vec<&str> = plain.split_whitespace().collect();
+    let words = &all[..all.len().min(MAX_TITLE_WORDS)];
+    // Only a title cut at 6 words can end on a word that needs the next one; "Sign in" is whole.
+    let keep = if all.len() > MAX_TITLE_WORDS {
+        words.len() - words.iter().rev().take_while(|w| DANGLING.contains(&transcript::fold(w).as_str())).count().min(words.len() - 1)
+    } else {
+        words.len()
+    };
     let title: String = words[..keep].join(" ").trim_matches(|c: char| c.is_ascii_punctuation() && c != ')').trim().chars().take(MAX_TITLE_CHARS).collect();
     let title = title.trim().to_owned();
     (title.chars().any(char::is_alphanumeric)).then_some(title)
@@ -287,7 +299,24 @@ mod tests {
         assert!(titler.prompts.len() > 2, "ten minutes of text does not fit in 2 parts of 300 tokens");
         for prompt in &titler.prompts {
             let body = prompt.split("<transcript>\n").nth(1).unwrap().split("\n</transcript>").next().unwrap();
-            assert!(body.chars().count() <= budget * CHARS_PER_TOKEN, "{} characters", body.chars().count());
+            assert!(body.len() <= budget * BYTES_PER_TOKEN, "{} bytes", body.len());
+        }
+    }
+
+    #[test]
+    fn text_in_scripts_with_many_bytes_a_token_is_still_split_inside_the_budget() {
+        // Lines of Japanese and Russian, as Whisper writes them; 3 bytes a character, so a part of 20 lines is far over 300 tokens.
+        let jp = "連邦準備制度は今日、政策金利を0.5パーセントポイント引き下げることを決定しました。";
+        let ru = "Мы решили снизить ставку политики на половину процентного пункта до диапазона от 4,75 до 5 процентов.";
+        for line in [jp, ru] {
+            let mut titler = Scripted::new(&MANY);
+            let budget = 300;
+            generate(&mut titler, &transcript(10, &[line]), 10 * 60_000, budget).unwrap();
+            for prompt in &titler.prompts {
+                let body = prompt.split("<transcript>\n").nth(1).unwrap().split("\n</transcript>").next().unwrap();
+                assert!(body.len() <= budget * BYTES_PER_TOKEN, "{} bytes", body.len());
+            }
+            assert!(titler.prompts.len() > 2);
         }
     }
 
@@ -297,7 +326,7 @@ mod tests {
         let markdown = format!("# T\n\n## Transcript\n\n{long}");
         let mut titler = Scripted::new(&["Discurso"]);
         generate(&mut titler, &markdown, 4 * 60_000, 100).unwrap();
-        assert!(titler.prompts[0].chars().count() < 100 * CHARS_PER_TOKEN + 500);
+        assert!(titler.prompts[0].len() < 100 * BYTES_PER_TOKEN + 500);
     }
 
     #[test]
@@ -354,7 +383,10 @@ mod tests {
     fn a_title_cut_at_six_words_does_not_end_on_a_word_that_needs_the_next_one() {
         assert_eq!(clean_title("Labor market conditions remain close to maximum").as_deref(), Some("Labor market conditions remain close"));
         assert_eq!(clean_title("Supervisão humana nas decisões automatizadas de risco").as_deref(), Some("Supervisão humana nas decisões automatizadas"));
-        assert_eq!(clean_title("To the").as_deref(), Some("To"));
+        // A short title is whole, whatever its last word.
+        assert_eq!(clean_title("Sign in").as_deref(), Some("Sign in"));
+        assert_eq!(clean_title("Moving on").as_deref(), Some("Moving on"));
+        assert_eq!(clean_title("Reunião de").as_deref(), Some("Reunião de"));
     }
 
     #[test]

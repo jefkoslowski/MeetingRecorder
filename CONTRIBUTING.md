@@ -20,7 +20,7 @@ brew install xcodegen cmake
 scripts/test.sh      # Rust tests, encoder tests, notices and the app builds
 ```
 
-The first build compiles whisper.cpp and libopus from pinned sources into `build/`, which takes a while. Run `scripts/test.sh` before you send a change.
+The first build compiles whisper.cpp, llama.cpp and libopus from pinned sources into `build/`, which takes a while. Run `scripts/test.sh` before you send a change.
 
 ## Generated files
 

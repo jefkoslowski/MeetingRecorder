@@ -1,7 +1,7 @@
 #!/bin/sh
 # Builds llama.cpp and whisper.cpp (pinned tags, Metal shaders embedded) into static libraries under build/whisper.
 # The two share ONE copy of ggml, the tensor library: llama.cpp's. Two copies in one app would define the same symbols and
-# the same Objective-C classes, so whisper.cpp's own ggml is never built; its single source file is compiled against
+# the same Objective-C classes, so whisper.cpp's own ggml is never built; its two source files are compiled against
 # llama.cpp's headers and linked with llama.cpp's libraries.
 # Needs git and cmake on PATH. Skips the work when the libraries for these tags already exist.
 # ARCHS (space separated, as Xcode sets it) picks the architectures; the default is this Mac's.
@@ -43,7 +43,8 @@ ARCH_FLAGS=""
 for a in $ARCHS; do ARCH_FLAGS="$ARCH_FLAGS -arch $a"; done
 for src in whisper aneforge/whisper-aneforge; do
   # shellcheck disable=SC2086
-  clang++ -std=c++17 -O2 -mmacosx-version-min=26.0 $ARCH_FLAGS -DWHISPER_VERSION="\"${WHISPER_TAG#v}\"" -c "$WSRC/src/$src.cpp" \
+  clang++ -std=c++17 -O3 -DNDEBUG -DGGML_SCHED_MAX_COPIES=4 -DGGML_USE_BLAS -DGGML_USE_CPU -DGGML_USE_METAL -D_DARWIN_C_SOURCE -D_XOPEN_SOURCE=600 \
+    -mmacosx-version-min=26.0 $ARCH_FLAGS -DWHISPER_VERSION="\"${WHISPER_TAG#v}\"" -c "$WSRC/src/$src.cpp" \
     -I "$WSRC/src" -I "$WSRC/include" -I "$LSRC/ggml/include" -o "$ROOT/build/whisper-build/$(basename "$src").o"
 done
 # One library with everything, so the app links a single name.

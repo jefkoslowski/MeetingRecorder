@@ -31,11 +31,16 @@ final class LlamaTitler: Core.ChapterTitler, @unchecked Sendable {
     private final class LiveBox: @unchecked Sendable { let lock = NSLock(); var titlers: [Weak] = [] }
     private struct Weak { weak var titler: LlamaTitler? }
 
-    init(file: URL, contextTokens: Int) throws {
-        self.contextTokens = contextTokens
-        // llama.cpp's own log is silenced: it is a progress log for a command line.
+    /// llama.cpp's own log is silenced (it is a progress log for a command line), once, before any model loads.
+    private static let backend: Void = {
         llama_log_set({ _, _, _ in }, nil)
         llama_backend_init()
+    }()
+    private static func initializeBackend() { _ = backend }
+
+    init(file: URL, contextTokens: Int) throws {
+        self.contextTokens = contextTokens
+        Self.initializeBackend()
         var modelParams = llama_model_default_params()
         modelParams.n_gpu_layers = 99
         guard let model = llama_model_load_from_file(file.path, modelParams) else { throw LoadError.model }
@@ -81,11 +86,23 @@ final class LlamaTitler: Core.ChapterTitler, @unchecked Sendable {
         guard let model, let context, let sampler, let vocab = llama_model_get_vocab(model) else { return nil }
         llama_memory_clear(llama_get_memory(context), true)
         llama_sampler_reset(sampler)
-        let utf8 = Array(prompt.utf8)
-        // A token is at least a byte, so the byte count bounds the buffer.
-        var tokens = [llama_token](repeating: 0, count: utf8.count + 8)
-        let count = Int(llama_tokenize(vocab, prompt, Int32(utf8.count), &tokens, Int32(tokens.count), false, true))
-        guard count > 0, count + Self.maxAnswerTokens <= contextTokens else { return nil }
+        // A part the core sized by bytes can still hold more tokens than the context in a script the model reads poorly;
+        // the transcript is cut from its end until it fits, so the title is made from the start of the part.
+        var text = prompt
+        var tokens: [llama_token] = []
+        while true {
+            let utf8 = Array(text.utf8)
+            // A token is at least a byte, so the byte count bounds the buffer.
+            tokens = [llama_token](repeating: 0, count: utf8.count + 8)
+            let count = Int(llama_tokenize(vocab, text, Int32(utf8.count), &tokens, Int32(tokens.count), false, true))
+            if count > 0 && count + Self.maxAnswerTokens <= contextTokens { tokens.removeLast(tokens.count - count); break }
+            guard count != 0, let end = text.range(of: "</transcript>", options: .backwards), let start = text.range(of: "<transcript>\n"),
+                  start.upperBound < end.lowerBound else { return nil }
+            let body = text[start.upperBound..<end.lowerBound]
+            guard body.count > 16 else { return nil }
+            text = String(text[..<start.upperBound]) + String(body.prefix(body.count * 3 / 4)) + String(text[end.lowerBound...])
+        }
+        let count = tokens.count
         guard let batch = llama_batch_ext_init(context) else { return nil }
         defer { llama_batch_ext_free(batch) }
 

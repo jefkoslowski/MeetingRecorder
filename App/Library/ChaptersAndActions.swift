@@ -24,22 +24,36 @@ final class ChaptersService {
     private(set) var making: Set<URL> = []
     private(set) var lastError: String?
     private var download: Task<Void, Never>?
+    /// Names the download in progress, so a progress report that arrives after it ended changes nothing.
+    private var downloadID: UUID?
+    /// Chapters run one at a time: each loads the 1.3 GB model in a worker process of its own.
+    private var busy = false
+    private var waiters: [CheckedContinuation<Void, Never>] = []
 
     init() { refresh() }
 
     static var automatic: Bool { UserDefaults.standard.object(forKey: automaticKey) as? Bool ?? true }
 
-    /// The file is the size the core pins, so a half-written or replaced file does not count.
+    var hasEnoughMemory: Bool { ProcessInfo.processInfo.physicalMemory >= Self.minimumMemory }
+
+    /// The file is the size the core pins, so a half-written or replaced file does not count. A failed download
+    /// stays on screen until the file arrives or a new download starts.
     func refresh() {
         if case .downloading = modelState { return }
         let model = Core.chaptersModel
         let size = (try? FileManager.default.attributesOfItem(atPath: ModelStore.path(of: model).path)[.size] as? Int64) ?? nil
-        modelState = size == model.sizeBytes ? .ready : .missing
+        if size == model.sizeBytes {
+            modelState = .ready
+        } else if case .failed = modelState {
+            return
+        } else {
+            modelState = .missing
+        }
     }
 
     /// Why chapters cannot be made, in one sentence; nil when they can.
     var unavailableReason: String? {
-        if ProcessInfo.processInfo.physicalMemory < Self.minimumMemory {
+        if !hasEnoughMemory {
             return String(localized: "This Mac has too little memory to run the chapters model.")
         }
         switch modelState {
@@ -60,52 +74,78 @@ final class ChaptersService {
     }
 
     func startDownload() {
-        guard download == nil, !isAvailable else { return }
+        guard download == nil, hasEnoughMemory, modelState != .ready else { return }
+        let id = UUID()
+        downloadID = id
         modelState = .downloading(0)
         download = Task {
+            let outcome: ModelState
             do {
                 try await ModelStore.download(Core.chaptersModel) { fraction in
-                    Task { @MainActor in ChaptersService.shared.modelState = .downloading(fraction) }
+                    Task { @MainActor in ChaptersService.shared.progress(fraction, of: id) }
                 }
-                modelState = .ready
+                outcome = .ready
             } catch is CancellationError {
-                modelState = .missing
+                outcome = .missing
             } catch {
-                modelState = .failed(error.localizedDescription)
+                outcome = .failed(error.localizedDescription)
             }
+            downloadID = nil
+            modelState = outcome
             download = nil
         }
     }
 
+    private func progress(_ fraction: Double, of id: UUID) {
+        guard downloadID == id else { return }
+        modelState = .downloading(fraction)
+    }
+
     func cancelDownload() { download?.cancel() }
 
-    /// Makes the chapters, saves them in the meeting and returns whether they were made.
+    /// Deletes the model file, so Settings offers the download again.
+    func removeModel() {
+        guard modelState == .ready else { return }
+        try? FileManager.default.removeItem(at: ModelStore.path(of: Core.chaptersModel))
+        modelState = .missing
+    }
+
+    private func acquire() async {
+        if busy {
+            await withCheckedContinuation { waiters.append($0) }
+        } else {
+            busy = true
+        }
+    }
+
+    private func release() {
+        if waiters.isEmpty { busy = false } else { waiters.removeFirst().resume() }
+    }
+
+    /// Makes the chapters, saves them in the meeting and returns whether they were made. The model runs in a
+    /// short-lived worker process, so all of its memory goes back to the system when it ends.
     @discardableResult
     func make(meeting: URL) async -> Bool {
         let key = meeting.standardizedFileURL
         guard isAvailable, !making.contains(key) else { return false }
         making.insert(key)
         lastError = nil
-        let model = Core.chaptersModel
-        let file = ModelStore.path(of: model)
-        let result = await Task.detached(priority: .utility) { () -> Result<Void, Core.MeetingError> in
-            do {
-                let titler = try LlamaTitler(file: file, contextTokens: model.contextTokens)
-                defer { titler.close() }
-                return Core.makeChapters(of: key, titler: titler)
-            } catch {
-                return .failure(Core.MeetingError(message: error.localizedDescription))
-            }
-        }.value
+        await acquire()
+        let failure: String?
+        do {
+            try await TranscriptionWorker.makeChapters(of: key)
+            failure = nil
+        } catch {
+            failure = error.localizedDescription
+        }
+        release()
         making.remove(key)
-        switch result {
-        case .success:
-            LibraryModel.shared.reload()
-            return true
-        case .failure(let error):
-            lastError = String(localized: "Chapters could not be made: \(error.localizedDescription)")
+        if let failure {
+            lastError = String(localized: "Chapters could not be made: \(failure)")
             return false
         }
+        LibraryModel.shared.reload()
+        return true
     }
 }
 
