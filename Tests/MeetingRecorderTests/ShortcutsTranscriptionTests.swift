@@ -85,7 +85,12 @@ import Testing
 @MainActor @Suite struct HubAfterTranscriptTests {
     struct Engine: TranscriptionEngine {
         var result: Result<Void, Error>
-        func transcribe(meeting: URL, language: String) async throws { try result.get() }
+        /// Waits to be stopped, then returns as a finished transcription would.
+        var waitsForStop = false
+        func transcribe(meeting: URL, language: String) async throws {
+            if waitsForStop { try? await Task.sleep(for: .seconds(30)) }
+            try result.get()
+        }
     }
 
     let meeting = URL(fileURLWithPath: "/tmp/hub/202612151507 Weekly")
@@ -93,7 +98,7 @@ import Testing
     private func run(_ result: Result<Void, Error>, cancel: Bool = false) async -> Int {
         let hub = TranscriptionHub()
         var count = 0
-        hub.engine = Engine(result: result)
+        hub.engine = Engine(result: result, waitsForStop: cancel)
         hub.afterTranscript = { _ in count += 1 }
         hub.start(meeting: meeting, language: "auto")
         if cancel { hub.cancelAll() }
@@ -108,6 +113,10 @@ import Testing
     @Test func aFailedTranscriptionIsNotFollowedByARun() async {
         struct Boom: Error {}
         #expect(await run(.failure(Boom())) == 0)
+    }
+
+    @Test func aTranscriptionStoppedAfterItsTranscriptWasWrittenIsNotFollowedByARun() async {
+        #expect(await run(.success(()), cancel: true) == 0)
     }
 
     @Test func aStoppedTranscriptionIsNotFollowedByARun() async {
