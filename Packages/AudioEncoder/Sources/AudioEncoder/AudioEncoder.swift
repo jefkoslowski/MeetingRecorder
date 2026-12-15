@@ -1,4 +1,4 @@
-import AVFoundation
+@preconcurrency import AVFoundation
 import Foundation
 
 /// One file to encode, as planned by the Rust core: Int16 little-endian interleaved 48 kHz samples to AAC or FLAC.
@@ -108,7 +108,7 @@ extension AudioEncoder {
         guard let readBuffer = AVAudioPCMBuffer(pcmFormat: source.processingFormat, frameCapacity: chunk),
               let writeBuffer = AVAudioPCMBuffer(pcmFormat: target, frameCapacity: AVAudioFrameCount(Double(chunk) * sampleRate / source.processingFormat.sampleRate) + 4_096)
         else { throw CocoaError(.fileWriteUnknown) }
-        var readError: Error?
+        let readError = InputState<Error?>(nil)
         var written: AVAudioFramePosition = 0
         while true {
             writeBuffer.frameLength = 0
@@ -117,7 +117,7 @@ extension AudioEncoder {
                 readBuffer.frameLength = 0
                 // Reading at the end throws end-of-file instead of returning no frames.
                 if source.framePosition < source.length {
-                    do { try source.read(into: readBuffer, frameCount: chunk) } catch { readError = error }
+                    do { try source.read(into: readBuffer, frameCount: chunk) } catch { readError.value = error }
                 }
                 if readBuffer.frameLength == 0 {
                     inputStatus.pointee = .endOfStream
@@ -126,7 +126,7 @@ extension AudioEncoder {
                 inputStatus.pointee = .haveData
                 return readBuffer
             }
-            if let readError { throw readError }
+            if let error = readError.value { throw error }
             if status == .error { throw failure ?? CocoaError(.fileWriteUnknown) }
             if writeBuffer.frameLength > 0 {
                 try file.write(from: writeBuffer)
@@ -137,4 +137,11 @@ extension AudioEncoder {
         guard written > 0 else { throw CocoaError(.fileReadCorruptFile) }
         return Double(written) / sampleRate
     }
+}
+
+/// State an `AVAudioConverter` input block touches. The block is `@Sendable` but runs synchronously inside
+/// `convert`, on the calling thread, so the state is never shared.
+private final class InputState<T>: @unchecked Sendable {
+    var value: T
+    init(_ value: T) { self.value = value }
 }

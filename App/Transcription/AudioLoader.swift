@@ -1,4 +1,4 @@
-import AVFoundation
+@preconcurrency import AVFoundation
 import COpus
 import Foundation
 
@@ -107,22 +107,22 @@ enum AudioLoader {
         let channels = Int(op_channel_count(file, -1))
         guard channels > 0 else { throw LoadError.unreadable(url.lastPathComponent) }
         let chunkFrames = 5760
-        var raw = [Float](repeating: 0, count: chunkFrames * channels)
+        let raw = ConverterInputState([Float](repeating: 0, count: chunkFrames * channels))
         let estimated = Int(max(0, op_pcm_total(file, -1)))
 
         if rate == 48_000 {
             var mono: [Float] = []
             mono.reserveCapacity(estimated)
             while true {
-                let frames = Int(op_read_float(file, &raw, Int32(raw.count), nil))
+                let frames = Int(op_read_float(file, &raw.value, Int32(raw.value.count), nil))
                 if frames == 0 { break }
                 if frames < 0 { throw LoadError.unreadable(url.lastPathComponent) }
                 if channels == 1 {
-                    mono.append(contentsOf: raw[0..<frames])
+                    mono.append(contentsOf: raw.value[0..<frames])
                 } else {
                     for i in 0..<frames {
                         var sum: Float = 0
-                        for c in 0..<channels { sum += raw[i * channels + c] }
+                        for c in 0..<channels { sum += raw.value[i * channels + c] }
                         mono.append(sum / Float(channels))
                     }
                 }
@@ -139,23 +139,24 @@ enum AudioLoader {
 
         var out: [Float] = []
         out.reserveCapacity(Int(Double(estimated) * rate / 48_000) + 1024)
-        var readFailed = false
+        let readFailed = ConverterInputState(false)
+        let opus = ConverterInputState(file)
         var finished = false
         while !finished {
             outBuffer.frameLength = 0
             var error: NSError?
             let status = converter.convert(to: outBuffer, error: &error) { _, inputStatus in
-                let frames = Int(op_read_float(file, &raw, Int32(raw.count), nil))
+                let frames = Int(op_read_float(opus.value, &raw.value, Int32(raw.value.count), nil))
                 if frames == 0 { inputStatus.pointee = .endOfStream; return nil }
-                if frames < 0 { readFailed = true; inputStatus.pointee = .endOfStream; return nil }
+                if frames < 0 { readFailed.value = true; inputStatus.pointee = .endOfStream; return nil }
                 inBuffer.frameLength = AVAudioFrameCount(frames)
                 if let dest = inBuffer.floatChannelData?[0] {
                     if channels == 1 {
-                        raw.withUnsafeBufferPointer { dest.update(from: $0.baseAddress!, count: frames) }
+                        raw.value.withUnsafeBufferPointer { dest.update(from: $0.baseAddress!, count: frames) }
                     } else {
                         for i in 0..<frames {
                             var sum: Float = 0
-                            for c in 0..<channels { sum += raw[i * channels + c] }
+                            for c in 0..<channels { sum += raw.value[i * channels + c] }
                             dest[i] = sum / Float(channels)
                         }
                     }
@@ -163,7 +164,7 @@ enum AudioLoader {
                 inputStatus.pointee = .haveData
                 return inBuffer
             }
-            if readFailed || status == .error { throw LoadError.unreadable(url.lastPathComponent) }
+            if readFailed.value || status == .error { throw LoadError.unreadable(url.lastPathComponent) }
             if let channel = outBuffer.floatChannelData?[0], outBuffer.frameLength > 0 {
                 out.append(contentsOf: UnsafeBufferPointer(start: channel, count: Int(outBuffer.frameLength)))
             }

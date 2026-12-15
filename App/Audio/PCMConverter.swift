@@ -1,4 +1,4 @@
-import AVFoundation
+@preconcurrency import AVFoundation
 
 /// Converts whatever a device delivers to mono Int16 at 48 kHz.
 final class PCMConverter: @unchecked Sendable {
@@ -27,13 +27,20 @@ final class PCMConverter: @unchecked Sendable {
             outputBuffer = created
             out = created
         }
-        var supplied = false
+        let supplied = ConverterInputState(false)
         var error: NSError?
         converter.convert(to: out, error: &error) { _, status in
-            if supplied { status.pointee = .noDataNow; return nil }
-            supplied = true; status.pointee = .haveData; return buffer
+            if supplied.value { status.pointee = .noDataNow; return nil }
+            supplied.value = true; status.pointee = .haveData; return buffer
         }
         guard error == nil, let data = out.floatChannelData?[0] else { return [] }
         return (0..<Int(out.frameLength)).map { Int16(max(-1, min(1, data[$0])) * 32767) }
     }
+}
+
+/// Holds state an `AVAudioConverter` input block touches. The block is `@Sendable` but runs synchronously inside
+/// `convert`, on the calling thread, so the state is never shared.
+final class ConverterInputState<T>: @unchecked Sendable {
+    var value: T
+    init(_ value: T) { self.value = value }
 }
