@@ -10,8 +10,11 @@ abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;
 SRC=$(abspath "$1")
 OUT=$(abspath "$2")
 cd "$(dirname "$0")/.."
-# A volume of the same name is already mounted: the image would attach as "Meeting Recorder 1" while Finder lays out the other one.
-[ ! -e "/Volumes/Meeting Recorder" ] || { echo "error: eject /Volumes/Meeting Recorder first; Finder would lay out that volume, not this image" >&2; exit 1; }
+# Finder addresses a disk by its name, so the layout runs on a volume with a name of its own (this process's id), never
+# the name of a volume already mounted (an unrelated disk image or the system's can carry "Meeting Recorder").
+# The finished volume is renamed to "Meeting Recorder" before it is converted, so the shipped image keeps its name.
+LAYOUT="Meeting Recorder layout $$"
+[ ! -e "/Volumes/$LAYOUT" ] || { echo "error: /Volumes/$LAYOUT is already mounted; run again" >&2; exit 1; }
 WORK=$(mktemp -d)
 MOUNT=
 cleanup() {
@@ -22,7 +25,7 @@ trap cleanup EXIT
 mkdir "$WORK/bg"
 swift scripts/dmg-background.swift "$WORK/bg/background.tiff"
 SIZE_MB=$(( $(du -sm "$SRC" | cut -f1) + 20 ))
-hdiutil create -quiet -volname "Meeting Recorder" -srcfolder "$SRC" -fs HFS+ -format UDRW -size "${SIZE_MB}m" -ov "$WORK/rw.dmg"
+hdiutil create -quiet -volname "$LAYOUT" -srcfolder "$SRC" -fs HFS+ -format UDRW -size "${SIZE_MB}m" -ov "$WORK/rw.dmg"
 # A fixed mount point keeps a copy of Meeting Recorder that is already mounted from being picked up instead.
 MOUNT=$WORK/mnt
 mkdir "$MOUNT"
@@ -38,7 +41,7 @@ VOLUME=$(hdiutil attach -noverify -noautoopen -readwrite "$WORK/rw.dmg" | sed -n
 MOUNT=$VOLUME
 osascript <<S
 tell application "Finder"
-  tell disk "Meeting Recorder"
+  tell disk "$LAYOUT"
     open
     set current view of container window to icon view
     set toolbar visible of container window to false
@@ -63,6 +66,7 @@ S
 for _ in 1 2 3 4 5 6 7 8 9 10; do [ -f "$MOUNT/.DS_Store" ] && break; sleep 1; done
 [ -f "$MOUNT/.DS_Store" ] || { echo "Finder did not write the window layout" >&2; exit 1; }
 sync
+diskutil rename "$MOUNT" "Meeting Recorder" >/dev/null
 hdiutil detach -quiet "$MOUNT"
 MOUNT=
 hdiutil convert -quiet "$WORK/rw.dmg" -format UDZO -o "$OUT"
