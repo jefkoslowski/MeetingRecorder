@@ -39,8 +39,11 @@ This runs the Rust and encoder tests, the app's tests, the notices check, and th
 
 ## 4. Build the signed image
 
+Set `RELEASE_NOTES` to the release's short notes in English, taken from its changelog section. `--sign` refuses empty
+notes, because `feed.json` carries them to every installed copy.
+
 ```sh
-scripts/make-dmg.sh --sign
+RELEASE_NOTES="..." scripts/make-dmg.sh --sign
 ```
 
 This builds the app for arm64 and x86_64, fails unless `lipo` lists both for every binary in the app, signs it with the

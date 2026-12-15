@@ -46,6 +46,8 @@ case "$MODE" in
     identity=-
     ;;
   sign)
+    # feed.json carries these notes to every installed copy; an empty one would show the update with no description.
+    [ -n "$(printf '%s' "${RELEASE_NOTES:-}" | tr -d '[:space:]')" ] || { echo "error: set RELEASE_NOTES to the short notes for feed.json; a signed release refuses empty notes" >&2; exit 1; }
     : "${KEYCHAIN:?set SIGN_KEYCHAIN to the release keychain file}"
     case "$KEYCHAIN" in
       *login.keychain*) echo "error: SIGN_KEYCHAIN must be the release keychain, not the login keychain" >&2; exit 1 ;;

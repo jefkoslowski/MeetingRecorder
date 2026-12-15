@@ -84,5 +84,8 @@ done
 env -i PATH="$PATH" HOME="$HOME" SIGN_IDENTITY=x scripts/make-dmg.sh >/dev/null 2>"$W/err" && bad "make-dmg dry run ignored SIGN_IDENTITY" || { grep -q "SIGN_IDENTITY needs" "$W/err" && ok "make-dmg dry run refuses SIGN_IDENTITY" || bad "make-dmg SIGN_IDENTITY: '$(cat "$W/err")'"; }
 env -i PATH="$PATH" HOME="$HOME" NOTARY_PROFILE=x scripts/make-dmg.sh >/dev/null 2>"$W/err" && bad "make-dmg dry run ignored NOTARY_PROFILE" || { grep -q "NOTARY_PROFILE needs" "$W/err" && ok "make-dmg dry run refuses NOTARY_PROFILE" || bad "make-dmg NOTARY_PROFILE: '$(cat "$W/err")'"; }
 env -i PATH="$PATH" HOME="$HOME" scripts/make-dmg.sh --bogus >/dev/null 2>&1 && bad "make-dmg accepted an unknown flag" || ok "make-dmg refuses an unknown flag"
+# A signed release with no notes would publish an empty feed.json: refused before the keychain is read, even with every other variable set.
+env -i PATH="$PATH" HOME="$HOME" SIGN_KEYCHAIN="$W/none.keychain-db" UPDATE_SIGNING_KEY="$W/none.key" scripts/make-dmg.sh --sign >/dev/null 2>"$W/err" && bad "make-dmg --sign ran without RELEASE_NOTES" || { grep -q "RELEASE_NOTES" "$W/err" && ok "make-dmg --sign without RELEASE_NOTES: refused" || bad "make-dmg --sign without RELEASE_NOTES: '$(cat "$W/err")'"; }
+env -i PATH="$PATH" HOME="$HOME" SIGN_KEYCHAIN="$W/none.keychain-db" UPDATE_SIGNING_KEY="$W/none.key" RELEASE_NOTES="   " scripts/make-dmg.sh --sign >/dev/null 2>"$W/err" && bad "make-dmg --sign ran with blank RELEASE_NOTES" || { grep -q "RELEASE_NOTES" "$W/err" && ok "make-dmg --sign with blank RELEASE_NOTES: refused" || bad "make-dmg --sign blank notes: '$(cat "$W/err")'"; }
 [ "$fails" = 0 ] && echo "ALL OK" || echo "$fails FAILED"
 [ "$fails" = 0 ]
