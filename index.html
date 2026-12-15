@@ -159,7 +159,7 @@ footer span{max-width:360px}
  <h2>Record. Transcribe. Keep the folder.</h2>
  <p class="sub">Meeting Recorder is a native Mac app. It does not join the call, and it does not upload the recording.</p>
  <div class="beats">
-  <div class="beat"><b>Record both sides</b><p>Your microphone and the audio your Mac plays are saved as separate tracks, through a Core Audio process tap that leaves the app itself out.</p></div>
+  <div class="beat"><b>Record both sides</b><p>Your microphone and the audio your Mac plays are recorded as separate tracks, through a Core Audio process tap that leaves the app itself out.</p></div>
   <div class="beat"><b>Transcribe on the Mac</b><p>Whisper, Apple's speech engine or Parakeet turns the audio into words, with speakers and times. You can edit the transcript in place.</p></div>
   <div class="beat"><b>Keep it on your Mac</b><p>Each meeting is a folder in Documents, under Meetings. The library reads that folder, and Finder changes show up at once.</p></div>
  </div>
@@ -171,21 +171,21 @@ footer span{max-width:360px}
  <h2>What the app does.</h2>
  <p class="sub">Each of these is in the app. Nothing here is a plan for a later version.</p>
  <div class="grid">
-  <div class="card"><h3>Both sides of the call</h3><p>One or several microphones, and the audio the Mac plays, as separate tracks. The tap follows the default output device and excludes Meeting Recorder.</p></div>
+  <div class="card"><h3>Both sides of the call</h3><p>One or several microphones, and the audio the Mac plays, recorded as separate tracks. The tap follows the default output device and excludes Meeting Recorder.</p></div>
   <div class="card"><h3>Transcripts on your Mac</h3><p>Choose Whisper, Apple's speech engine or Parakeet. Speakers are labelled, and you can edit a line, find text, or play from a line.</p></div>
   <div class="card"><h3>Chapters</h3><p>For a meeting of three minutes or longer, Claude Code or Codex, if you have one installed, divides the transcript into chapters. The agent runs with every tool off.</p></div>
   <div class="card"><h3>A library of your folder</h3><p>Meetings live in ~/Documents/Meetings. The sidebar lists them by day. Rename a meeting and the folder follows.</p></div>
   <div class="card"><h3>Menu bar and Siri</h3><p>Start, pause and stop from the menu bar, a compact panel, or Shortcuts, Spotlight and Siri.</p></div>
   <div class="card"><h3>Optional camera</h3><p>A meeting can keep a silent webcam.mp4 beside the audio. It needs camera permission, and it is cut with the meeting when you trim.</p></div>
   <div class="card"><h3>Trim, and keep the original</h3><p>Drag across the waveform and save the selection as a new meeting. The original meeting is left untouched.</p></div>
-  <div class="card"><h3>Updates that can roll back</h3><p>A signed update installs itself, and the old version returns if the new one does not start within 60 seconds. Turn checks off in Settings.</p></div>
+  <div class="card"><h3>Updates that can roll back</h3><p>A signed update installs when you choose Restart to Update, and the old version returns if the new one does not start within 60 seconds. Turn checks off in Settings.</p></div>
   <div class="card"><h3>English and Brazilian Portuguese</h3><p>The app follows the language of your Mac. The download is one universal disk image, for Apple silicon and Intel.</p></div>
  </div>
  <div class="privacy" id="privacy"><b>Privacy.</b> The recorder sends nothing. Recording, saving, the library and transcription run on your Mac, and the app holds no account. Meeting Recorder uses the network for these things only:
   <ul>
    <li><b>Speech and speaker models.</b> A speech model comes from Hugging Face when you start its download, and also when a transcription needs a model that is not on your Mac yet. The speaker model is fetched from Hugging Face the same way, when speakers are needed and it is missing.</li>
    <li><b>Apple's speech assets.</b> The Apple engine downloads a language's speech assets from Apple when a transcription needs them and they are not installed.</li>
-   <li><b>Update checks.</b> A release build checks once a day, and when you choose Check for Updates, for a newer version on GitHub Releases. A newer version's disk image is downloaded from GitHub Releases. You can turn the check off in Settings.</li>
+   <li><b>Update checks.</b> A release build checks shortly after it starts and then every 24 hours while it is open, and when you choose Check for Updates, for a newer version on GitHub Releases. A newer version's disk image is downloaded from GitHub Releases. You can turn the check off in Settings.</li>
    <li><b>Chapters.</b> When a transcript is finished for a meeting of three minutes or longer, and Claude Code or Codex is installed, the transcript text is sent automatically to the provider of that agent, through the agent, which runs on your Mac with every tool turned off. Without either agent, nothing is sent, and there is no switch to turn this off other than removing the agent.</li>
    <li><b>Support links.</b> GitHub Sponsors and Ko-fi open in your browser. The app sends nothing for them.</li>
   </ul>
