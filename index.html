@@ -173,7 +173,7 @@ footer span{max-width:360px}
  <div class="grid">
   <div class="card"><h3>Both sides of the call</h3><p>One or several microphones, and the audio the Mac plays, recorded as separate tracks. The tap follows the default output device and excludes Meeting Recorder.</p></div>
   <div class="card"><h3>Transcripts on your Mac</h3><p>Choose Whisper, Apple's speech engine or Parakeet. Speakers are labelled, and you can edit a line, find text, or play from a line.</p></div>
-  <div class="card"><h3>Chapters</h3><p>For a meeting of three minutes or longer, Claude Code or Codex, if you have one installed, divides the transcript into chapters. The agent runs with every tool off.</p></div>
+  <div class="card"><h3>Chapters</h3><p>For a meeting of three minutes or longer, a small language model that runs only on your Mac divides the transcript into chapters. Nothing is sent anywhere, and a switch in Settings turns the automatic step off.</p></div>
   <div class="card"><h3>A library of your folder</h3><p>Meetings live in ~/Documents/Meetings. The sidebar lists them by day. Rename a meeting and the folder follows.</p></div>
   <div class="card"><h3>Menu bar and Siri</h3><p>Start, pause and stop from the menu bar, a compact panel, or Shortcuts, Spotlight and Siri.</p></div>
   <div class="card"><h3>Optional camera</h3><p>A meeting can keep a silent webcam.mp4 beside the audio. It needs camera permission, and it is cut with the meeting when you trim.</p></div>
@@ -186,7 +186,7 @@ footer span{max-width:360px}
    <li><b>Speech and speaker models.</b> A speech model comes from Hugging Face when you start its download, and also when a transcription needs a model that is not on your Mac yet. The speaker model is fetched from Hugging Face the same way, when speakers are needed and it is missing.</li>
    <li><b>Apple's speech assets.</b> The Apple engine downloads a language's speech assets from Apple when a transcription needs them and they are not installed.</li>
    <li><b>Update checks.</b> A release build checks shortly after it starts and then every 24 hours while it is open, and when you choose Check for Updates, for a newer version on GitHub Releases. A newer version's disk image is downloaded from GitHub Releases. You can turn the check off in Settings.</li>
-   <li><b>Chapters.</b> When a transcript is finished for a meeting of three minutes or longer, and Claude Code or Codex is installed, the transcript text is sent automatically to the provider of that agent, through the agent, which runs on your Mac with every tool turned off. Without either agent, nothing is sent, and there is no switch to turn this off other than removing the agent.</li>
+   <li><b>Chapters.</b> Chapters are made by a model that runs only on your Mac: the transcript is never sent anywhere, and making chapters uses no network. The model file (1.28 GB, Qwen3.5-2B from Hugging Face) is downloaded when you ask for it in Settings &gt; Chapters. A switch in Settings turns the automatic step off.</li>
    <li><b>Support links.</b> GitHub Sponsors and Ko-fi open in your browser. The app sends nothing for them.</li>
   </ul>
  </div>
@@ -222,7 +222,7 @@ footer span{max-width:360px}
 
 <footer><div class="wrap">
  <span>© 2026 Jeferson Koslowski. Open source under the <a href="https://github.com/jefkoslowski/MeetingRecorder/blob/main/LICENSE">GPL-3.0 license</a>.</span>
- <span><a href="https://github.com/jefkoslowski/MeetingRecorder/releases/latest">Version 0.1.0</a> · <a href="https://github.com/jefkoslowski/MeetingRecorder/blob/main/CHANGELOG.md">Changelog</a> · <a href="https://github.com/jefkoslowski/MeetingRecorder/issues">Issues</a> · <a href="#privacy">Privacy</a></span>
+ <span><a href="https://github.com/jefkoslowski/MeetingRecorder/releases/latest">Version 0.1.1</a> · <a href="https://github.com/jefkoslowski/MeetingRecorder/blob/main/CHANGELOG.md">Changelog</a> · <a href="https://github.com/jefkoslowski/MeetingRecorder/issues">Issues</a> · <a href="#privacy">Privacy</a></span>
  <span>Based on omarchy-meeting-recorder by Jankees van Woezik; not affiliated with it.</span>
 </div></footer>
 
