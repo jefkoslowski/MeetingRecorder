@@ -12,5 +12,12 @@
       "feed.json": 3,
       "feed.json.sig": 3
     }
+  },
+  "2026-12-16": {
+    "v0.1.0": {
+      "Meeting-Recorder.dmg": 9,
+      "feed.json": 6,
+      "feed.json.sig": 5
+    }
   }
 }
