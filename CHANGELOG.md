@@ -7,9 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-16
+
 ### Changed
 
-- The download is signed with an Apple Developer ID and notarized by Apple, so macOS opens it with no Open Anyway steps in System Settings. The app inside the disk image carries its own notarization ticket too.
+- The download is signed with an Apple Developer ID and notarized by Apple, so macOS opens it after the usual question for an app from the internet, with no Open Anyway steps in System Settings. The app inside the disk image carries its own notarization ticket too. The README's install steps and the disk image window no longer mention an extra first-open step.
 - After updating from 0.1.1 or earlier, macOS asks once more for access to the microphone, the audio the Mac plays and the camera, because the app is now signed by a different certificate.
 - `scripts/make-dmg.sh --notarize` takes the Developer ID certificate and an App Store Connect API key from a secret store, signs in a throwaway keychain, has Apple notarize the app and then the disk image, and staples both. `scripts/check-notarized.sh` refuses an app or image that Gatekeeper would not accept as notarized Developer ID code.
 
@@ -64,6 +66,7 @@ First public version. Earlier work is not listed.
 
 - The disk image is signed with the project's own certificate and is not notarized by Apple. See the README for the first-open steps.
 
-[Unreleased]: https://github.com/jefkoslowski/MeetingRecorder/compare/v0.1.1...HEAD
+[Unreleased]: https://github.com/jefkoslowski/MeetingRecorder/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/jefkoslowski/MeetingRecorder/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/jefkoslowski/MeetingRecorder/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/jefkoslowski/MeetingRecorder/releases/tag/v0.1.0

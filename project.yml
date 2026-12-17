@@ -83,8 +83,8 @@ targets:
       properties:
         CFBundleName: Meeting Recorder
         CFBundleDisplayName: Meeting Recorder
-        CFBundleShortVersionString: "0.1.1"
-        CFBundleVersion: "2"
+        CFBundleShortVersionString: "0.2.0"
+        CFBundleVersion: "3"
         LSMinimumSystemVersion: "26.0"
         LSApplicationCategoryType: public.app-category.productivity
         CFBundleDevelopmentRegion: en
