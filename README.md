@@ -34,23 +34,15 @@ Details are in [How Meeting Recorder works](docs/how-it-works.md).
 
 ## Install
 
-Meeting Recorder needs macOS 26 or later, on Apple silicon or an Intel Mac. It is free and open source. The download is one universal disk image, signed by the developer and not notarized by Apple. It is never distributed through the App Store.
+Meeting Recorder needs macOS 26 or later, on Apple silicon or an Intel Mac. It is free and open source. The download is one universal disk image, signed with an Apple Developer ID certificate and notarized by Apple. It is never distributed through the App Store.
 
 1. Download the disk image from the [latest release](https://github.com/jefkoslowski/MeetingRecorder/releases/latest) and drag Meeting Recorder to Applications.
-2. Open Meeting Recorder. macOS says it could not verify the app. Click Done.
-3. Open System Settings > Privacy & Security, scroll to Security and click Open Anyway. Enter your Mac password or use Touch ID if macOS asks.
-4. On the next warning, click Open Anyway again. Then follow the short first-run setup.
+2. Open Meeting Recorder from Applications. macOS asks whether to open an app downloaded from the internet. Click Open, then follow the short first-run setup.
 
-If you use Homebrew, install from the tap and follow the first-open steps it prints:
+If you use Homebrew, install from the tap:
 
 ```sh
 brew install --cask jefkoslowski/tap/meeting-recorder
-```
-
-If you prefer the Terminal, clear the download flag and then open Meeting Recorder from Applications:
-
-```sh
-xattr -dr com.apple.quarantine "/Applications/Meeting Recorder.app"
 ```
 
 ### Build from source
@@ -64,7 +56,7 @@ xcodebuild -project MeetingRecorder.xcodeproj -scheme MeetingRecorder -configura
 ditto "build/rel/Build/Products/Release/Meeting Recorder.app" "/Applications/Meeting Recorder.app"
 ```
 
-A build you made yourself carries no download flag, so it opens without the steps above. It has no update address and never checks for updates. [CONTRIBUTING.md](CONTRIBUTING.md) has the test script and the rest of the build.
+A build you made yourself carries no download flag, so macOS opens it without asking. It has no update address and never checks for updates. [CONTRIBUTING.md](CONTRIBUTING.md) has the test script and the rest of the build.
 
 ## Privacy
 

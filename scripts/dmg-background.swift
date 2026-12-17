@@ -31,7 +31,7 @@ func draw(scale: Int) -> NSBitmapImageRep {
     let title = NSAttributedString(string: "Drag Meeting Recorder to Applications", attributes: [
         .font: NSFont.systemFont(ofSize: 17, weight: .semibold), .foregroundColor: ink, .paragraphStyle: para])
     title.draw(in: NSRect(x: 0, y: 400 - 64, width: 660, height: 26))
-    let hint = NSAttributedString(string: "Then open it from Applications. The first open asks for one extra step; the README has it.", attributes: [
+    let hint = NSAttributedString(string: "Then open Meeting Recorder from Applications.", attributes: [
         .font: NSFont.systemFont(ofSize: 12), .foregroundColor: NSColor(white: 0.40, alpha: 1), .paragraphStyle: para])
     hint.draw(in: NSRect(x: 30, y: 28, width: 600, height: 18))
     NSGraphicsContext.restoreGraphicsState()
