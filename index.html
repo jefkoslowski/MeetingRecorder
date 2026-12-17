@@ -194,17 +194,14 @@ footer span{max-width:360px}
 
 <section id="install"><div class="wrap">
  <p class="kicker">Install</p>
- <h2>Download, then open it once the long way.</h2>
- <p class="sub">Meeting Recorder requires macOS 26 or later on an Apple silicon or Intel Mac. The download is signed by the developer and is not notarized by Apple, so macOS asks you to allow it the first time.</p>
+ <h2>Download, drag, open.</h2>
+ <p class="sub">Meeting Recorder requires macOS 26 or later on an Apple silicon or Intel Mac. The download is signed with an Apple Developer ID and notarized by Apple.</p>
  <ol class="steps">
   <li><span>Download <a href="https://github.com/jefkoslowski/MeetingRecorder/releases/latest/download/Meeting-Recorder.dmg">Meeting-Recorder.dmg</a> and drag Meeting Recorder to Applications.</span></li>
-  <li><span>Open Meeting Recorder. macOS says it could not verify the app. Click <b>Done</b>.</span></li>
-  <li><span>Open <b>System Settings &gt; Privacy &amp; Security</b>, scroll to Security and click <b>Open Anyway</b>. Enter your Mac password or use Touch ID if macOS asks.</span></li>
-  <li><span>On the next warning, click <b>Open Anyway</b> again. Then follow the short first-run setup.</span></li>
+  <li><span>Open Meeting Recorder from Applications. macOS asks whether to open an app downloaded from the internet. Click <b>Open</b>, then follow the short first-run setup.</span></li>
  </ol>
- <p class="note">With Homebrew, run <code>brew install --cask jefkoslowski/tap/meeting-recorder</code> and follow the first-open steps it prints.</p>
- <p class="note">If you prefer the Terminal, clear the download flag and then open Meeting Recorder from Applications: <code>xattr -dr com.apple.quarantine "/Applications/Meeting Recorder.app"</code></p>
- <p class="note">On macOS 15 and later, Control-click › Open does not bypass this check. You only do this once. Later versions arrive inside the app.</p>
+ <p class="note">With Homebrew, run <code>brew install --cask jefkoslowski/tap/meeting-recorder</code>.</p>
+ <p class="note">Later versions arrive inside the app.</p>
 </div></section>
 
 <section id="support"><div class="wrap support">
@@ -222,7 +219,7 @@ footer span{max-width:360px}
 
 <footer><div class="wrap">
  <span>© 2026 Jeferson Koslowski. Open source under the <a href="https://github.com/jefkoslowski/MeetingRecorder/blob/main/LICENSE">GPL-3.0 license</a>.</span>
- <span><a href="https://github.com/jefkoslowski/MeetingRecorder/releases/latest">Version 0.1.1</a> · <a href="https://github.com/jefkoslowski/MeetingRecorder/blob/main/CHANGELOG.md">Changelog</a> · <a href="https://github.com/jefkoslowski/MeetingRecorder/issues">Issues</a> · <a href="#privacy">Privacy</a></span>
+ <span><a href="https://github.com/jefkoslowski/MeetingRecorder/releases/latest">Version 0.2.0</a> · <a href="https://github.com/jefkoslowski/MeetingRecorder/blob/main/CHANGELOG.md">Changelog</a> · <a href="https://github.com/jefkoslowski/MeetingRecorder/issues">Issues</a> · <a href="#privacy">Privacy</a></span>
  <span>Based on omarchy-meeting-recorder by Jankees van Woezik; not affiliated with it.</span>
 </div></footer>
 
