@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The download is signed with an Apple Developer ID and notarized by Apple, so macOS opens it with no Open Anyway steps in System Settings. The app inside the disk image carries its own notarization ticket too.
+- After updating from 0.1.1 or earlier, macOS asks once more for access to the microphone, the audio the Mac plays and the camera, because the app is now signed by a different certificate.
+- `scripts/make-dmg.sh --notarize` takes the Developer ID certificate and an App Store Connect API key from a secret store, signs in a throwaway keychain, has Apple notarize the app and then the disk image, and staples both. `scripts/check-notarized.sh` refuses an app or image that Gatekeeper would not accept as notarized Developer ID code.
+
 ## [0.1.1] - 2026-12-15
 
 ### Changed
