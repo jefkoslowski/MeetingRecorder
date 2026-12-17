@@ -52,12 +52,11 @@ Meeting Recorder is licensed under the GNU General Public License, version 3 or 
 
 ## Signing and releases
 
-A disk image built without a certificate is signed ad hoc, and macOS then forgets the granted permissions after each update. Release builds therefore use a certificate and an update key of their own, kept outside the repository:
+A disk image built without a certificate is signed ad hoc, and macOS then forgets the granted permissions after each update. Releases are signed with an Apple Developer ID and notarized by Apple, so a downloaded copy opens without a warning, and the update list is signed with an update key of the project's own, kept outside the repository:
 
 ```sh
-scripts/release-keys.sh ~/MeetingRecorderRelease      # once: certificate, keychain and password in that folder
 swift scripts/update-tool.swift keygen ~/MeetingRecorderRelease/update-signing.key   # once; prints the public key
-SIGN_KEYCHAIN=~/MeetingRecorderRelease/release.keychain-db scripts/make-dmg.sh --sign
+RELEASE_NOTES="..." UPDATE_SIGNING_KEY=~/MeetingRecorderRelease/update-signing.key scripts/make-dmg.sh --notarize
 ```
 
-`scripts/make-dmg.sh --sign` builds the universal app, checks its entitlements and signature, signs the disk image and writes `build/Meeting-Recorder.dmg`, `build/feed.json` and `build/feed.json.sig`. The whole release, from the version bump to the Homebrew cask, is in [docs/releasing.md](docs/releasing.md). Back up the signing folder, including `update-signing.key`: copies already installed trust only that key, so a lost key means every installed copy has to be updated by hand once.
+`scripts/make-dmg.sh --notarize` takes the Developer ID certificate and an App Store Connect API key from a secret store, through environment variables. It builds the universal app, signs it, has Apple notarize the app and then the disk image, staples both tickets, checks them with `scripts/check-notarized.sh`, and writes `build/Meeting-Recorder.dmg`, `build/feed.json` and `build/feed.json.sig`. Without an Apple Developer account, `scripts/release-keys.sh` makes a certificate of your own and `scripts/make-dmg.sh --sign` signs with it, with no notarization. The whole release, from the version bump to the Homebrew cask, is in [docs/releasing.md](docs/releasing.md). Back up `update-signing.key`: copies already installed trust only that key, so a lost key means every installed copy has to be updated by hand once.

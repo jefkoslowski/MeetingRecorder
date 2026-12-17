@@ -10,8 +10,15 @@
 #                                     UPDATE_SIGNING_KEY             the update key file; defaults to update-signing.key beside the keychain
 #                                   Writes build/feed.json and build/feed.json.sig. The release keychain is on the user
 #                                   search list only while codesign runs.
-#   scripts/make-dmg.sh --notarize  dormant until an Apple Developer account exists. Needs SIGN_IDENTITY ("Developer ID
-#                                   Application: ..."), NOTARY_PROFILE (a notarytool keychain profile) and UPDATE_SIGNING_KEY.
+#   scripts/make-dmg.sh --notarize  the release: Apple Developer ID with Apple's timestamp. Apple notarizes the app and then
+#                                   the image, and both carry their stapled ticket. Needs UPDATE_SIGNING_KEY, RELEASE_NOTES and,
+#                                   from a secret store:
+#                                     DEVELOPER_ID_P12               the Developer ID Application certificate and key, a .p12 in base64
+#                                     DEVELOPER_ID_P12_PASSWORD      the .p12's password
+#                                     NOTARY_KEY                     the text of an App Store Connect team API key (.p8)
+#                                   and NOTARY_KEY_ID and NOTARY_ISSUER, that key's Key ID and Issuer ID. The certificate goes
+#                                   into a throwaway keychain, deleted on exit, that is on the user search list only while a
+#                                   command needs it. Writes the same feed files as --sign.
 # Both release modes refuse a version that is not x.y.z or differs between project.yml, core/Cargo.toml and core/Cargo.lock.
 # Optional: UPDATE_REPO (default jefkoslowski/MeetingRecorder, where releases are published and the feed address is built from),
 #   RELEASE_NOTES (text for feed.json), MEETING_RECORDER_PLAIN_DMG=1 (dry run only: no Finder window layout, for a machine with no desktop session).
@@ -33,21 +40,32 @@ KEYCHAIN=${SIGN_KEYCHAIN:+$(abspath "$SIGN_KEYCHAIN")}
 PW_FILE=${SIGN_KEYCHAIN_PASSWORD_FILE:+$(abspath "$SIGN_KEYCHAIN_PASSWORD_FILE")}
 UPDATE_KEY=${UPDATE_SIGNING_KEY:+$(abspath "$UPDATE_SIGNING_KEY")}
 [ -n "$UPDATE_KEY" ] || { [ -n "$KEYCHAIN" ] && [ -f "$(dirname "$KEYCHAIN")/update-signing.key" ] && UPDATE_KEY="$(dirname "$KEYCHAIN")/update-signing.key"; } || true
-NOTARY_PROFILE=${NOTARY_PROFILE:-}
+# Read once and unset, so no program this script starts, the build's included, finds them in its environment.
+P12_B64=${DEVELOPER_ID_P12:-}
+P12_PASSWORD=${DEVELOPER_ID_P12_PASSWORD:-}
+NOTARY_P8=${NOTARY_KEY:-}
+unset DEVELOPER_ID_P12 DEVELOPER_ID_P12_PASSWORD NOTARY_KEY
+NOTARY_KEY_ID=${NOTARY_KEY_ID:-}
+NOTARY_ISSUER=${NOTARY_ISSUER:-}
 UPDATE_REPO=${UPDATE_REPO:-jefkoslowski/MeetingRecorder}
 cd "$(dirname "$0")/.."
 
 # Every refusal that needs no build comes first, before the keychain is touched.
+# The Developer ID and the notary key are refused outside --notarize rather than ignored.
+if [ "$MODE" != notarize ] && [ -n "$P12_B64$P12_PASSWORD$NOTARY_P8" ]; then
+  echo "error: DEVELOPER_ID_P12, DEVELOPER_ID_P12_PASSWORD and NOTARY_KEY need --notarize" >&2; exit 1
+fi
+# feed.json carries these notes to every installed copy; an empty one would show the update with no description.
+if [ "$MODE" != dry ] && [ -z "$(printf '%s' "${RELEASE_NOTES:-}" | tr -d '[:space:]')" ]; then
+  echo "error: set RELEASE_NOTES to the short notes for feed.json; a release refuses empty notes" >&2; exit 1
+fi
 case "$MODE" in
   dry)
     [ -z "$KEYCHAIN" ] || { echo "error: SIGN_KEYCHAIN needs --sign; a dry run never reads the keychain" >&2; exit 1; }
-    [ -z "${SIGN_IDENTITY:-}" ] || { echo "error: SIGN_IDENTITY needs --sign or --notarize; a dry run is signed ad hoc" >&2; exit 1; }
-    [ -z "$NOTARY_PROFILE" ] || { echo "error: NOTARY_PROFILE needs --notarize" >&2; exit 1; }
+    [ -z "${SIGN_IDENTITY:-}" ] || { echo "error: SIGN_IDENTITY needs --sign; a dry run is signed ad hoc" >&2; exit 1; }
     identity=-
     ;;
   sign)
-    # feed.json carries these notes to every installed copy; an empty one would show the update with no description.
-    [ -n "$(printf '%s' "${RELEASE_NOTES:-}" | tr -d '[:space:]')" ] || { echo "error: set RELEASE_NOTES to the short notes for feed.json; a signed release refuses empty notes" >&2; exit 1; }
     : "${KEYCHAIN:?set SIGN_KEYCHAIN to the release keychain file}"
     case "$KEYCHAIN" in
       *login.keychain*) echo "error: SIGN_KEYCHAIN must be the release keychain, not the login keychain" >&2; exit 1 ;;
@@ -59,11 +77,17 @@ case "$MODE" in
     identity=${SIGN_IDENTITY:-Meeting Recorder Release}
     ;;
   notarize)
-    : "${SIGN_IDENTITY:?set SIGN_IDENTITY to a Developer ID Application identity}"
-    : "${NOTARY_PROFILE:?set NOTARY_PROFILE to a notarytool keychain profile}"
+    [ -z "$KEYCHAIN" ] || { echo "error: --notarize makes its own keychain from DEVELOPER_ID_P12; unset SIGN_KEYCHAIN" >&2; exit 1; }
+    [ -z "${SIGN_IDENTITY:-}" ] || { echo "error: --notarize signs with the certificate in DEVELOPER_ID_P12; unset SIGN_IDENTITY" >&2; exit 1; }
+    [ -n "$P12_B64" ] || { echo "error: set DEVELOPER_ID_P12 to the Developer ID Application .p12, in base64" >&2; exit 1; }
+    [ -n "$P12_PASSWORD" ] || { echo "error: set DEVELOPER_ID_P12_PASSWORD to the .p12's password" >&2; exit 1; }
+    case "$NOTARY_P8" in
+      "-----BEGIN PRIVATE KEY-----"*) ;;
+      *) echo "error: set NOTARY_KEY to the text of the App Store Connect API key (.p8)" >&2; exit 1 ;;
+    esac
+    printf '%s' "$NOTARY_KEY_ID" | grep -Eq '^[A-Z0-9]{10}$' || { echo "error: set NOTARY_KEY_ID to the API key's Key ID" >&2; exit 1; }
+    printf '%s' "$NOTARY_ISSUER" | grep -Eqi '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$' || { echo "error: set NOTARY_ISSUER to the API key's Issuer ID" >&2; exit 1; }
     : "${UPDATE_KEY:?set UPDATE_SIGNING_KEY to the update key file}"
-    [ -z "$KEYCHAIN" ] || { echo "error: --notarize signs with a Developer ID identity from your own keychains; unset SIGN_KEYCHAIN" >&2; exit 1; }
-    identity=$SIGN_IDENTITY
     ;;
 esac
 [ "$MODE" = dry ] || [ -z "${MEETING_RECORDER_PLAIN_DMG:-}" ] || { echo "error: MEETING_RECORDER_PLAIN_DMG is for a dry run; a release image has its window layout" >&2; exit 1; }
@@ -81,9 +105,12 @@ fi
 scripts/gen-notices.sh --check
 
 identity_name=
+team_id=
 SAVED_LIST=
 LISTED=
 UNLOCKED=
+SECRET_DIR=
+KEYCHAIN_PASSWORD=
 STAMP=--timestamp=none
 [ "$MODE" != notarize ] || STAMP=--timestamp
 # Sets the user keychain search list to the paths on stdin, one per line so a space in a path stays one argument.
@@ -96,19 +123,40 @@ apply_list() {
 }
 search_list() { printf '%s\n' "$SAVED_LIST" | apply_list; }
 # On macOS 26, codesign answers "no identity found" for a keychain that is off the search list, even when --keychain
-# names it. The release keychain joins the list for this one command; LISTED stays set until the list is back.
-# --timestamp=none: the default asks Apple's timestamp server, which fails offline and for non-Apple certificates.
-sign() {
-  if [ -z "$KEYCHAIN" ]; then codesign --force "$STAMP" "$@"; return; fi
+# names it, and a certificate's chain is built only from keychains on the list. The release keychain joins the list for
+# this one command; LISTED stays set until the list is back.
+with_keychain() {
   raw=$(security list-keychains -d user)
   SAVED_LIST=$(printf '%s\n' "$raw" | scripts/keychain-paths.sh)
   LISTED=1
   printf '%s\n%s\n' "$KEYCHAIN" "$SAVED_LIST" | apply_list
   status=0
-  codesign --force "$STAMP" --keychain "$KEYCHAIN" "$@" || status=$?
+  "$@" || status=$?
   search_list
   LISTED=
   return "$status"
+}
+# --timestamp=none: the default asks Apple's timestamp server, which fails offline and for non-Apple certificates.
+sign() {
+  if [ -z "$KEYCHAIN" ]; then codesign --force "$STAMP" "$@"; return; fi
+  with_keychain codesign --force "$STAMP" --keychain "$KEYCHAIN" "$@"
+}
+# Runs xcrun notarytool with the App Store Connect API key, which is written to SECRET_DIR only after the build.
+notary() {
+  sub=$1
+  shift
+  xcrun notarytool "$sub" "$@" --key "$SECRET_DIR/notary.p8" --key-id "$NOTARY_KEY_ID" --issuer "$NOTARY_ISSUER"
+}
+# Sends $1 to Apple's notary service and waits for the verdict. A rejection prints Apple's log, which names each problem.
+notarize() {
+  result=$(notary submit "$1" --wait --timeout 2h --output-format json) || true
+  echo "$result"
+  if [ "$(printf '%s' "$result" | plutil -extract status raw -o - - 2>/dev/null)" != "Accepted" ]; then
+    id=$(printf '%s' "$result" | plutil -extract id raw -o - - 2>/dev/null) || true
+    [ -n "$id" ] && notary log "$id" || true
+    echo "error: Apple did not accept $1 for notarization" >&2
+    exit 1
+  fi
 }
 cleanup() {
   [ -n "${stage:-}" ] && rm -rf "$stage"
@@ -117,6 +165,11 @@ cleanup() {
   fi
   # Locked only after this script unlocked it, so a refused run never touches a keychain it did not open.
   if [ -n "$UNLOCKED" ]; then security lock-keychain "$KEYCHAIN" 2>/dev/null || true; fi
+  if [ -n "$SECRET_DIR" ]; then
+    # delete-keychain also takes the keychain off the search list, should an interruption have left it there.
+    if [ -f "$KEYCHAIN" ]; then security delete-keychain "$KEYCHAIN" 2>/dev/null || echo "could not delete the throwaway keychain $KEYCHAIN" >&2; fi
+    rm -rf "$SECRET_DIR"
+  fi
 }
 trap cleanup EXIT
 trap 'exit 129' HUP
@@ -129,7 +182,47 @@ if [ "$MODE" = sign ]; then
   security unlock-keychain -p "$(cat "$PW_FILE")" "$KEYCHAIN"
   UNLOCKED=1
 fi
-if [ "$MODE" != dry ]; then
+if [ "$MODE" = notarize ]; then
+  # Before the build, so a wrong password or certificate stops the release in seconds. The keychain's password is made
+  # here and dies with the keychain, so it may appear on security's command line; the .p12's own password never does.
+  SECRET_DIR=$(mktemp -d)
+  KEYCHAIN=$SECRET_DIR/developer-id.keychain-db
+  KEYCHAIN_PASSWORD=$(/usr/bin/openssl rand -base64 24)
+  # Apple's Developer ID G2 intermediate, valid until 2031, completes the certificate's chain to Apple's root, which a
+  # .p12 does not carry. The digest stops the release if the download is not that certificate.
+  curl -fsS --proto =https -o "$SECRET_DIR/DeveloperIDG2CA.cer" https://www.apple.com/certificateauthority/DeveloperIDG2CA.cer
+  [ "$(shasum -a 256 "$SECRET_DIR/DeveloperIDG2CA.cer" | cut -d' ' -f1)" = f16cd3c54c7f83cea4bf1a3e6a0819c8aaa8e4a1528fd144715f350643d2df3a ] \
+    || { echo "error: the Developer ID intermediate from apple.com is not the expected certificate" >&2; exit 1; }
+  (umask 077 && printf '%s' "$P12_B64" | base64 -D > "$SECRET_DIR/developer-id.p12")
+  P12_B64=
+  # create-keychain can add the new keychain to the search list; the list is put back as it was.
+  raw=$(security list-keychains -d user)
+  SAVED_LIST=$(printf '%s\n' "$raw" | scripts/keychain-paths.sh)
+  LISTED=1
+  security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+  search_list
+  LISTED=
+  # No automatic lock: notarization can take longer than the default five minutes, and a locked keychain makes codesign ask.
+  security set-keychain-settings "$KEYCHAIN"
+  security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+  security import "$SECRET_DIR/DeveloperIDG2CA.cer" -k "$KEYCHAIN" >/dev/null
+  MEETING_RECORDER_P12_PASSWORD=$P12_PASSWORD swift -suppress-warnings scripts/import-identity.swift "$KEYCHAIN" "$SECRET_DIR/developer-id.p12"
+  P12_PASSWORD=
+  rm -f "$SECRET_DIR/developer-id.p12"
+  security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN" >/dev/null
+  # -v lists only an identity whose chain reaches Apple's root and has not expired. The SHA-1 names it for codesign
+  # even when another keychain holds a certificate of the same name.
+  with_keychain security find-identity -v -p codesigning "$KEYCHAIN" > "$SECRET_DIR/identities"
+  found=$(grep '"Developer ID Application: ' "$SECRET_DIR/identities" || true)
+  [ "$(printf '%s' "$found" | grep -c .)" = 1 ] || { echo "error: the .p12 must hold one valid Developer ID Application certificate; found: ${found:-none}" >&2; exit 1; }
+  identity=$(printf '%s\n' "$found" | awk '{print $2}')
+  identity_name=$(printf '%s\n' "$found" | sed 's/^[^"]*"\(.*\)"$/\1/')
+  team_id=$(printf '%s\n' "$identity_name" | sed -n 's/.*(\([A-Z0-9]\{10\}\))$/\1/p')
+  [ -n "$team_id" ] || { echo "error: no Team ID in the certificate name: $identity_name" >&2; exit 1; }
+  echo "signing as $identity_name"
+  # Locked for the build, which needs no key; unlocked again just before signing.
+  security lock-keychain "$KEYCHAIN"
+elif [ "$MODE" = sign ]; then
   # No -v: it hides self-signed certificates not marked Always Trust, which codesign can still use.
   # The identity is compared as plain text, never as a pattern: names such as "Name (TEAMID)" hold regex characters.
   # The certificate's common name is kept: the signature's Authority line shows that name, never a SHA-1 the caller gave.
@@ -176,6 +269,7 @@ fi
 
 # The two device entitlements are the only ones: without them the hardened runtime blocks the microphone, the system-audio
 # tap and the camera with no prompt. Nothing else loosens it (no JIT, unsigned memory or library exception).
+[ "$MODE" != notarize ] || security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
 sign --options runtime --entitlements App/Resources/MeetingRecorder.entitlements --sign "$identity" "$app"
 codesign --verify --deep --strict --verbose=2 "$app"
 scripts/check-entitlements.sh "$app"
@@ -184,6 +278,19 @@ scripts/release-checks.sh runtime "$app"
 [ "$MODE" = dry ] || scripts/release-checks.sh authority "$app" "$identity_name"
 if [ "$MODE" = sign ] && codesign -dv --verbose=4 "$app" 2>&1 | grep -q "^Timestamp="; then
   echo "error: unexpected Apple timestamp on a --sign build" >&2; exit 1
+fi
+if [ "$MODE" = notarize ]; then
+  codesign -dv "$app" 2>&1 | grep -qx "TeamIdentifier=$team_id" || { echo "error: the app's Team ID is not $team_id" >&2; exit 1; }
+  # The notary key is written only now, so nothing the build ran could read it.
+  (umask 077 && printf '%s\n' "$NOTARY_P8" > "$SECRET_DIR/notary.p8")
+  NOTARY_P8=
+  # The check below must be able to fail: before notarization this app has the right signature and no ticket.
+  if scripts/check-notarized.sh "$app" >/dev/null 2>&1; then echo "error: check-notarized.sh accepted the app before notarization" >&2; exit 1; fi
+  # The app is notarized and stapled on its own, so a copy dragged out of the image opens without asking Apple's servers.
+  ditto -c -k --keepParent "$app" "$SECRET_DIR/Meeting Recorder.zip"
+  notarize "$SECRET_DIR/Meeting Recorder.zip"
+  xcrun stapler staple "$app"
+  scripts/check-notarized.sh "$app"
 fi
 
 stage=$(mktemp -d)
@@ -202,21 +309,14 @@ else
   scripts/dmg-layout.sh "$stage" "$dmg"
 fi
 if [ "$MODE" != dry ]; then
+  [ "$MODE" != notarize ] || security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
   sign --sign "$identity" "$dmg"
   codesign --verify "$dmg"
 fi
 if [ "$MODE" = notarize ]; then
-  result=$(xcrun notarytool submit "$dmg" --keychain-profile "$NOTARY_PROFILE" --wait --output-format json) || true
-  echo "$result"
-  if [ "$(printf '%s' "$result" | plutil -extract status raw -o - - 2>/dev/null)" != "Accepted" ]; then
-    id=$(printf '%s' "$result" | plutil -extract id raw -o - - 2>/dev/null) || true
-    [ -n "$id" ] && xcrun notarytool log "$id" --keychain-profile "$NOTARY_PROFILE" || true
-    echo "error: notarization was not accepted" >&2
-    exit 1
-  fi
+  notarize "$dmg"
   xcrun stapler staple "$dmg"
-  xcrun stapler validate "$dmg"
-  spctl --assess --type open --context context:primary-signature --verbose=2 "$dmg"
+  scripts/check-notarized.sh "$dmg"
 fi
 # The update list is written last: its SHA-256 is of the image as shipped, and signing the image (and notarizing it) changes its bytes.
 if [ "$MODE" != dry ]; then
