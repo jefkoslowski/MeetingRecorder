@@ -39,6 +39,10 @@ MOUNT=
 VOLUME=$(hdiutil attach -noverify -noautoopen -readwrite "$WORK/rw.dmg" | sed -n 's#.*\(/Volumes/.*\)$#\1#p' | head -n 1)
 [ -n "$VOLUME" ] || { echo "could not mount the disk image for layout" >&2; exit 1; }
 MOUNT=$VOLUME
+# Finder learns of the volume a moment after hdiutil returns. Asked before then, it answers "Can't get disk" (-1728).
+finder_has_disk() { [ "$(osascript -e "tell application \"Finder\" to exists disk \"$LAYOUT\"" 2>/dev/null)" = true ]; }
+for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do finder_has_disk && break; sleep 0.5; done
+finder_has_disk || { echo "Finder did not see the mounted disk image" >&2; exit 1; }
 osascript <<S
 tell application "Finder"
   tell disk "$LAYOUT"
