@@ -1,7 +1,7 @@
 #!/bin/sh
 # Proves each check of scripts/release-checks.sh against a good input and a bad one, that scripts/check-notarized.sh refuses
-# code that is not notarized Developer ID code, and that scripts/make-dmg.sh refuses
-# a release run before building when its variables are missing.
+# code that is not notarized Developer ID code, and that scripts/make-dmg.sh refuses a release run before building when
+# its variables are missing.
 set -eu
 cd "$(dirname "$0")/.."
 W=$(mktemp -d)

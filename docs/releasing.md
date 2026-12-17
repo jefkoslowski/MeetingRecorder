@@ -64,8 +64,8 @@ that ticket too. `scripts/check-notarized.sh` must accept both the app and the i
 ticket stapled, and judged "Notarized Developer ID" by Gatekeeper. The script writes `build/Meeting-Recorder.dmg`,
 `build/feed.json` and `build/feed.json.sig`. The SHA-256 in `feed.json` is taken after the image is stapled, and the
 signature is verified against the public key before the script ends. It needs a desktop session, because Finder writes
-the window layout, and a network connection for Apple's timestamp and notary services. Each notarization usually takes
-a few minutes.
+the window layout, and a network connection for Apple's timestamp and notary services. Apple usually answers each
+notarization within a few minutes.
 
 The certificate goes into a throwaway keychain in a temporary folder, deleted when the script ends. That keychain is on
 your keychain search list only while a command needs it. The `.p12` password reaches the importer through its
