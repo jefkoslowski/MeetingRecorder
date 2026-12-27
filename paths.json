@@ -58,5 +58,19 @@
       "title": "/blob/main/docs/how-it-works.md",
       "uniques": 1
     }
+  ],
+  "2026-12-27": [
+    {
+      "count": 1,
+      "path": "/jefkoslowski/MeetingRecorder",
+      "title": "Overview",
+      "uniques": 1
+    },
+    {
+      "count": 1,
+      "path": "/jefkoslowski/MeetingRecorder/blob/main/docs/how-it-works.md",
+      "title": "/blob/main/docs/how-it-works.md",
+      "uniques": 1
+    }
   ]
 }
